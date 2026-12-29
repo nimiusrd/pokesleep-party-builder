@@ -1,0 +1,164 @@
+:root {
+  color: #1d241f;
+  background: #f4efe4;
+  font-family: "Hiragino Sans", "Noto Sans JP", "Yu Gothic", sans-serif;
+  line-height: 1.5;
+  font-weight: 400;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  min-height: 100%;
+}
+
+body {
+  min-width: 320px;
+}
+
+button,
+a {
+  font: inherit;
+}
+
+.app-shell {
+  width: min(720px, 100%);
+  margin: 0 auto;
+  min-height: 100vh;
+  padding: 16px 12px 88px;
+}
+
+.app-header h1 {
+  margin: 4px 0 8px;
+  font-size: 1.6rem;
+}
+
+.eyebrow {
+  margin: 0;
+  color: #1f4d3a;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.lede,
+.panel p {
+  margin: 0 0 12px;
+}
+
+.app-nav {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  padding: 8px 0 12px;
+  background: #f4efe4;
+}
+
+.nav-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 6px 2px;
+  border: 1px solid #c9c1b2;
+  border-radius: 10px;
+  background: #fffaf1;
+  color: #1d241f;
+  text-align: center;
+  text-decoration: none;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.nav-link.is-active {
+  border-color: #1f4d3a;
+  background: #1f4d3a;
+  color: #f4efe4;
+  font-weight: 700;
+}
+
+.panel {
+  padding: 16px;
+  border: 1px solid #d9d0c1;
+  border-radius: 16px;
+  background: #fffaf1;
+}
+
+.panel h2 {
+  margin: 0 0 8px;
+  font-size: 1.25rem;
+}
+
+.empty-state,
+.slot-list,
+.check-list {
+  margin: 0;
+}
+
+.slot-list,
+.check-list {
+  padding: 0;
+  list-style: none;
+}
+
+.slot-list li,
+.check-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid #eadfcd;
+}
+
+.primary-button {
+  width: 100%;
+  min-height: 44px;
+  margin-bottom: 12px;
+  border: 0;
+  border-radius: 10px;
+  background: #1f4d3a;
+  color: #f4efe4;
+  font-weight: 700;
+}
+
+.primary-button:disabled {
+  opacity: 0.7;
+}
+
+.status {
+  margin: 0;
+}
+
+.status-ok {
+  color: #1f4d3a;
+}
+
+.status-error {
+  color: #8a2b2b;
+}
+
+@media (min-width: 480px) {
+  .nav-link {
+    padding: 6px 4px;
+    font-size: 0.92rem;
+  }
+}
+
+@media (min-width: 720px) {
+  .app-shell {
+    padding: 24px 20px 32px;
+  }
+
+  .app-nav {
+    position: static;
+  }
+}

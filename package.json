@@ -1,0 +1,35 @@
+{
+  "name": "pokesleep-party-builder",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "ポケモンスリープのスクリーンショットから手持ちとパーティを記録し、ブラウザ内で編成・保存・エクスポートできる非公式ツール。",
+  "license": "MIT",
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc -b --pretty false",
+    "test": "vitest run",
+    "build": "tsc -b && vite build && node scripts/copy-spa-fallback.mjs",
+    "verify:pages": "node scripts/verify-pages-paths.mjs",
+    "preview": "vite preview --host 127.0.0.1 --port 4173",
+    "preview:pages": "node scripts/serve-pages.mjs"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.8"
+  },
+  "devDependencies": {
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.15",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "jsdom": "^31.3.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}
