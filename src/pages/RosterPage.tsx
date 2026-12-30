@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { IndividualForm } from '../components/IndividualForm.tsx'
 import { displayName, displaySpecies, shortId } from '../domain/individual.ts'
 import type { Individual, IndividualDraft, PartyReference } from '../domain/types.ts'
@@ -166,7 +167,13 @@ export function RosterPage() {
                 </p>
                 <p className="roster-id">ID: {shortId(individual.id)}</p>
               </div>
-              <div className="button-row compact">
+              <div className="button-row">
+                <Link className="secondary-button roster-link" to={`/evaluate?individual=${individual.id}`}>
+                  {displayName(individual)}の詳細
+                </Link>
+                <Link className="secondary-button roster-link" to={`/compare?from=${individual.id}`}>
+                  {displayName(individual)}の同種を比較
+                </Link>
                 <button
                   type="button"
                   className="secondary-button"
