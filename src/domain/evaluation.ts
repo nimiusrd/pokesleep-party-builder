@@ -73,7 +73,7 @@ function uniqueSorted(ids: Iterable<string>): string[] {
   return [...new Set(ids)].sort((left, right) => left.localeCompare(right))
 }
 
-function familyIds(catalog: MasterCatalog, startId: string): string[] {
+function descendantIds(catalog: MasterCatalog, startId: string): string[] {
   const seen = new Set<string>()
   const stack = [startId]
   while (stack.length > 0) {
@@ -83,7 +83,6 @@ function familyIds(catalog: MasterCatalog, startId: string): string[] {
     }
     seen.add(id)
     stack.push(...(catalog.evolutionsFrom.get(id) ?? []))
-    stack.push(...(catalog.evolutionsTo.get(id) ?? []))
   }
   return uniqueSorted(seen)
 }
@@ -157,8 +156,8 @@ export function planEvolution(
     }
   }
 
-  const family = familyIds(catalog, current.id)
-  const options = family.flatMap((id) => {
+  const reachable = descendantIds(catalog, current.id)
+  const options = reachable.flatMap((id) => {
     const pokemon = catalog.pokemonById.get(id)
     if (!pokemon) {
       return []

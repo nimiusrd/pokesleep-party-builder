@@ -128,12 +128,26 @@ describe('trained evaluation', () => {
     expect(unchosen.assumedSpecies).toBe('イーブイ')
     expect(unchosen.notes.some((note) => note.includes('分岐'))).toBe(true)
 
-    const vaporeon = evaluateIndividual(
+    const evolvedEevee = evaluateIndividual(
       eevee,
       trained({ evolutionByIndividualId: { eevee: '0134' } }),
     )
-    expect(vaporeon.assumedSpecies).toBe('シャワーズ')
-    expect(vaporeon.type).toBe('みず')
+    expect(evolvedEevee.assumedSpecies).toBe('シャワーズ')
+    expect(evolvedEevee.type).toBe('みず')
+
+    const ownedVaporeon = individual({ id: 'vaporeon', species: 'シャワーズ', type: 'みず' })
+    const vaporeonPlan = planEvolution(ownedVaporeon)
+    expect(vaporeonPlan.options.map((option) => option.species)).toEqual(['シャワーズ'])
+    expect(vaporeonPlan.options.map((option) => option.species)).not.toContain('サンダース')
+    expect(vaporeonPlan.options.map((option) => option.species)).not.toContain('ブースター')
+    expect(vaporeonPlan.options.map((option) => option.species)).not.toContain('イーブイ')
+    expect(vaporeonPlan.needsChoice).toBe(false)
+    const unreachableChoice = evaluateIndividual(
+      ownedVaporeon,
+      trained({ evolutionByIndividualId: { vaporeon: '0135' } }),
+    )
+    expect(unreachableChoice.assumedSpecies).toBe('シャワーズ')
+    expect(unreachableChoice.type).toBe('みず')
 
     const holidayPlan = planEvolution(holiday)
     expect(holidayPlan.missingEvolutionInfo).toBe(true)
