@@ -50,7 +50,7 @@ a {
   top: 0;
   z-index: 1;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 6px;
   padding: 8px 0 12px;
   background: #f4efe4;
@@ -302,6 +302,7 @@ a {
   list-style: none;
 }
 
+.evaluation-settings,
 .editor-block,
 .compare-block,
 .picker-block,
@@ -310,6 +311,10 @@ a {
   margin-top: 16px;
   padding-top: 12px;
   border-top: 1px solid #eadfcd;
+}
+
+.evaluation-settings h3 {
+  margin: 0 0 8px;
 }
 
 .slot-actions {

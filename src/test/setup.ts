@@ -7,6 +7,7 @@ import { deleteAppDatabase } from '../storage/indexedDb.ts'
 
 afterEach(async () => {
   cleanup()
+  localStorage.clear()
   await deleteAppDatabase()
   await deleteFeatureDatabase()
 })

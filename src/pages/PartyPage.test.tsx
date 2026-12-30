@@ -16,6 +16,10 @@ function renderParty(repository?: AppRepository) {
   )
 }
 
+async function showCurrentEvaluation(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(await screen.findByRole('radio', { name: '現在' }))
+}
+
 async function seedRoster(repository: AppRepository) {
   const first = await repository.createIndividual({
     ...createEmptyDraft(),
@@ -92,6 +96,7 @@ describe('Party page', () => {
     const repository = createIndexedDbRepository()
     await seedRoster(repository)
     renderParty(repository)
+    await showCurrentEvaluation(user)
 
     await user.click(await screen.findByRole('button', { name: '新しい編成' }))
     await user.click(screen.getByRole('button', { name: '1枠に追加' }))
@@ -121,6 +126,7 @@ describe('Party page', () => {
     const repository = createIndexedDbRepository()
     await seedRoster(repository)
     renderParty(repository)
+    await showCurrentEvaluation(user)
 
     await user.click(await screen.findByRole('button', { name: '新しい編成' }))
     await user.click(screen.getByRole('button', { name: '1枠に追加' }))
@@ -149,6 +155,7 @@ describe('Party page', () => {
     const repository = createIndexedDbRepository()
     const { first } = await seedRoster(repository)
     renderParty(repository)
+    await showCurrentEvaluation(user)
 
     await user.click(await screen.findByRole('button', { name: '新しい編成' }))
     await user.type(screen.getByLabelText('編成名'), '空きあり')
@@ -189,6 +196,7 @@ describe('Party page', () => {
       createParty('元の編成', [first.id, second.id, third.id, extras[0]!.id, extras[1]!.id]),
     )
     renderParty(repository)
+    await showCurrentEvaluation(user)
 
     expect(await screen.findByRole('heading', { name: '元の編成' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: '編集' }))
@@ -236,6 +244,7 @@ describe('Party page', () => {
       ],
     })
     renderParty(repository)
+    await showCurrentEvaluation(user)
 
     expect(await screen.findByRole('heading', { name: '取り込み編成' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: '編集' }))
@@ -265,6 +274,7 @@ describe('Party page', () => {
       },
     }
     renderParty(repository)
+    await showCurrentEvaluation(user)
 
     await user.click(await screen.findByRole('button', { name: '新しい編成' }))
     await user.type(screen.getByLabelText('編成名'), '再試行')
@@ -299,6 +309,7 @@ describe('Party page', () => {
     })
     await repository.saveParty(createParty('Lv不明', [unknown.id, null, null, null, null]))
     renderParty(repository)
+    await showCurrentEvaluation(user)
 
     await user.click(await screen.findByRole('button', { name: '編集' }))
     await user.click(screen.getByRole('button', { name: '1枠を交代' }))
@@ -336,6 +347,7 @@ describe('Party page', () => {
     })
     await repository.saveParty(createParty('数量比較', [known.id, unknown.id, null, null, null]))
     renderParty(repository)
+    await showCurrentEvaluation(user)
 
     await user.click(await screen.findByRole('button', { name: '編集' }))
     const summary = screen.getByRole('region', { name: '編集中の編成の確認' })
@@ -362,6 +374,7 @@ describe('Party page', () => {
       },
     }
     renderParty(repository)
+    await showCurrentEvaluation(user)
 
     expect(await screen.findByRole('heading', { name: '既存' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: '編集' }))

@@ -1,4 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { EvaluationSettingsPanel } from '../components/EvaluationSettingsPanel.tsx'
+import {
+  evaluateRoster,
+  evaluatedAsIndividual,
+  evaluatedCandidateSummary,
+  formatAssumedState,
+} from '../domain/evaluation.ts'
 import { createId, displayName, displaySpecies, shortId } from '../domain/individual.ts'
 import {
   alternativePartyName,
@@ -13,7 +20,6 @@ import {
   slotIndexOf,
 } from '../domain/party.ts'
 import {
-  candidateSummary,
   formatCountEntries,
   formatMemberLine,
   formatUnknownIngredientEntries,
@@ -21,6 +27,7 @@ import {
 } from '../domain/partySummary.ts'
 import { EMPTY_ROSTER_FILTER, filterRoster, type RosterFilter } from '../domain/rosterFilter.ts'
 import type { Individual, Party, PartySlots } from '../domain/types.ts'
+import { useEvaluation } from '../evaluation/EvaluationContext.tsx'
 import { useStorage } from '../storage/StorageContext.tsx'
 
 type EditorState = {
@@ -101,6 +108,7 @@ function SummaryBlock({
 
 export function PartyPage() {
   const storage = useStorage()
+  const { settings } = useEvaluation()
   const [parties, setParties] = useState<Party[]>([])
   const [individuals, setIndividuals] = useState<Individual[]>([])
   const [loading, setLoading] = useState(true)
@@ -142,14 +150,24 @@ export function PartyPage() {
 
   editorRef.current = editor
 
+  const evaluatedById = useMemo(() => evaluateRoster(individuals, settings), [individuals, settings])
   const individualsById = useMemo(
     () => new Map(individuals.map((individual) => [individual.id, individual])),
     [individuals],
   )
-  const filteredIndividuals = useMemo(
-    () => filterRoster(individuals, filter),
-    [individuals, filter],
-  )
+  const evaluatedViewsById = useMemo(() => {
+    const views = new Map<string, Individual>()
+    for (const individual of individuals) {
+      const evaluated = evaluatedById.get(individual.id)
+      views.set(individual.id, evaluated ? evaluatedAsIndividual(individual, evaluated) : individual)
+    }
+    return views
+  }, [evaluatedById, individuals])
+  const filteredIndividuals = useMemo(() => {
+    const views = individuals.map((individual) => evaluatedViewsById.get(individual.id) ?? individual)
+    const matchedIds = new Set(filterRoster(views, filter).map((individual) => individual.id))
+    return individuals.filter((individual) => matchedIds.has(individual.id))
+  }, [evaluatedViewsById, filter, individuals])
 
   function startCreate() {
     if (savingRef.current) {
@@ -318,8 +336,9 @@ export function PartyPage() {
     <section className="panel">
       <h2>編成</h2>
       <p>
-        手持ちから5枠を選び、名前を付けて保存します。追加・交代・並べ替え・解除はボタンで操作できます。取り込んだ編成もこの画面で編集できます。
+        手持ちから5枠を選び、名前を付けて保存します。追加・交代・並べ替え・解除はボタンで操作できます。取り込んだ編成もこの画面で編集できます。表示は評価画面と同じ育成後の仮定を使います。
       </p>
+      <EvaluationSettingsPanel />
 
       {error ? (
         <div className="error-banner" role="alert">
@@ -356,12 +375,15 @@ export function PartyPage() {
                 <ol className="slot-list compact-slots">
                   {party.slots.map((slot, index) => {
                     const individual = slot ? individualsById.get(slot) : undefined
+                    const evaluated = slot ? evaluatedById.get(slot) : undefined
                     return (
                       <li key={`${party.id}-${index}`}>
                         <span>{index + 1}枠</span>
                         <span>
                           {individual
-                            ? `${displayName(individual)} / ${displaySpecies(individual)} / ${shortId(individual.id)}`
+                            ? `${displayName(individual)} / ${displaySpecies(individual)} / ${
+                                evaluated ? formatAssumedState(evaluated) : shortId(individual.id)
+                              }`
                             : slot
                               ? `参照切れ（${shortId(slot)}）`
                               : '空き'}
@@ -450,7 +472,11 @@ export function PartyPage() {
                     </p>
                     {individual ? (
                       <>
-                        <p className="roster-meta">{candidateSummary(individual)}</p>
+                        <p className="roster-meta">
+                          {evaluatedById.get(individual.id)
+                            ? evaluatedCandidateSummary(evaluatedById.get(individual.id)!)
+                            : displaySpecies(individual)}
+                        </p>
                         <p className="roster-id">ID: {shortId(individual.id)}</p>
                       </>
                     ) : null}
@@ -549,9 +575,15 @@ export function PartyPage() {
                             {displayName(individual)} / {displaySpecies(individual)}
                           </p>
                           <p className="roster-meta">
-                            {individual.type ?? 'タイプ未入力'} / {individual.specialty ?? '得意未入力'}
+                            {(evaluatedViewsById.get(individual.id)?.type ?? individual.type) ?? 'タイプ未入力'} /{' '}
+                            {(evaluatedViewsById.get(individual.id)?.specialty ?? individual.specialty) ??
+                              '得意未入力'}
                           </p>
-                          <p className="roster-meta">{candidateSummary(individual)}</p>
+                          <p className="roster-meta">
+                            {evaluatedById.get(individual.id)
+                              ? evaluatedCandidateSummary(evaluatedById.get(individual.id)!)
+                              : displaySpecies(individual)}
+                          </p>
                           <p className="roster-id">ID: {shortId(individual.id)}</p>
                           {placedElsewhere ? (
                             <p className="status">配置済み（{placedIndex + 1}枠）</p>
@@ -584,7 +616,7 @@ export function PartyPage() {
             </section>
           ) : null}
 
-          <SummaryBlock title="編集中の編成の確認" party={editorParty ?? createParty('')} individualsById={individualsById} />
+          <SummaryBlock title="編集中の編成の確認" party={editorParty ?? createParty('')} individualsById={evaluatedViewsById} />
 
           {saveError ? (
             <div className="error-banner" role="alert">
@@ -682,21 +714,21 @@ export function PartyPage() {
               <SummaryBlock
                 title={`編集中: ${editorParty.name}`}
                 party={editorParty}
-                individualsById={individualsById}
+                individualsById={evaluatedViewsById}
               />
             ) : null}
             {compareLeft ? (
               <SummaryBlock
                 title={displayPartyName(compareLeft)}
                 party={compareLeft}
-                individualsById={individualsById}
+                individualsById={evaluatedViewsById}
               />
             ) : null}
             {compareRight && compareRight.id !== compareLeft?.id ? (
               <SummaryBlock
                 title={displayPartyName(compareRight)}
                 party={compareRight}
-                individualsById={individualsById}
+                individualsById={evaluatedViewsById}
               />
             ) : null}
           </div>

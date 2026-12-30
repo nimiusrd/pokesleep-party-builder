@@ -1,0 +1,70 @@
+import { createContext, useContext, useMemo, useState, type ReactNode } from 'react'
+import {
+  DEFAULT_EVALUATION_SETTINGS,
+  loadEvaluationSettings,
+  saveEvaluationSettings,
+  type EvaluationMode,
+  type EvaluationSettings,
+} from '../domain/evaluationSettings.ts'
+
+type EvaluationContextValue = {
+  settings: EvaluationSettings
+  setMode: (mode: EvaluationMode) => void
+  setTargetLevel: (level: number) => void
+  setEvolution: (individualId: string, masterId: string | null) => void
+}
+
+const EvaluationContext = createContext<EvaluationContextValue | null>(null)
+
+export function EvaluationProvider({
+  initialSettings,
+  children,
+}: {
+  initialSettings?: EvaluationSettings
+  children: ReactNode
+}) {
+  const [settings, setSettings] = useState<EvaluationSettings>(
+    () => initialSettings ?? loadEvaluationSettings(),
+  )
+
+  const value = useMemo<EvaluationContextValue>(() => {
+    function persist(next: EvaluationSettings) {
+      setSettings(next)
+      saveEvaluationSettings(next)
+    }
+
+    return {
+      settings,
+      setMode(mode) {
+        persist({ ...settings, mode })
+      },
+      setTargetLevel(level) {
+        persist({ ...settings, targetLevel: level })
+      },
+      setEvolution(individualId, masterId) {
+        const evolutionByIndividualId = { ...settings.evolutionByIndividualId }
+        if (masterId) {
+          evolutionByIndividualId[individualId] = masterId
+        } else {
+          delete evolutionByIndividualId[individualId]
+        }
+        persist({ ...settings, evolutionByIndividualId })
+      },
+    }
+  }, [settings])
+
+  return <EvaluationContext.Provider value={value}>{children}</EvaluationContext.Provider>
+}
+
+export function useEvaluation(): EvaluationContextValue {
+  const value = useContext(EvaluationContext)
+  if (!value) {
+    return {
+      settings: DEFAULT_EVALUATION_SETTINGS,
+      setMode: () => undefined,
+      setTargetLevel: () => undefined,
+      setEvolution: () => undefined,
+    }
+  }
+  return value
+}
