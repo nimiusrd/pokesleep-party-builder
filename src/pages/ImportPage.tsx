@@ -548,11 +548,12 @@ export function ImportPage() {
         name: partyName,
         slots,
       })
+      const nextIndividuals = await storage.listIndividuals()
       if (generation === generationRef.current) {
         onCancel()
         setMessage('編成を保存しました。')
       }
-      setIndividuals(await storage.listIndividuals())
+      setIndividuals(nextIndividuals)
     } catch (error) {
       setSaveError(error instanceof Error ? error.message : '編成を保存できませんでした。')
     } finally {
@@ -597,11 +598,12 @@ export function ImportPage() {
         // 個体保存は完了済み。特徴量学習の失敗で再作成させない。
       }
 
+      const nextIndividuals = await storage.listIndividuals()
       if (generation === generationRef.current) {
         onCancel()
         setMessage('個体を保存しました。')
       }
-      setIndividuals(await storage.listIndividuals())
+      setIndividuals(nextIndividuals)
     } catch (error) {
       setSaveError(error instanceof Error ? error.message : '個体を保存できませんでした。')
     } finally {

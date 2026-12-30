@@ -521,6 +521,10 @@ describe('Import page', () => {
         await saveGate
         return base.createIndividual(draft)
       },
+      async listIndividuals() {
+        await new Promise((resolve) => setTimeout(resolve, 80))
+        return base.listIndividuals()
+      },
     }
     recognizeScreenshot.mockResolvedValue(detailResult())
     renderImport(repository)
@@ -553,6 +557,10 @@ describe('Import page', () => {
       async saveImportedParty(input) {
         await saveGate
         return base.saveImportedParty(input)
+      },
+      async listIndividuals() {
+        await new Promise((resolve) => setTimeout(resolve, 80))
+        return base.listIndividuals()
       },
     }
     recognizeScreenshot.mockResolvedValue(partyResult())
