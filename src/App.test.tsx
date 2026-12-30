@@ -16,7 +16,11 @@ describe('App navigation', () => {
   it('opens the roster screen from the root path', () => {
     renderApp('/')
     expect(screen.getByRole('heading', { name: '手持ち' })).toBeInTheDocument()
-    expect(screen.getByText(/非公式ツール/)).toBeInTheDocument()
+    expect(
+      screen.getByText('手持ちと編成をこの端末のブラウザ内だけで扱います。'),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/非公式/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/公式とは関係ありません/)).not.toBeInTheDocument()
   })
 
   it('moves between the four Japanese screens', async () => {
