@@ -24,7 +24,6 @@ describe('service worker template', () => {
     const source = await readFile(resolve('src/pwa/sw.template.js'), 'utf8')
     expect(source).toContain('async function matchFromCache(cacheName, request)')
     expect(source).toContain('if (key === cacheName || !key.startsWith(prefix))')
-    expect(source).not.toContain('return caches.delete(key)')
     expect(source).toContain("client.postMessage({ type: 'APP_UPDATED' })")
   })
 
@@ -32,5 +31,12 @@ describe('service worker template', () => {
     const source = await readFile(resolve('src/pwa/sw.template.js'), 'utf8')
     expect(source).toContain('function isContentHashedAsset(request)')
     expect(source).toContain('if (!isContentHashedAsset(request))')
+  })
+
+  it('reclaims obsolete caches after living clients report their versions', async () => {
+    const source = await readFile(resolve('src/pwa/sw.template.js'), 'utf8')
+    expect(source).toContain('async function reclaimObsoleteCaches()')
+    expect(source).toContain("event.data.type === 'CLIENT_CACHE'")
+    expect(source).toContain('return caches.delete(key)')
   })
 })

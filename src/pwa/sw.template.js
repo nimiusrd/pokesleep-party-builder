@@ -134,11 +134,48 @@ async function putIfOk(cacheName, request, response) {
   }
 }
 
+const clientCaches = new Map()
+
 async function notifyClientsOfUpdate() {
   const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
   for (const client of clients) {
     client.postMessage({ type: 'APP_UPDATED' })
   }
+}
+
+async function reclaimObsoleteCaches() {
+  const living = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+  const livingIds = new Set(living.map((client) => client.id))
+  for (const id of [...clientCaches.keys()]) {
+    if (!livingIds.has(id)) {
+      clientCaches.delete(id)
+    }
+  }
+
+  const livingClientsReported = living.every((client) => clientCaches.has(client.id))
+  if (!livingClientsReported) {
+    return
+  }
+
+  const needed = new Set([SHELL_CACHE, OCR_CACHE])
+  for (const info of clientCaches.values()) {
+    if (info.shellCache) {
+      needed.add(info.shellCache)
+    }
+    if (info.ocrCache) {
+      needed.add(info.ocrCache)
+    }
+  }
+
+  const keys = await caches.keys()
+  await Promise.all(
+    keys.map((key) => {
+      if ((key.startsWith('pokesleep-shell-') || key.startsWith('pokesleep-ocr-')) && !needed.has(key)) {
+        return caches.delete(key)
+      }
+      return undefined
+    }),
+  )
 }
 
 self.addEventListener('install', (event) => {
@@ -150,6 +187,7 @@ self.addEventListener('activate', (event) => {
     (async () => {
       await self.clients.claim()
       await notifyClientsOfUpdate()
+      await reclaimObsoleteCaches()
     })(),
   )
 })
@@ -157,6 +195,13 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('message', (event) => {
   if (event.data && event.data.type === 'SKIP_WAITING') {
     self.skipWaiting()
+  }
+  if (event.data && event.data.type === 'CLIENT_CACHE' && event.source && event.source.id) {
+    clientCaches.set(event.source.id, {
+      shellCache: event.data.shellCache,
+      ocrCache: event.data.ocrCache,
+    })
+    event.waitUntil(reclaimObsoleteCaches())
   }
 })
 

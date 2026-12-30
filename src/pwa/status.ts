@@ -148,6 +148,8 @@ export async function prepareOcrAssets(): Promise<{ ok: boolean; quotaExceeded: 
     const urls = manifest?.ocr?.length
       ? manifest.ocr.map((path) => new URL(path, window.location.origin).href)
       : ocrRuntimeUrls()
+    const cache =
+      manifest?.ocrCache && 'caches' in globalThis ? await caches.open(manifest.ocrCache) : null
     for (const url of urls) {
       const response = await fetch(url)
       if (!response.ok) {
@@ -155,6 +157,20 @@ export async function prepareOcrAssets(): Promise<{ ok: boolean; quotaExceeded: 
           ok: false,
           quotaExceeded: false,
           error: `読み取り用の資産を取得できませんでした (${response.status})。手入力と保存は続けられます。`,
+        }
+      }
+      if (cache) {
+        try {
+          await cache.put(url, response.clone())
+        } catch (error) {
+          const quotaExceeded = error instanceof DOMException && error.name === 'QuotaExceededError'
+          return {
+            ok: false,
+            quotaExceeded,
+            error: quotaExceeded
+              ? '保存領域が不足しているため、読み取り用の資産を保存できませんでした。手入力と保存は続けられます。'
+              : '読み取り用の資産を保存できませんでした。手入力と保存は続けられます。',
+          }
         }
       }
     }

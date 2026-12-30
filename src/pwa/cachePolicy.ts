@@ -110,6 +110,28 @@ export function isShellReadyFromCache(cacheHasRequiredAssets: boolean): boolean 
   return cacheHasRequiredAssets
 }
 
+export function canPrepareOcrAssets(options: {
+  supported: boolean
+  online: boolean
+  ocrReady: boolean
+  controlled: boolean
+}): boolean {
+  return options.supported && options.online && !options.ocrReady && options.controlled
+}
+
+export function obsoleteAppCaches(
+  cacheNames: string[],
+  neededCaches: Iterable<string>,
+  livingClientsReported: boolean,
+): string[] {
+  if (!livingClientsReported) {
+    return []
+  }
+
+  const needed = new Set(neededCaches)
+  return cacheNames.filter((name) => isAppCacheName(name) && !needed.has(name))
+}
+
 export function shouldCacheDistributedAsset(relativePath: string): boolean {
   if (isNeverCachePath(relativePath)) {
     return false

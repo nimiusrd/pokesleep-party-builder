@@ -18,6 +18,8 @@ import {
   canUsePreviousCacheFallback,
   isContentHashedAssetPath,
   isShellReadyFromCache,
+  canPrepareOcrAssets,
+  obsoleteAppCaches,
 } from './cachePolicy.ts'
 
 describe('cachePolicy', () => {
@@ -92,5 +94,22 @@ describe('cachePolicy', () => {
   it('does not treat service worker control as offline readiness', () => {
     expect(isShellReadyFromCache(true)).toBe(true)
     expect(isShellReadyFromCache(false)).toBe(false)
+  })
+
+  it('enables OCR preparation only after the page is controlled', () => {
+    expect(
+      canPrepareOcrAssets({ supported: true, online: true, ocrReady: false, controlled: false }),
+    ).toBe(false)
+    expect(
+      canPrepareOcrAssets({ supported: true, online: true, ocrReady: false, controlled: true }),
+    ).toBe(true)
+  })
+
+  it('reclaims obsolete caches only after living clients have reported', () => {
+    const names = ['pokesleep-shell-old', 'pokesleep-shell-new', 'pokesleep-ocr-old', 'other']
+    expect(obsoleteAppCaches(names, ['pokesleep-shell-new', 'pokesleep-ocr-new'], false)).toEqual([])
+    expect(
+      obsoleteAppCaches(names, ['pokesleep-shell-new', 'pokesleep-ocr-new', 'pokesleep-shell-old'], true),
+    ).toEqual(['pokesleep-ocr-old'])
   })
 })

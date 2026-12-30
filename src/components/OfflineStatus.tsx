@@ -5,9 +5,11 @@ import {
   registerAppServiceWorker,
   watchForWaitingWorker,
 } from '../pwa/register.ts'
+import { canPrepareOcrAssets } from '../pwa/cachePolicy.ts'
 import {
   inspectOfflineReadiness,
   prepareOcrAssets,
+  readPrecacheManifest,
   type OfflineReadiness,
 } from '../pwa/status.ts'
 
@@ -66,9 +68,19 @@ export function OfflineStatus() {
   const registrationRef = useRef<ServiceWorkerRegistration | null>(null)
   const [checking, setChecking] = useState(true)
 
+  async function reportClientCache() {
+    const manifest = await readPrecacheManifest()
+    navigator.serviceWorker?.controller?.postMessage({
+      type: 'CLIENT_CACHE',
+      shellCache: manifest?.shellCache,
+      ocrCache: manifest?.ocrCache,
+    })
+  }
+
   async function refresh(registration?: ServiceWorkerRegistration | null) {
     setReadiness(await inspectOfflineReadiness(registration))
     setChecking(false)
+    await reportClientCache()
   }
 
   useEffect(() => {
@@ -167,7 +179,7 @@ export function OfflineStatus() {
         から JSON で書き出してください。
       </p>
       <div className="offline-status-actions">
-        {readiness.supported && readiness.online && !readiness.ocrReady ? (
+        {canPrepareOcrAssets(readiness) ? (
           <button
             type="button"
             className="secondary-button"
