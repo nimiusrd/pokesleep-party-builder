@@ -1,18 +1,29 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../App.tsx'
+import { createEmptyDraft } from '../domain/individual.ts'
 import { createIndexedDbRepository } from '../storage/repository.ts'
 import { loadLocalIngredientFeatures } from '../ocr/featureStore.ts'
 import type { RecognitionOutput } from '../ocr/pipeline.ts'
 import type { DetailExtraction } from '../ocr/types.ts'
 
 const recognizeScreenshot = vi.fn()
+const rememberIngredientFeatureMock = vi.hoisted(() => vi.fn())
 
 vi.mock('../ocr/pipeline.ts', () => ({
   recognizeScreenshot: (...args: unknown[]) => recognizeScreenshot(...args),
 }))
+
+vi.mock('../ocr/featureStore.ts', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../ocr/featureStore.ts')>()
+  return {
+    ...actual,
+    rememberIngredientFeature: (...args: Parameters<typeof actual.rememberIngredientFeature>) =>
+      rememberIngredientFeatureMock(...args),
+  }
+})
 
 function renderImport() {
   return render(
@@ -68,9 +79,84 @@ function partyResult(): RecognitionOutput {
   }
 }
 
+function detailExtraction(overrides: Partial<DetailExtraction> = {}): DetailExtraction {
+  return {
+    kind: 'detail',
+    nickname: { raw: 'すず', value: 'すず', status: 'ok', score: 0.9 },
+    speciesHint: { raw: null, value: null, status: 'unread', score: null },
+    level: { raw: '32', value: 32, status: 'ok', score: 0.9 },
+    sp: { raw: '10', value: 10, status: 'ok', score: 0.9 },
+    nature: { raw: 'ずぶとい', value: 'ずぶとい', status: 'ok', score: 0.9 },
+    mainSkill: { raw: null, value: null, status: 'unread', score: null },
+    mainSkillLevel: { raw: null, value: null, status: 'unread', score: null },
+    ingredients: [
+      {
+        name: { raw: null, value: null, status: 'needs-review', score: null },
+        count: { raw: 'x2', value: 2, status: 'ok', score: 0.9 },
+        candidate: null,
+        candidateScore: null,
+      },
+      {
+        name: { raw: null, value: null, status: 'needs-review', score: null },
+        count: { raw: 'x1', value: 1, status: 'ok', score: 0.9 },
+        candidate: null,
+        candidateScore: null,
+      },
+      {
+        name: { raw: null, value: null, status: 'needs-review', score: null },
+        count: { raw: 'x4', value: 4, status: 'ok', score: 0.9 },
+        candidate: null,
+        candidateScore: null,
+      },
+    ],
+    subskills: [
+      { raw: null, value: null, status: 'unread', score: null },
+      { raw: null, value: null, status: 'unread', score: null },
+      { raw: null, value: null, status: 'unread', score: null },
+      { raw: null, value: null, status: 'unread', score: null },
+      { raw: null, value: null, status: 'unread', score: null },
+    ],
+    ...overrides,
+  }
+}
+
+function detailResult(
+  detail: DetailExtraction = detailExtraction(),
+  features: RecognitionOutput['features'] = [
+    [1, 0, 0],
+    [0, 1, 0],
+    [0, 0, 1],
+  ],
+): RecognitionOutput {
+  return {
+    kind: 'detail',
+    backend: 'wasm',
+    elapsedMs: 10,
+    width: 1206,
+    height: 2622,
+    features,
+    detail,
+  }
+}
+
+async function seedIndividual(
+  draft: Partial<ReturnType<typeof createEmptyDraft>> & { nickname?: string | null },
+) {
+  const repository = createIndexedDbRepository()
+  return repository.createIndividual({
+    ...createEmptyDraft(),
+    ...draft,
+    ingredients: draft.ingredients ?? createEmptyDraft().ingredients,
+    subskills: draft.subskills ?? createEmptyDraft().subskills,
+  })
+}
+
 describe('Import page', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     recognizeScreenshot.mockReset()
+    rememberIngredientFeatureMock.mockReset()
+    const actual = await vi.importActual<typeof import('../ocr/featureStore.ts')>('../ocr/featureStore.ts')
+    rememberIngredientFeatureMock.mockImplementation(actual.rememberIngredientFeature)
   })
 
   it('shows processing, review, and cancel without writing on cancel', async () => {
@@ -135,54 +221,8 @@ describe('Import page', () => {
 
   it('does not learn leftover ingredient features after a later detail read fails', async () => {
     const user = userEvent.setup()
-    const detail: DetailExtraction = {
-      kind: 'detail',
-      nickname: { raw: 'すず', value: 'すず', status: 'ok', score: 0.9 },
-      speciesHint: { raw: null, value: null, status: 'unread', score: null },
-      level: { raw: '32', value: 32, status: 'ok', score: 0.9 },
-      sp: { raw: '10', value: 10, status: 'ok', score: 0.9 },
-      nature: { raw: 'ずぶとい', value: 'ずぶとい', status: 'ok', score: 0.9 },
-      mainSkill: { raw: null, value: null, status: 'unread', score: null },
-      mainSkillLevel: { raw: null, value: null, status: 'unread', score: null },
-      ingredients: [
-        {
-          name: { raw: null, value: null, status: 'needs-review', score: null },
-          count: { raw: 'x2', value: 2, status: 'ok', score: 0.9 },
-          candidate: null,
-          candidateScore: null,
-        },
-        {
-          name: { raw: null, value: null, status: 'needs-review', score: null },
-          count: { raw: 'x1', value: 1, status: 'ok', score: 0.9 },
-          candidate: null,
-          candidateScore: null,
-        },
-        {
-          name: { raw: null, value: null, status: 'needs-review', score: null },
-          count: { raw: 'x4', value: 4, status: 'ok', score: 0.9 },
-          candidate: null,
-          candidateScore: null,
-        },
-      ],
-      subskills: [
-        { raw: null, value: null, status: 'unread', score: null },
-        { raw: null, value: null, status: 'unread', score: null },
-        { raw: null, value: null, status: 'unread', score: null },
-        { raw: null, value: null, status: 'unread', score: null },
-        { raw: null, value: null, status: 'unread', score: null },
-      ],
-    }
-
     recognizeScreenshot
-      .mockResolvedValueOnce({
-        kind: 'detail',
-        backend: 'wasm',
-        elapsedMs: 10,
-        width: 1206,
-        height: 2622,
-        features: [[1, 0, 0], [0, 1, 0], [0, 0, 1]],
-        detail,
-      } satisfies RecognitionOutput)
+      .mockResolvedValueOnce(detailResult())
       .mockRejectedValueOnce(new Error('読み取りに失敗しました。'))
 
     renderImport()
@@ -205,5 +245,187 @@ describe('Import page', () => {
     await waitFor(async () => {
       expect(await loadLocalIngredientFeatures()).toEqual({})
     })
+  })
+
+  it('keeps a saved individual when ingredient feature learning fails', async () => {
+    const user = userEvent.setup()
+    rememberIngredientFeatureMock.mockRejectedValue(new Error('食材候補を保存できませんでした。'))
+    recognizeScreenshot.mockResolvedValue(detailResult())
+    const repository = createIndexedDbRepository()
+    renderImport()
+
+    await user.click(screen.getByRole('radio', { name: '個体詳細' }))
+    await user.upload(
+      screen.getByLabelText('PNG / JPEG を選ぶ'),
+      new File(['synthetic'], 'detail.png', { type: 'image/png' }),
+    )
+    expect(await screen.findByDisplayValue('すず')).toBeInTheDocument()
+    await user.type(screen.getByLabelText('食材1'), 'とくせんリンゴ')
+    await user.click(screen.getByRole('button', { name: '保存' }))
+
+    expect(await screen.findByText('個体を保存しました。')).toBeInTheDocument()
+    expect(rememberIngredientFeatureMock).toHaveBeenCalled()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '保存' })).not.toBeInTheDocument()
+    expect(await repository.listIndividuals()).toHaveLength(1)
+  })
+
+  it('preserves unread fields when updating an existing individual', async () => {
+    const user = userEvent.setup()
+    const existing = await seedIndividual({
+      species: 'ピカチュウ',
+      form: '通常',
+      nickname: 'すず',
+      level: 32,
+      type: 'でんき',
+      specialty: 'きのみ',
+      ingredients: [
+        { name: 'とくせんリンゴ', count: 1 },
+        { name: 'とくせんエッグ', count: 1 },
+        { name: 'リラックスカカオ', count: 1 },
+      ],
+    })
+    recognizeScreenshot.mockResolvedValue(detailResult())
+    renderImport()
+
+    await user.click(screen.getByRole('radio', { name: '個体詳細' }))
+    await user.upload(
+      screen.getByLabelText('PNG / JPEG を選ぶ'),
+      new File(['synthetic'], 'detail.png', { type: 'image/png' }),
+    )
+    expect(await screen.findByDisplayValue('すず')).toBeInTheDocument()
+    expect(screen.getByLabelText('種族')).toHaveValue('')
+
+    await user.selectOptions(screen.getByLabelText('保存方法'), 'link')
+    const select = await screen.findByLabelText('既存個体')
+    await waitFor(() => {
+      expect(within(select).getByRole('option', { name: /すず/ })).toBeInTheDocument()
+    })
+    await user.selectOptions(select, existing.id)
+
+    expect(screen.getByLabelText('種族')).toHaveValue('ピカチュウ')
+    expect(screen.getByLabelText('フォルム')).toHaveValue('通常')
+    expect(screen.getByLabelText('タイプ')).toHaveValue('でんき')
+    expect(screen.getByLabelText('得意')).toHaveValue('きのみ')
+    expect(screen.getByLabelText('食材1')).toHaveValue('とくせんリンゴ')
+    expect(screen.getByLabelText('食材2')).toHaveValue('とくせんエッグ')
+    expect(screen.getByLabelText('食材3')).toHaveValue('リラックスカカオ')
+
+    await user.click(screen.getByRole('button', { name: '保存' }))
+    expect(await screen.findByText('個体を保存しました。')).toBeInTheDocument()
+
+    const repository = createIndexedDbRepository()
+    const saved = await repository.getIndividual(existing.id)
+    expect(saved).toMatchObject({
+      species: 'ピカチュウ',
+      form: '通常',
+      nickname: 'すず',
+      level: 32,
+      type: 'でんき',
+      specialty: 'きのみ',
+    })
+    expect(saved?.ingredients.map((slot) => slot.name)).toEqual([
+      'とくせんリンゴ',
+      'とくせんエッグ',
+      'リラックスカカオ',
+    ])
+    expect(saved?.ingredients.map((slot) => slot.count)).toEqual([2, 1, 4])
+    expect(await repository.listIndividuals()).toHaveLength(1)
+  })
+
+  it('lets the user pick any individual even when similar candidates exist', async () => {
+    const user = userEvent.setup()
+    const renamed = await seedIndividual({
+      species: 'ピカチュウ',
+      nickname: '旧名',
+      level: 25,
+      type: 'でんき',
+    })
+    const decoy = await seedIndividual({
+      species: 'ライチュウ',
+      nickname: 'べつ',
+      level: 32,
+    })
+    recognizeScreenshot.mockResolvedValue(
+      detailResult(
+        detailExtraction({
+          nickname: { raw: '新名', value: '新名', status: 'ok', score: 0.9 },
+        }),
+      ),
+    )
+    renderImport()
+
+    await user.click(screen.getByRole('radio', { name: '個体詳細' }))
+    await user.upload(
+      screen.getByLabelText('PNG / JPEG を選ぶ'),
+      new File(['synthetic'], 'detail.png', { type: 'image/png' }),
+    )
+    expect(await screen.findByDisplayValue('新名')).toBeInTheDocument()
+    await user.selectOptions(screen.getByLabelText('保存方法'), 'link')
+    const detailSelect = await screen.findByLabelText('既存個体')
+    await waitFor(() => {
+      expect(within(detailSelect).getByRole('option', { name: /べつ/ })).toBeInTheDocument()
+    })
+    expect(within(detailSelect).getByRole('option', { name: /旧名/ })).toBeInTheDocument()
+    expect(within(detailSelect).getByRole('group', { name: '候補' })).toBeInTheDocument()
+    expect(within(detailSelect).getByRole('group', { name: 'すべての個体' })).toBeInTheDocument()
+
+    await user.selectOptions(detailSelect, renamed.id)
+    await user.click(screen.getByRole('button', { name: '保存' }))
+    expect(await screen.findByText('個体を保存しました。')).toBeInTheDocument()
+
+    const repository = createIndexedDbRepository()
+    expect(await repository.getIndividual(renamed.id)).toMatchObject({
+      nickname: '新名',
+      species: 'ピカチュウ',
+      type: 'でんき',
+      level: 32,
+    })
+    expect(await repository.getIndividual(decoy.id)).toMatchObject({ nickname: 'べつ' })
+  })
+
+  it('lets a party slot link to an individual outside the similar candidates', async () => {
+    const user = userEvent.setup()
+    const similar = await seedIndividual({
+      nickname: 'ピカチュウ',
+      level: 25,
+    })
+    const other = await seedIndividual({
+      nickname: '別個体',
+      species: 'イーブイ',
+      level: 8,
+    })
+    recognizeScreenshot.mockResolvedValue(partyResult())
+    renderImport()
+
+    await user.upload(
+      screen.getByLabelText('PNG / JPEG を選ぶ'),
+      new File(['synthetic'], 'party.png', { type: 'image/png' }),
+    )
+    expect(await screen.findByDisplayValue('ピカチュウ')).toBeInTheDocument()
+
+    const saveMethods = screen.getAllByLabelText('保存方法')
+    await user.selectOptions(saveMethods[0], 'link')
+    const slotSelect = (await screen.findAllByLabelText('既存個体'))[0]
+    await waitFor(() => {
+      expect(within(slotSelect).getByRole('option', { name: /ピカチュウ/ })).toBeInTheDocument()
+    })
+    expect(within(slotSelect).getByRole('option', { name: /別個体/ })).toBeInTheDocument()
+    expect(within(slotSelect).getByRole('group', { name: '候補' })).toBeInTheDocument()
+    expect(within(slotSelect).getByRole('group', { name: 'すべての個体' })).toBeInTheDocument()
+
+    await user.selectOptions(slotSelect, other.id)
+    await user.selectOptions(saveMethods[2], 'empty')
+    await user.selectOptions(saveMethods[3], 'empty')
+    await user.selectOptions(saveMethods[4], 'empty')
+    await user.click(screen.getByRole('button', { name: '保存' }))
+    expect(await screen.findByText('編成を保存しました。')).toBeInTheDocument()
+
+    const repository = createIndexedDbRepository()
+    const parties = await repository.listParties()
+    expect(parties).toHaveLength(1)
+    expect(parties[0]?.slots[0]).toBe(other.id)
+    expect(await repository.getIndividual(similar.id)).toBeDefined()
+    expect(await repository.listIndividuals()).toHaveLength(2)
   })
 })

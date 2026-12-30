@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createEmptyDraft, displayName, displaySpecies, shortId } from '../domain/individual.ts'
-import { blankToNull, parseOptionalNumber } from '../domain/text.ts'
+import { blankToNull, numberToInput, parseOptionalNumber, textToInput } from '../domain/text.ts'
 import type { Individual, IndividualDraft } from '../domain/types.ts'
 import type { ImportedPartySlot } from '../storage/repository.ts'
 import { rememberIngredientFeature } from '../ocr/featureStore.ts'
@@ -196,11 +196,156 @@ function similarIndividuals(individuals: Individual[], name: string, level: stri
   })
 }
 
+function individualOptionLabel(individual: Individual): string {
+  return `${displayName(individual)} / ${displaySpecies(individual)} / ${shortId(individual.id)}`
+}
+
+function IndividualSelectOptions({
+  individuals,
+  matches,
+}: {
+  individuals: Individual[]
+  matches: Individual[]
+}) {
+  const matchIds = new Set(matches.map((individual) => individual.id))
+  const others = individuals.filter((individual) => !matchIds.has(individual.id))
+
+  if (matches.length === 0) {
+    return (
+      <>
+        {individuals.map((individual) => (
+          <option key={individual.id} value={individual.id}>
+            {individualOptionLabel(individual)}
+          </option>
+        ))}
+      </>
+    )
+  }
+
+  return (
+    <>
+      <optgroup label="候補">
+        {matches.map((individual) => (
+          <option key={individual.id} value={individual.id}>
+            {individualOptionLabel(individual)}
+          </option>
+        ))}
+      </optgroup>
+      {others.length > 0 ? (
+        <optgroup label="すべての個体">
+          {others.map((individual) => (
+            <option key={individual.id} value={individual.id}>
+              {individualOptionLabel(individual)}
+            </option>
+          ))}
+        </optgroup>
+      ) : null}
+    </>
+  )
+}
+
+function pickLinkedText(
+  current: string,
+  baseline: string,
+  previousExisting: string | null | undefined,
+  nextExisting: string | null | undefined,
+): string {
+  if (baseline.trim() !== '') {
+    return current
+  }
+  if (current.trim() !== '' && current !== (previousExisting ?? '')) {
+    return current
+  }
+  return textToInput(nextExisting ?? null)
+}
+
+function applyLinkedIndividual(
+  form: DetailForm,
+  baseline: DetailForm,
+  existing: Individual,
+  previous: Individual | null,
+): DetailForm {
+  return {
+    ...form,
+    action: 'link',
+    linkedId: existing.id,
+    species: pickLinkedText(form.species, baseline.species, previous?.species, existing.species),
+    form: pickLinkedText(form.form, baseline.form, previous?.form, existing.form),
+    nickname: pickLinkedText(form.nickname, baseline.nickname, previous?.nickname, existing.nickname),
+    level: pickLinkedText(form.level, baseline.level, numberToInput(previous?.level ?? null), numberToInput(existing.level)),
+    sp: pickLinkedText(form.sp, baseline.sp, numberToInput(previous?.sp ?? null), numberToInput(existing.sp)),
+    type: pickLinkedText(form.type, baseline.type, previous?.type, existing.type),
+    specialty: pickLinkedText(form.specialty, baseline.specialty, previous?.specialty, existing.specialty),
+    nature: pickLinkedText(form.nature, baseline.nature, previous?.nature, existing.nature),
+    ingredientNames: form.ingredientNames.map((name, index) =>
+      pickLinkedText(
+        name,
+        baseline.ingredientNames[index],
+        previous?.ingredients[index]?.name,
+        existing.ingredients[index]?.name,
+      ),
+    ) as DetailForm['ingredientNames'],
+    ingredientCounts: form.ingredientCounts.map((count, index) =>
+      pickLinkedText(
+        count,
+        baseline.ingredientCounts[index],
+        numberToInput(previous?.ingredients[index]?.count ?? null),
+        numberToInput(existing.ingredients[index]?.count ?? null),
+      ),
+    ) as DetailForm['ingredientCounts'],
+    mainSkill: pickLinkedText(form.mainSkill, baseline.mainSkill, previous?.mainSkill, existing.mainSkill),
+    mainSkillLevel: pickLinkedText(
+      form.mainSkillLevel,
+      baseline.mainSkillLevel,
+      numberToInput(previous?.mainSkillLevel ?? null),
+      numberToInput(existing.mainSkillLevel),
+    ),
+    subskills: form.subskills.map((name, index) =>
+      pickLinkedText(name, baseline.subskills[index] ?? '', previous?.subskills[index]?.name, existing.subskills[index]?.name),
+    ),
+  }
+}
+
+function mergeLinkedDraft(existing: Individual, draft: IndividualDraft): IndividualDraft {
+  return {
+    species: draft.species ?? existing.species,
+    form: draft.form ?? existing.form,
+    nickname: draft.nickname ?? existing.nickname,
+    level: draft.level ?? existing.level,
+    sp: draft.sp ?? existing.sp,
+    type: draft.type ?? existing.type,
+    specialty: draft.specialty ?? existing.specialty,
+    nature: draft.nature ?? existing.nature,
+    ingredients: [
+      {
+        name: draft.ingredients[0].name ?? existing.ingredients[0].name,
+        count: draft.ingredients[0].count ?? existing.ingredients[0].count,
+      },
+      {
+        name: draft.ingredients[1].name ?? existing.ingredients[1].name,
+        count: draft.ingredients[1].count ?? existing.ingredients[1].count,
+      },
+      {
+        name: draft.ingredients[2].name ?? existing.ingredients[2].name,
+        count: draft.ingredients[2].count ?? existing.ingredients[2].count,
+      },
+    ],
+    mainSkill: draft.mainSkill ?? existing.mainSkill,
+    mainSkillLevel: draft.mainSkillLevel ?? existing.mainSkillLevel,
+    subskills: existing.subskills.map((slot, index) => ({
+      unlockLevel: slot.unlockLevel,
+      name: draft.subskills[index]?.name ?? slot.name,
+    })),
+  }
+}
+
 export function ImportPage() {
   const storage = useStorage()
   const abortRef = useRef<AbortController | null>(null)
   const generationRef = useRef(0)
   const fileRef = useRef<File | null>(null)
+  const detailBaselineRef = useRef<DetailForm | null>(null)
+  const lastLinkedRef = useRef<Individual | null>(null)
   const [kind, setKind] = useState<ScreenKind>('party')
   const [fileName, setFileName] = useState('')
   const [state, setState] = useState<ProcessState>('idle')
@@ -236,6 +381,8 @@ export function ImportPage() {
     setSaveError(null)
     setPartySlots(null)
     setDetailForm(null)
+    detailBaselineRef.current = null
+    lastLinkedRef.current = null
     setFeatures([])
     setMeta(null)
     setMessage('端末内で読み取っています…')
@@ -256,7 +403,10 @@ export function ImportPage() {
         setPartySlots(partyFormsFromExtraction(result.party))
       }
       if (screenKind === 'detail' && result.detail) {
-        setDetailForm(detailFormFromExtraction(result.detail))
+        const nextForm = detailFormFromExtraction(result.detail)
+        detailBaselineRef.current = nextForm
+        lastLinkedRef.current = null
+        setDetailForm(nextForm)
       }
       setState('review')
       setMessage('読み取り結果を確認し、必要な項目を直してから保存してください。')
@@ -288,6 +438,8 @@ export function ImportPage() {
     setFileName('')
     setPartySlots(null)
     setDetailForm(null)
+    detailBaselineRef.current = null
+    lastLinkedRef.current = null
     setFeatures([])
     setMeta(null)
     setSaveError(null)
@@ -300,7 +452,10 @@ export function ImportPage() {
     if (kind === 'party') {
       setPartySlots(emptyPartyForms())
     } else {
-      setDetailForm(emptyDetailForm())
+      const nextForm = emptyDetailForm()
+      detailBaselineRef.current = nextForm
+      lastLinkedRef.current = null
+      setDetailForm(nextForm)
     }
     setState('review')
     setMessage('手入力で項目を埋めて保存できます。')
@@ -364,19 +519,23 @@ export function ImportPage() {
         if (!existing) {
           throw new Error('紐付ける個体が見つかりません。')
         }
-        await storage.saveIndividual({ ...draft, id: existing.id })
+        await storage.saveIndividual({ ...mergeLinkedDraft(existing, draft), id: existing.id })
       } else {
         await storage.createIndividual(draft)
       }
 
-      await Promise.all(
-        detailForm.ingredientNames.map(async (name, index) => {
-          const feature = features[index]
-          if (name.trim() && feature) {
-            await rememberIngredientFeature(name, feature)
-          }
-        }),
-      )
+      try {
+        await Promise.all(
+          detailForm.ingredientNames.map(async (name, index) => {
+            const feature = features[index]
+            if (name.trim() && feature) {
+              await rememberIngredientFeature(name, feature)
+            }
+          }),
+        )
+      } catch {
+        // 個体保存は完了済み。特徴量学習の失敗で再作成させない。
+      }
 
       onCancel()
       setMessage('個体を保存しました。')
@@ -555,11 +714,7 @@ export function ImportPage() {
                       }}
                     >
                       <option value="">選択してください</option>
-                      {(matches.length > 0 ? matches : individuals).map((individual) => (
-                        <option key={individual.id} value={individual.id}>
-                          {displayName(individual)} / {displaySpecies(individual)} / {shortId(individual.id)}
-                        </option>
-                      ))}
+                      <IndividualSelectOptions individuals={individuals} matches={matches} />
                     </select>
                   </label>
                 ) : null}
@@ -737,14 +892,25 @@ export function ImportPage() {
               既存個体
               <select
                 value={detailForm.linkedId}
-                onChange={(event) => setDetailForm({ ...detailForm, linkedId: event.target.value })}
+                onChange={(event) => {
+                  const linkedId = event.target.value
+                  if (!linkedId) {
+                    lastLinkedRef.current = null
+                    setDetailForm({ ...detailForm, linkedId: '' })
+                    return
+                  }
+                  const existing = individuals.find((individual) => individual.id === linkedId)
+                  if (!existing) {
+                    setDetailForm({ ...detailForm, linkedId })
+                    return
+                  }
+                  const baseline = detailBaselineRef.current ?? detailForm
+                  setDetailForm(applyLinkedIndividual(detailForm, baseline, existing, lastLinkedRef.current))
+                  lastLinkedRef.current = existing
+                }}
               >
                 <option value="">選択してください</option>
-                {(detailMatches.length > 0 ? detailMatches : individuals).map((individual) => (
-                  <option key={individual.id} value={individual.id}>
-                    {displayName(individual)} / {displaySpecies(individual)} / {shortId(individual.id)}
-                  </option>
-                ))}
+                <IndividualSelectOptions individuals={individuals} matches={detailMatches} />
               </select>
             </label>
           ) : null}
