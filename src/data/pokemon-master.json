@@ -35,7 +35,6 @@
       "SOFTWARE."
     ],
     "additionalReferences": [
-      "https://wiki.pokesleep.com/en/go-plus-plus",
       "https://wikiwiki.jp/poke_sleep/メインスキル/オールマイティー"
     ]
   },
@@ -4212,43 +4211,6 @@
         {"unlockLevel": 1, "candidates": [{"name": "リラックスカカオ", "count": 2}]},
         {"unlockLevel": 30, "candidates": [{"name": "リラックスカカオ", "count": 5}, {"name": "めざましコーヒー", "count": 4}]},
         {"unlockLevel": 60, "candidates": [{"name": "リラックスカカオ", "count": 7}, {"name": "めざましコーヒー", "count": 7}, {"name": "ほっこりポテト", "count": 9}]}
-      ]
-    }
-  ],
-  "extraHelpers": [
-    {
-      "id": "0025-nightcap",
-      "dexNo": 25,
-      "species": "ピカチュウ",
-      "form": "ナイトキャップ",
-      "mainSkill": null,
-      "ingredientMode": "closeness",
-      "ingredientChanges": [
-        {
-          "closenessLevel": 3,
-          "name": "とくせんリンゴ",
-          "count": 1
-        },
-        {
-          "closenessLevel": 9,
-          "name": "リラックスカカオ",
-          "count": 1
-        },
-        {
-          "closenessLevel": 13,
-          "name": "とくせんリンゴ",
-          "count": 2
-        },
-        {
-          "closenessLevel": 17,
-          "name": "リラックスカカオ",
-          "count": 2
-        },
-        {
-          "closenessLevel": 19,
-          "name": "あまいミツ",
-          "count": 2
-        }
       ]
     }
   ]
