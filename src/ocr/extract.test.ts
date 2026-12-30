@@ -222,10 +222,14 @@ describe('synthetic detail extraction', () => {
       'つきのひかり',
       'はどうだん',
       'おてつだいカバーS',
+      'きのみゾーン',
+      '料理アドバンスS',
+      'きのみジュース',
+      'りゅうせいぐん',
+      'サイコブレイク',
+      'マジカルフレイム',
+      'オールマイティー',
     ]))
-    for (const name of ['きのみゾーン', '料理アドバンスS']) {
-      expect(MAIN_SKILLS).not.toContain(name)
-    }
     expect(MAIN_SKILLS.some((name) => /[（）]/.test(name))).toBe(false)
     expect(MAIN_SKILLS).toContain('エナジーチャージS(ゆめのかけら)')
   })
