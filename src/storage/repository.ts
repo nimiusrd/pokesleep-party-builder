@@ -2,6 +2,7 @@ import { createIndividual, normalizeIndividual } from '../domain/individual.ts'
 import {
   clearIndividualFromParties,
   findPartyReferences,
+  hasDuplicateSlots,
   normalizeParty,
 } from '../domain/party.ts'
 import type { Individual, IndividualDraft, Party, PartyReference, PartySlots } from '../domain/types.ts'
@@ -62,6 +63,12 @@ function assertPartyReferencesExist(party: Party, individuals: Individual[]): vo
     if (slot && !knownIds.has(slot)) {
       throw new StorageError('編成が存在しない個体を参照しています。')
     }
+  }
+}
+
+function assertPartySlotsUnique(party: Party): void {
+  if (hasDuplicateSlots(party.slots)) {
+    throw new StorageError('同じ個体は複数の枠に置けません。')
   }
 }
 
@@ -206,6 +213,7 @@ export function createIndexedDbRepository(): AppRepository {
           )) as Individual[]
         ).map(normalizeIndividual)
         try {
+          assertPartySlotsUnique(normalized)
           assertPartyReferencesExist(normalized, individuals)
         } catch (error) {
           transaction.abort()
@@ -249,6 +257,13 @@ export function createIndexedDbRepository(): AppRepository {
             knownIds.add(individual.id)
             slots[index] = individual.id
           }
+          assertPartySlotsUnique(
+            normalizeParty({
+              id: input.id,
+              name: input.name,
+              slots,
+            }),
+          )
         } catch (error) {
           transaction.abort()
           throw error

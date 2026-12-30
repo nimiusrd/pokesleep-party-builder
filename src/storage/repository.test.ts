@@ -68,16 +68,25 @@ describe('IndexedDB repository', () => {
       species: 'ゼニガメ',
       nickname: 'ぜに',
     })
+    const other = await repository.createIndividual({
+      ...createEmptyDraft(),
+      species: 'ゼニガメ',
+      nickname: 'べつ',
+    })
     const party = await repository.saveParty(
-      createParty('朝の編成', [individual.id, null, null, null, individual.id]),
+      createParty('朝の編成', [individual.id, other.id, null, null, null]),
     )
+
+    await expect(
+      repository.saveParty(createParty('重複', [individual.id, null, null, null, individual.id])),
+    ).rejects.toThrow('同じ個体は複数の枠に置けません。')
 
     const references = await repository.findIndividualReferences(individual.id)
     expect(references).toEqual([
       {
         partyId: party.id,
         partyName: '朝の編成',
-        slotIndexes: [0, 4],
+        slotIndexes: [0],
       },
     ])
 
@@ -85,7 +94,7 @@ describe('IndexedDB repository', () => {
 
     expect(await repository.getIndividual(individual.id)).toBeUndefined()
     const updated = await repository.getParty(party.id)
-    expect(updated?.slots).toEqual([null, null, null, null, null])
+    expect(updated?.slots).toEqual([null, other.id, null, null, null])
   })
 
   it('does not recreate a deleted individual when saving the same ID', async () => {
@@ -158,6 +167,31 @@ describe('IndexedDB repository', () => {
     ).rejects.toThrow('紐付ける個体が見つかりません。')
 
     expect(await repository.listIndividuals()).toEqual([])
+    expect(await repository.listParties()).toEqual([])
+  })
+
+  it('rejects imported parties that place the same individual twice', async () => {
+    const repository = createIndexedDbRepository()
+    const individual = await repository.createIndividual({
+      ...createEmptyDraft(),
+      species: 'イーブイ',
+      nickname: 'ぶい',
+    })
+
+    await expect(
+      repository.saveImportedParty({
+        id: 'dup-import',
+        name: '重複取り込み',
+        slots: [
+          { type: 'link', id: individual.id },
+          { type: 'link', id: individual.id },
+          { type: 'empty' },
+          { type: 'empty' },
+          { type: 'empty' },
+        ],
+      }),
+    ).rejects.toThrow('同じ個体は複数の枠に置けません。')
+
     expect(await repository.listParties()).toEqual([])
   })
 })

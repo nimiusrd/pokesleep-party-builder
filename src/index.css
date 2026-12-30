@@ -112,6 +112,11 @@ a {
   border-top: 1px solid #eadfcd;
 }
 
+.slot-list li span:first-child,
+.check-list li span:first-child {
+  flex: 0 0 auto;
+}
+
 .slot-list li span:last-child,
 .check-list li span:last-child {
   text-align: right;
@@ -171,6 +176,8 @@ a {
 .stack-form input,
 .stack-form select,
 .field-grid input,
+.field-grid select,
+.stack-label input,
 .file-field input {
   width: 100%;
   min-height: 44px;
@@ -179,6 +186,25 @@ a {
   border-radius: 10px;
   background: #fff;
   font: inherit;
+}
+
+.stack-label,
+.checkbox-label {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 12px;
+  font-size: 0.92rem;
+}
+
+.checkbox-label {
+  grid-template-columns: 24px minmax(0, 1fr);
+  align-items: center;
+  min-height: 44px;
+}
+
+.checkbox-label input {
+  width: 20px;
+  height: 20px;
 }
 
 .choice-set,
@@ -259,11 +285,55 @@ a {
 }
 
 .roster-list li,
-.party-card {
+.party-card,
+.candidate-list li,
+.editor-slots li {
   display: grid;
   gap: 8px;
   padding: 12px 0;
   border-top: 1px solid #eadfcd;
+}
+
+.party-list,
+.candidate-list,
+.editor-slots {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.editor-block,
+.compare-block,
+.picker-block,
+.summary-block {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid #eadfcd;
+}
+
+.slot-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.compact-slots li {
+  padding: 6px 0;
+  align-items: flex-start;
+}
+
+.compare-grid {
+  display: grid;
+  gap: 12px;
+}
+
+.summary-block h4,
+.picker-block h4 {
+  margin: 0 0 8px;
+}
+
+.summary-block p {
+  margin: 0 0 8px;
 }
 
 .roster-name,
@@ -339,7 +409,8 @@ a {
   }
 
   .field-grid,
-  .button-row {
+  .button-row,
+  .compare-grid {
     grid-template-columns: 1fr 1fr;
   }
 
