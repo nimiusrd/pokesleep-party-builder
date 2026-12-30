@@ -12,6 +12,10 @@ function box(text: string, x: number, y: number, width = 80, height = 24, score 
 describe('main skill identification', () => {
   it('keeps a master skill name when the input already matches', () => {
     expect(identifyMainSkill('食材セレクトS')).toBe('食材セレクトS')
+    expect(identifyMainSkill('ゆびをふる')).toBe('ゆびをふる')
+    expect(identifyMainSkill('きのみゾーン')).toBe('きのみゾーン')
+    expect(identifyMainSkill('料理アドバンスS')).toBe('料理アドバンスS')
+    expect(identifyMainSkill('おてつだいカバーS')).toBe('おてつだいカバーS')
     expect(identifyMainSkill('プラス')).toBe('プラス')
     expect(identifyMainSkill('マイナス')).toBe('マイナス')
     expect(identifyMainSkill('エナジーチャージS(ゆめのかけら)')).toBe('エナジーチャージS(ゆめのかけら)')
@@ -32,6 +36,9 @@ describe('main skill identification', () => {
     expect(identifyMainSkill('みかづきのいのり(げんきオールS)')).toBe('げんきオールS')
     expect(identifyMainSkill('ナイトメア(エナジーチャージM)')).toBe('エナジーチャージM')
     expect(identifyMainSkill('ばけのかわ(きのみバースト)')).toBe('きのみバースト')
+    expect(identifyMainSkill('テスト固有名(きのみゾーン)')).toBe('きのみゾーン')
+    expect(identifyMainSkill('テスト固有名(料理アドバンスS)')).toBe('料理アドバンスS')
+    expect(identifyMainSkill('テスト固有名(おてつだいカバーS)')).toBe('おてつだいカバーS')
   })
 
   it('does not treat a unique skill name without parentheses as the parenthetical skill', () => {
@@ -54,6 +61,12 @@ describe('main skill identification', () => {
     expect(identifyMainSkill('かいりきバサミ(食材セレクトS)')).not.toMatch(/[（）]/)
     expect(MAIN_SKILL_MASTER).not.toContain('かいりきバサミ')
     expect(MAIN_SKILL_MASTER).not.toContain('きょううん')
+    expect(MAIN_SKILL_MASTER).toEqual(expect.arrayContaining([
+      'ゆびをふる',
+      'きのみゾーン',
+      '料理アドバンスS',
+      'おてつだいカバーS',
+    ]))
     expect(MAIN_SKILLS).toContain('かいりきバサミ')
   })
 
