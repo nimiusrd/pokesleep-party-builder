@@ -929,7 +929,7 @@ export function ImportPage() {
                 form: detailForm.form,
                 nickname: detailForm.nickname,
               })
-              const candidate = match.candidates[0]
+              const candidate = match.reason === 'narrowed' ? match.candidates[0] : undefined
               if (!candidate || candidate === detailForm.mainSkill) {
                 return <p className="hint">要確認</p>
               }

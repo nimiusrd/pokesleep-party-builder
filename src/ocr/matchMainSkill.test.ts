@@ -125,6 +125,18 @@ describe('OCR main skill matching', () => {
         syntheticMaster,
       ).reason,
     ).toBe('conflict')
+    expect(
+      matchMainSkillAgainstMaster(
+        {
+          ocrRaw: '料理パワーアップSS',
+          ocrValue: '料理パワーアップS',
+          species: 'フシギダネ',
+          form: '',
+          nickname: 'フシギダネ',
+        },
+        syntheticMaster,
+      ).candidates[0],
+    ).not.toBe('食材ゲットS')
 
     expect(isChangeableMainSkill('ゆびをふる')).toBe(true)
     expect(

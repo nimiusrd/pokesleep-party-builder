@@ -682,4 +682,34 @@ describe('Import page', () => {
     expect(screen.getByText(/確認済みスキル「食材ゲットS」で候補を絞り込みました/)).toBeInTheDocument()
     expect(screen.getByLabelText('メインスキル')).toHaveValue('食材ゲットS')
   })
+
+  it('does not offer a conflicting OCR spelling as a main skill replacement', async () => {
+    const user = userEvent.setup()
+    recognizeScreenshot.mockResolvedValue(
+      detailResult(
+        detailExtraction({
+          nickname: { raw: 'リザードン', value: 'リザードン', status: 'ok', score: 0.9 },
+          mainSkill: {
+            raw: '料理パワーアップSS',
+            value: '料理パワーアップS',
+            status: 'corrected',
+            score: 0.8,
+          },
+        }),
+      ),
+    )
+    renderImport()
+
+    await user.click(screen.getByRole('radio', { name: '個体詳細' }))
+    await user.upload(
+      screen.getByLabelText('PNG / JPEG を選ぶ'),
+      new File(['synthetic'], 'detail.png', { type: 'image/png' }),
+    )
+    expect(await screen.findByDisplayValue('料理パワーアップS')).toBeInTheDocument()
+    await user.type(screen.getByLabelText('種族'), 'リザードン')
+    expect(screen.getByText(/確認済みスキル「食材ゲットS」と矛盾するため/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '候補「料理パワーアップSS」を使う' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '候補「料理パワーアップS」を使う' })).not.toBeInTheDocument()
+    expect(screen.getByLabelText('メインスキル')).toHaveValue('料理パワーアップS')
+  })
 })
