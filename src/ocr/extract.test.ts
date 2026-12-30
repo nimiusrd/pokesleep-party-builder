@@ -184,6 +184,15 @@ describe('synthetic detail extraction', () => {
     ])
   })
 
+  it('reads a level when Lv. and the number are separate boxes', () => {
+    const size = { width: 1206, height: 2622 }
+    const dotted = extractDetail([box('Lv.', 180, 420, 40), box('32', 230, 420, 50)], size)
+    const plain = extractDetail([box('Lv', 180, 420, 40), box('32', 230, 420, 50)], size)
+    expect(dotted.level.value).toBe(32)
+    expect(dotted.level.raw).toBe('32')
+    expect(plain.level.value).toBe(32)
+  })
+
   it('does not replace a free nickname with a species name', () => {
     const result = extractDetail(
       [box('ピカチュウ', 400, 260, 180, 40), box('Lv12', 200, 420, 70)],

@@ -32,13 +32,21 @@ function correctedText(
   return textField(box.text, correction.value, status, box.score)
 }
 
+function stripLabelPunctuation(value: string): string {
+  return value.replace(/^[.．。:：、,\s]+/, '').replace(/[.．。:：、,\s]+$/, '')
+}
+
+function hasLabeledValue(value: string): boolean {
+  return /[\p{L}\p{N}]/u.test(value)
+}
+
 function findLabeledValue(boxes: OcrBox[], labels: string[]): OcrBox | null {
   const ordered = sortReadingOrder(boxes)
   for (const box of ordered) {
     const text = normalizeOcrText(box.text)
     if (labels.some((label) => text === label || text.startsWith(label))) {
-      const remainder = labels.reduce((current, label) => current.replace(label, ''), text)
-      if (remainder !== '' && remainder !== text) {
+      const remainder = stripLabelPunctuation(labels.reduce((current, label) => current.replace(label, ''), text))
+      if (hasLabeledValue(remainder) && remainder !== text) {
         return { ...box, text: remainder }
       }
       const neighbor = ordered.find(
@@ -80,10 +88,13 @@ function findName(boxes: OcrBox[], size: ImageSize): OcrBox | null {
 }
 
 function findLevel(boxes: OcrBox[]): OcrBox | null {
+  const labeled = findLabeledValue(boxes, ['Lv', 'LV', 'レベル'])
+  if (labeled && parseLevel(labeled.text) != null) {
+    return labeled
+  }
   return (
-    findLabeledValue(boxes, ['Lv', 'LV', 'レベル']) ??
     sortReadingOrder(boxes).find((box) => isLevelToken(box.text) && parseLevel(box.text) != null) ??
-    null
+    labeled
   )
 }
 
