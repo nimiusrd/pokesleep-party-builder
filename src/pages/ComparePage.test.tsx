@@ -177,4 +177,139 @@ describe('Compare page', () => {
     await user.tab()
     expect(await screen.findAllByText(/育成後の仮定: ウェーニバル \/ Lv30/)).not.toHaveLength(0)
   })
+
+  it('reuses the evolution chosen on the single evaluation screen', async () => {
+    const user = userEvent.setup()
+    const repository = createIndexedDbRepository()
+    const eevee = await repository.createIndividual({
+      ...createEmptyDraft(),
+      species: 'イーブイ',
+      nickname: 'ブイ',
+      level: 20,
+      specialty: 'スキル',
+      nature: 'なまいき',
+      ingredients: [
+        { name: 'モーモーミルク', count: 1 },
+        { name: 'リラックスカカオ', count: 1 },
+        { name: 'マメミート', count: 3 },
+      ],
+    })
+
+    render(
+      <MemoryRouter initialEntries={[`/evaluate?individual=${eevee.id}`]}>
+        <App repository={repository} />
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText('ブイ（詳細）')).toBeInTheDocument()
+    await user.selectOptions(screen.getByLabelText('ブイの仮定する姿'), '0134')
+    expect(
+      await screen.findByText('育成後の仮定: シャワーズ / Lv60', { selector: '.status' }),
+    ).toBeInTheDocument()
+    const singleRank = await screen.findByRole('region', { name: 'ブイの役割ランク' })
+    const rankText = within(singleRank).getByText(/ランク:/).textContent
+
+    await user.click(screen.getByRole('link', { name: 'ブイの同種を比較' }))
+    expect(await screen.findByRole('heading', { name: '同種比較' })).toBeInTheDocument()
+    expect(await screen.findByText('共通の進化先: シャワーズ')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: '判定保留' })).not.toBeInTheDocument()
+    const compareRank = await screen.findByRole('region', {
+      name: /ブイ \/ イーブイ \/ 記録Lv20 .*の役割ランク/,
+    })
+    expect(compareRank).toHaveTextContent(rankText ?? '')
+    expect(screen.getByText('仮定した姿とLv').closest('div')).toHaveTextContent('シャワーズ / Lv60')
+  })
+
+  it('ranks remaining Paldean Wooper after the origin form is deselected', async () => {
+    const user = userEvent.setup()
+    const repository = createIndexedDbRepository()
+    const origin = await repository.createIndividual({
+      ...createEmptyDraft(),
+      species: 'ウパー',
+      nickname: 'ウパ',
+      level: 20,
+      specialty: '食材',
+      nature: 'れいせい',
+      ingredients: [
+        { name: 'あじわいキノコ', count: 2 },
+        { name: 'あじわいキノコ', count: 5 },
+        { name: 'あじわいキノコ', count: 7 },
+      ],
+    })
+    await repository.createIndividual({
+      ...createEmptyDraft(),
+      species: 'ウパー',
+      form: 'パルデア',
+      nickname: 'ぱるぱる',
+      level: 20,
+      specialty: '食材',
+      nature: 'れいせい',
+      ingredients: [
+        { name: 'リラックスカカオ', count: 2 },
+        { name: 'リラックスカカオ', count: 5 },
+        { name: 'リラックスカカオ', count: 7 },
+      ],
+    })
+    await repository.createIndividual({
+      ...createEmptyDraft(),
+      species: 'ウパー',
+      form: 'パルデア',
+      nickname: 'ぱるぱる',
+      level: 20,
+      specialty: '食材',
+      nature: 'ようき',
+      ingredients: [
+        { name: 'リラックスカカオ', count: 2 },
+        { name: 'めざましコーヒー', count: 4 },
+        { name: 'ほっこりポテト', count: 9 },
+      ],
+    })
+
+    render(
+      <MemoryRouter initialEntries={[`/compare?from=${origin.id}`]}>
+        <App repository={repository} />
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByRole('heading', { name: '同種比較' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: '条件が揃わない個体' })).toBeInTheDocument()
+    await user.click(screen.getByRole('checkbox', { name: /ウパ \/ ウパー \/ 記録Lv20/ }))
+    expect(await screen.findByText('共通の進化先: ドオー')).toBeInTheDocument()
+    expect(screen.queryByText('同条件で順位を付けられる個体はまだありません。')).not.toBeInTheDocument()
+    expect(screen.queryByText(/比較の起点ウパーと違います/)).not.toBeInTheDocument()
+    expect(screen.getAllByText(/1位|2位/).length).toBeGreaterThan(0)
+  })
+
+  it('shows IDs in the sticky comparison list for duplicate nicknames', async () => {
+    const repository = createIndexedDbRepository()
+    const first = await repository.createIndividual({
+      ...createEmptyDraft(),
+      species: 'ウパー',
+      form: 'パルデア',
+      nickname: 'ぱるぱる',
+      level: 20,
+      specialty: '食材',
+      nature: 'れいせい',
+    })
+    const second = await repository.createIndividual({
+      ...createEmptyDraft(),
+      species: 'ウパー',
+      form: 'パルデア',
+      nickname: 'ぱるぱる',
+      level: 20,
+      specialty: '食材',
+      nature: 'ようき',
+    })
+
+    render(
+      <MemoryRouter initialEntries={[`/compare?from=${first.id}`]}>
+        <App repository={repository} />
+      </MemoryRouter>,
+    )
+
+    const sticky = await screen.findByLabelText('比較中の個体')
+    expect(sticky).toHaveTextContent(`ID:${first.id.slice(0, 8)}`)
+    expect(sticky).toHaveTextContent(`ID:${second.id.slice(0, 8)}`)
+    expect(first.id.slice(0, 8)).not.toBe(second.id.slice(0, 8))
+  })
 })

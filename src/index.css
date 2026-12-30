@@ -414,6 +414,7 @@ a {
 }
 
 .compare-chip-list li {
+  max-width: 100%;
   padding: 6px 8px;
   border: 1px solid #eadfcd;
   border-radius: 999px;

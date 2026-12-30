@@ -150,6 +150,41 @@ export function defaultSharedEvolutionId(
   return null
 }
 
+export function initialSharedEvolutionId(
+  individuals: Individual[],
+  settings: EvaluationSettings,
+  catalog: MasterCatalog = publishedMasterCatalog,
+): string | null {
+  const planned = defaultSharedEvolutionId(individuals, catalog)
+  if (planned) {
+    return planned
+  }
+  if (settings.mode !== 'trained' || individuals.length === 0) {
+    return null
+  }
+  const choices = sharedEvolutionChoices(individuals, catalog)
+  if (choices.length === 0) {
+    return null
+  }
+  const choiceIds = new Set(choices.map((choice) => choice.id))
+  const savedIds = [
+    ...new Set(
+      individuals
+        .map((individual) => settings.evolutionByIndividualId[individual.id])
+        .filter((id): id is string => Boolean(id) && choiceIds.has(id)),
+    ),
+  ]
+  if (savedIds.length !== 1) {
+    return null
+  }
+  const saved = savedIds[0]!
+  const conflicting = individuals.some((individual) => {
+    const chosen = settings.evolutionByIndividualId[individual.id]
+    return Boolean(chosen) && chosen !== saved
+  })
+  return conflicting ? null : saved
+}
+
 export function settingsForSharedCompare(
   individual: Individual,
   settings: EvaluationSettings,
@@ -181,17 +216,45 @@ function formLabel(individual: Individual): string {
   return individual.form ? `${individual.species ?? '種族未入力'}（${individual.form}）` : (individual.species ?? '種族未入力')
 }
 
+function formKey(individual: Individual): string | null {
+  return individual.form ?? null
+}
+
+function selectedFormsMatch(selected: Individual[]): boolean {
+  if (selected.length === 0) {
+    return true
+  }
+  const first = formKey(selected[0]!)
+  return selected.every((individual) => formKey(individual) === first)
+}
+
+function formReference(origin: Individual, selected: Individual[]): Individual {
+  if (selected.some((individual) => individual.id === origin.id)) {
+    return origin
+  }
+  return selected[0] ?? origin
+}
+
 function mismatchReasons(
   individual: Individual,
   origin: Individual,
+  selected: Individual[],
   evaluated: EvaluatedIndividual,
   settings: EvaluationSettings,
   sharedEvolutionId: string | null,
   catalog: MasterCatalog,
 ): string[] {
   const reasons: string[] = []
-  if ((individual.form ?? null) !== (origin.form ?? null)) {
-    reasons.push(`すがたが${formLabel(individual)}で、比較の起点${formLabel(origin)}と違います。`)
+  if (!selectedFormsMatch(selected)) {
+    const originSelected = selected.some((item) => item.id === origin.id)
+    const reference = formReference(origin, selected)
+    if (formKey(individual) !== formKey(reference)) {
+      reasons.push(
+        originSelected
+          ? `すがたが${formLabel(individual)}で、比較の起点${formLabel(origin)}と違います。`
+          : `すがたが${formLabel(individual)}で、選んだ個体のすがたと揃っていません。`,
+      )
+    }
   }
 
   if (settings.mode === 'trained') {
@@ -231,12 +294,22 @@ function mismatchReasons(
       )
     }
   } else {
-    const originMaster = findMasterPokemon(catalog, origin.species, origin.form)
-    const currentMaster = findMasterPokemon(catalog, individual.species, individual.form)
-    if ((originMaster?.id ?? null) !== (currentMaster?.id ?? null)) {
-      reasons.push(
-        `現在の姿が${displaySpecies(individual)}で、比較の起点${displaySpecies(origin)}と違います。`,
-      )
+    const currentIds = selected.map(
+      (item) => findMasterPokemon(catalog, item.species, item.form)?.id ?? null,
+    )
+    const currentAligned = currentIds.every((id) => id === currentIds[0])
+    if (!currentAligned) {
+      const originSelected = selected.some((item) => item.id === origin.id)
+      const reference = formReference(origin, selected)
+      const referenceMaster = findMasterPokemon(catalog, reference.species, reference.form)
+      const currentMaster = findMasterPokemon(catalog, individual.species, individual.form)
+      if ((referenceMaster?.id ?? null) !== (currentMaster?.id ?? null)) {
+        reasons.push(
+          originSelected
+            ? `現在の姿が${displaySpecies(individual)}で、比較の起点${displaySpecies(origin)}と違います。`
+            : `現在の姿が${displaySpecies(individual)}で、選んだ個体の姿と揃っていません。`,
+        )
+      }
     }
   }
 
@@ -388,6 +461,7 @@ export function compareSameSpecies(
     const reasons = mismatchReasons(
       individual,
       origin,
+      selected,
       evaluated,
       settings,
       sharedEvolutionId,
