@@ -9,6 +9,7 @@ import {
   confirmItem,
   createQueueItems,
   findIndividualUpdateConflicts,
+  mergeProcessedQueue,
   processQueueSequentially,
   saveQueueItem,
   skipItem,
@@ -196,6 +197,59 @@ describe('import queue', () => {
         fileNames: ['a.png', 'b.png'],
       },
     ])
+  })
+
+  it('retries only the requested failed image when onlyIds is set', async () => {
+    const files = [
+      new File(['bad-a'], 'bad-a.png', { type: 'image/png' }),
+      new File(['bad-b'], 'bad-b.png', { type: 'image/png' }),
+    ]
+    const items = createQueueItems(files, 'detail').map((item) =>
+      applyRecognitionFailure(item, new Error('画像を展開できませんでした。')),
+    )
+    const fileMap = filesFor(items, files.map((file) => file.name))
+    const recognize = vi.fn(async (file: File) => detailResult(file.name))
+
+    const retried = await processQueueSequentially({
+      items,
+      files: fileMap,
+      mode: 'failed-only',
+      onlyIds: [items[0]!.id],
+      recognize,
+      signal: new AbortController().signal,
+    })
+
+    expect(recognize).toHaveBeenCalledTimes(1)
+    expect((recognize.mock.calls[0]?.[0] as File).name).toBe('bad-a.png')
+    expect(retried.map((item) => item.status)).toEqual(['ready', 'failed'])
+  })
+
+  it('keeps confirmed edits and saved items when merging a stale processing snapshot', () => {
+    const items = createQueueItems(
+      [new File(['a'], 'a.png', { type: 'image/png' }), new File(['b'], 'b.png', { type: 'image/png' })],
+      'detail',
+    )
+    const ready = applyRecognitionSuccess(items[0]!, detailResult('元の名前'))
+    const confirmed = confirmItem({
+      ...ready,
+      detailForm: { ...ready.detailForm!, nickname: '編集済み' },
+    })
+    const saved = {
+      ...applyRecognitionSuccess(items[1]!, detailResult('保存済み')),
+      status: 'saved' as const,
+      savedIndividualId: 'saved-id',
+      confirmed: true,
+    }
+    const stale = [
+      applyRecognitionSuccess(items[0]!, detailResult('元の名前')),
+      applyRecognitionSuccess(items[1]!, detailResult('保存済み')),
+    ]
+
+    const merged = mergeProcessedQueue([confirmed, saved], stale)
+    expect(merged[0]?.detailForm?.nickname).toBe('編集済み')
+    expect(merged[0]?.confirmed).toBe(true)
+    expect(merged[1]?.status).toBe('saved')
+    expect(merged[1]?.savedIndividualId).toBe('saved-id')
   })
 
   it('skips an image without treating it as a save target', () => {

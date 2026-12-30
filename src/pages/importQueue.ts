@@ -100,8 +100,15 @@ export function progressSummary(items: ImportQueueItem[]): { done: number; total
   }
 }
 
-export function itemsToProcess(items: ImportQueueItem[], mode: 'all-pending' | 'failed-only'): ImportQueueItem[] {
+export function itemsToProcess(
+  items: ImportQueueItem[],
+  mode: 'all-pending' | 'failed-only',
+  onlyIds?: string[],
+): ImportQueueItem[] {
   return items.filter((item) => {
+    if (onlyIds && !onlyIds.includes(item.id)) {
+      return false
+    }
     if (item.status === 'saved' || item.status === 'skipped' || item.confirmed) {
       return false
     }
@@ -109,6 +116,23 @@ export function itemsToProcess(items: ImportQueueItem[], mode: 'all-pending' | '
       return item.status === 'failed'
     }
     return item.status === 'queued' || item.status === 'failed'
+  })
+}
+
+export function mergeProcessedQueue(current: ImportQueueItem[], processed: ImportQueueItem[]): ImportQueueItem[] {
+  const processedById = new Map(processed.map((item) => [item.id, item]))
+  return current.map((item) => {
+    const next = processedById.get(item.id)
+    if (!next) {
+      return item
+    }
+    if (item.status === 'saved' || item.status === 'skipped' || item.confirmed) {
+      return item
+    }
+    if (item.status === 'ready' && (item.detailForm || item.partySlots)) {
+      return item
+    }
+    return next
   })
 }
 
@@ -397,6 +421,7 @@ export async function processQueueSequentially(options: {
   items: ImportQueueItem[]
   files: Map<string, File>
   mode: 'all-pending' | 'failed-only'
+  onlyIds?: string[]
   recognize: SequentialRecognize
   signal: AbortSignal
   isSkipped?: (id: string) => boolean
@@ -404,7 +429,7 @@ export async function processQueueSequentially(options: {
   onItemDone?: (item: ImportQueueItem) => void
 }): Promise<ImportQueueItem[]> {
   const next = options.items.map((item) => ({ ...item }))
-  const targets = itemsToProcess(next, options.mode)
+  const targets = itemsToProcess(next, options.mode, options.onlyIds)
 
   for (const target of targets) {
     if (options.signal.aborted) {

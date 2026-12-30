@@ -928,4 +928,83 @@ describe('Import page', () => {
     expect(await screen.findByText('同じ個体への更新が複数あります。内容を確認してから保存してください。')).toBeInTheDocument()
     expect(await createIndexedDbRepository().getIndividual(existing.id)).toMatchObject({ nickname: '共有' })
   })
+
+  it('keeps edits, confirmations, and saves made while later images are still processing', async () => {
+    const user = userEvent.setup()
+    let releaseSecond: (() => void) | undefined
+    recognizeScreenshot.mockImplementation(async (file: File) => {
+      if (file.name === 'two.png') {
+        await new Promise<void>((resolve) => {
+          releaseSecond = resolve
+        })
+      }
+      return detailResult(
+        detailExtraction({
+          nickname: { raw: file.name, value: file.name, status: 'ok', score: 0.9 },
+        }),
+      )
+    })
+    const repository = createIndexedDbRepository()
+    renderImport()
+
+    await user.click(screen.getByRole('radio', { name: '個体詳細' }))
+    await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), [
+      new File(['one'], 'one.png', { type: 'image/png' }),
+      new File(['two'], 'two.png', { type: 'image/png' }),
+    ])
+
+    expect(await screen.findByText((_, node) => node?.textContent === '順番 1 / 個体詳細 / 確認待ち')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '1. one.png' }))
+    expect(await screen.findByDisplayValue('one.png')).toBeInTheDocument()
+    await user.clear(screen.getByLabelText('ニックネーム'))
+    await user.type(screen.getByLabelText('ニックネーム'), '保持編集')
+    await user.click(screen.getAllByRole('button', { name: '確認済みにする' })[0]!)
+    await user.click(screen.getByRole('button', { name: '選択した確認済みを保存' }))
+    expect(await screen.findByText('選択した内容を保存しました。残りの画像を確認できます。')).toBeInTheDocument()
+    expect(await repository.listIndividuals()).toHaveLength(1)
+
+    releaseSecond?.()
+    expect(await screen.findByText((_, node) => node?.textContent === '順番 2 / 個体詳細 / 確認待ち')).toBeInTheDocument()
+    expect(screen.getByText((_, node) => node?.textContent === '順番 1 / 個体詳細 / 保存済み / 確認済み')).toBeInTheDocument()
+    expect(await repository.listIndividuals()).toHaveLength(1)
+    expect((await repository.listIndividuals())[0]?.nickname).toBe('保持編集')
+  })
+
+  it('retries only the selected failed image and keeps batch retry for every failure', async () => {
+    const user = userEvent.setup()
+    const attempts = new Map<string, number>()
+    recognizeScreenshot.mockImplementation(async (file: File) => {
+      const count = (attempts.get(file.name) ?? 0) + 1
+      attempts.set(file.name, count)
+      if (count === 1) {
+        throw new Error('画像を展開できませんでした。')
+      }
+      return detailResult(
+        detailExtraction({
+          nickname: { raw: file.name, value: file.name, status: 'ok', score: 0.9 },
+        }),
+      )
+    })
+    renderImport()
+
+    await user.click(screen.getByRole('radio', { name: '個体詳細' }))
+    await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), [
+      new File(['bad-a'], 'bad-a.png', { type: 'image/png' }),
+      new File(['bad-b'], 'bad-b.png', { type: 'image/png' }),
+    ])
+
+    expect(await screen.findByText((_, node) => node?.textContent === '順番 1 / 個体詳細 / 失敗')).toBeInTheDocument()
+    expect(screen.getByText((_, node) => node?.textContent === '順番 2 / 個体詳細 / 失敗')).toBeInTheDocument()
+
+    await user.click(screen.getAllByRole('button', { name: 'この画像を再試行' })[0]!)
+    expect(await screen.findByText((_, node) => node?.textContent === '順番 1 / 個体詳細 / 確認待ち')).toBeInTheDocument()
+    expect(screen.getByText((_, node) => node?.textContent === '順番 2 / 個体詳細 / 失敗')).toBeInTheDocument()
+    expect(attempts.get('bad-a.png')).toBe(2)
+    expect(attempts.get('bad-b.png')).toBe(1)
+
+    await user.click(screen.getByRole('button', { name: '失敗した画像だけ再試行' }))
+    expect(await screen.findByText((_, node) => node?.textContent === '順番 2 / 個体詳細 / 確認待ち')).toBeInTheDocument()
+    expect(attempts.get('bad-a.png')).toBe(2)
+    expect(attempts.get('bad-b.png')).toBe(2)
+  })
 })

@@ -20,6 +20,7 @@ import {
   createQueueItems,
   findIndividualUpdateConflicts,
   itemStatusLabel,
+  mergeProcessedQueue,
   processQueueSequentially,
   progressSummary,
   releaseSettledFiles,
@@ -152,7 +153,11 @@ export function ImportPage() {
     setMessage(nextMessage)
   }
 
-  async function runQueue(mode: 'all-pending' | 'failed-only', sourceItems = itemsRef.current) {
+  async function runQueue(
+    mode: 'all-pending' | 'failed-only',
+    sourceItems = itemsRef.current,
+    onlyIds?: string[],
+  ) {
     if (savingRef.current) {
       return
     }
@@ -170,6 +175,7 @@ export function ImportPage() {
       items: sourceItems,
       files: filesRef.current,
       mode,
+      onlyIds,
       recognize: (file, screenKind, options) => recognizeScreenshot(file, screenKind, options),
       signal: controller.signal,
       isSkipped: (id) => skippedRef.current.has(id),
@@ -203,11 +209,12 @@ export function ImportPage() {
       return
     }
 
-    replaceItems(processed)
-    releaseSettledFiles(filesRef.current, processed)
+    const merged = mergeProcessedQueue(itemsRef.current, processed)
+    replaceItems(merged)
+    releaseSettledFiles(filesRef.current, merged)
 
     if (controller.signal.aborted) {
-      const kept = processed.some((item) => item.status === 'ready' || item.confirmed || item.status === 'saved')
+      const kept = merged.some((item) => item.status === 'ready' || item.confirmed || item.status === 'saved')
       if (!kept) {
         resetSession(
           sourceItems.length > 1
@@ -217,15 +224,21 @@ export function ImportPage() {
         return
       }
       setState('review')
-      setActiveId(firstReviewableId(processed))
+      setActiveId(firstReviewableId(merged))
       setMessage('読み取りを中止しました。確認済みの編集は保持しています。保存データは変更していません。')
       return
     }
 
-    const ready = processed.filter((item) => item.status === 'ready')
-    const failed = processed.filter((item) => item.status === 'failed')
-    setActiveId(firstReviewableId(processed))
-    if (ready.length === 0 && failed.length > 0 && processed.length === 1) {
+    const ready = merged.filter((item) => item.status === 'ready')
+    const failed = merged.filter((item) => item.status === 'failed')
+    setActiveId((current) => {
+      const currentItem = merged.find((item) => item.id === current)
+      if (currentItem && (currentItem.status === 'ready' || currentItem.confirmed || currentItem.status === 'saved')) {
+        return current
+      }
+      return firstReviewableId(merged)
+    })
+    if (ready.length === 0 && failed.length > 0 && merged.length === 1) {
       setState('error')
       setMessage(failed[0]?.error ?? '読み取りに失敗しました。手入力で続けられます。')
       return
@@ -235,9 +248,9 @@ export function ImportPage() {
       setMessage('読み取りに失敗した画像があります。再試行するか、手入力やスキップで続けられます。')
       return
     }
-    setState(failed.length > 0 ? 'review' : 'review')
+    setState('review')
     setMessage(
-      processed.length > 1
+      merged.length > 1
         ? '画像ごとに結果を確認し、必要な項目を直してから確認済みにしてください。'
         : '読み取り結果を確認し、必要な項目を直してから保存してください。',
     )
@@ -508,11 +521,7 @@ export function ImportPage() {
                       className="secondary-button"
                       disabled={state === 'running' || saving || !filesRef.current.has(item.id)}
                       onClick={() => {
-                        const nextItems = itemsRef.current.map((current) =>
-                          current.id === item.id ? { ...current, status: 'failed' as const } : current,
-                        )
-                        replaceItems(nextItems)
-                        void runQueue('failed-only', nextItems)
+                        void runQueue('failed-only', itemsRef.current, [item.id])
                       }}
                     >
                       この画像を再試行
