@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { createId, displayName, displaySpecies, shortId } from '../domain/individual.ts'
 import {
   alternativePartyName,
@@ -48,6 +48,18 @@ function editorFromParty(party: Party, persisted: boolean, sourcePartyId: string
   }
 }
 
+function editorMatchesSnapshot(
+  editor: EditorState | null,
+  snapshot: { partyId: string; name: string; slots: PartySlots },
+): boolean {
+  return Boolean(
+    editor &&
+      editor.partyId === snapshot.partyId &&
+      editor.name.trim() === snapshot.name &&
+      slotsEqual(editor.slots, snapshot.slots),
+  )
+}
+
 function SummaryBlock({
   title,
   party,
@@ -68,6 +80,9 @@ function SummaryBlock({
       <p>タイプ構成: {formatCountEntries(summary.types, 'なし')}</p>
       <p>食材: {formatCountEntries(summary.ingredients, 'なし')}</p>
       <p>解放済みおてつだいボーナス: {summary.helpingBonusCount}</p>
+      {summary.helpingBonusUnknownCount > 0 ? (
+        <p>解放不明のおてつだいボーナス: {summary.helpingBonusUnknownCount}</p>
+      ) : null}
       <ol className="slot-list compact-slots">
         {party.slots.map((slot, index) => (
           <li key={`${party.id}-summary-${index}`}>
@@ -90,6 +105,8 @@ export function PartyPage() {
   const [pickerSlot, setPickerSlot] = useState<number | null>(null)
   const [filter, setFilter] = useState<RosterFilter>(EMPTY_ROSTER_FILTER)
   const [saving, setSaving] = useState(false)
+  const savingRef = useRef(false)
+  const editorRef = useRef<EditorState | null>(null)
   const [saveError, setSaveError] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   const [deleteState, setDeleteState] = useState<DeleteState | null>(null)
@@ -119,6 +136,8 @@ export function PartyPage() {
     void reload()
   }, [storage])
 
+  editorRef.current = editor
+
   const individualsById = useMemo(
     () => new Map(individuals.map((individual) => [individual.id, individual])),
     [individuals],
@@ -129,6 +148,9 @@ export function PartyPage() {
   )
 
   function startCreate() {
+    if (savingRef.current) {
+      return
+    }
     setSaveError(null)
     setActionError(null)
     setPickerSlot(null)
@@ -137,6 +159,9 @@ export function PartyPage() {
   }
 
   function startEdit(party: Party) {
+    if (savingRef.current) {
+      return
+    }
     setSaveError(null)
     setActionError(null)
     setPickerSlot(null)
@@ -145,6 +170,9 @@ export function PartyPage() {
   }
 
   function startDuplicate(party: Party) {
+    if (savingRef.current) {
+      return
+    }
     setSaveError(null)
     setActionError(null)
     setPickerSlot(null)
@@ -159,7 +187,7 @@ export function PartyPage() {
   }
 
   function startAlternative() {
-    if (!editor) {
+    if (!editor || savingRef.current) {
       return
     }
     setSaveError(null)
@@ -175,17 +203,23 @@ export function PartyPage() {
   }
 
   function updateSlots(nextSlots: PartySlots) {
+    if (savingRef.current) {
+      return
+    }
     setEditor((current) => (current ? { ...current, slots: nextSlots } : current))
     setActionError(null)
   }
 
   function openPicker(slotIndex: number) {
+    if (savingRef.current) {
+      return
+    }
     setPickerSlot(slotIndex)
     setActionError(null)
   }
 
   function assignCandidate(individualId: string) {
-    if (!editor || pickerSlot == null) {
+    if (!editor || pickerSlot == null || savingRef.current) {
       return
     }
     try {
@@ -197,7 +231,7 @@ export function PartyPage() {
   }
 
   async function persistEditor() {
-    if (!editor) {
+    if (!editor || savingRef.current) {
       return
     }
 
@@ -211,20 +245,31 @@ export function PartyPage() {
       return
     }
 
+    const snapshot = {
+      partyId: editor.partyId,
+      name,
+      slots: copySlots(editor.slots),
+      sourcePartyId: editor.sourcePartyId,
+    }
+
+    savingRef.current = true
     setSaving(true)
     setSaveError(null)
     try {
       const saved = await storage.saveParty({
-        id: editor.partyId,
-        name,
-        slots: editor.slots,
+        id: snapshot.partyId,
+        name: snapshot.name,
+        slots: snapshot.slots,
       })
-      setEditor(editorFromParty(saved, true, editor.sourcePartyId))
-      setPickerSlot(null)
+      if (editorMatchesSnapshot(editorRef.current, snapshot)) {
+        setEditor(editorFromParty(saved, true, snapshot.sourcePartyId))
+        setPickerSlot(null)
+      }
       await reload()
     } catch (persistError) {
       setSaveError(persistError instanceof Error ? persistError.message : '編成を保存できませんでした。')
     } finally {
+      savingRef.current = false
       setSaving(false)
     }
   }
@@ -322,13 +367,19 @@ export function PartyPage() {
                   })}
                 </ol>
                 <div className="button-row compact">
-                  <button type="button" className="secondary-button" onClick={() => startEdit(party)}>
+                  <button
+                    type="button"
+                    className="secondary-button"
+                    onClick={() => startEdit(party)}
+                    disabled={saving}
+                  >
                     編集
                   </button>
                   <button
                     type="button"
                     className="secondary-button"
                     onClick={() => startDuplicate(party)}
+                    disabled={saving}
                   >
                     複製
                   </button>
@@ -336,6 +387,7 @@ export function PartyPage() {
                     type="button"
                     className="danger-button"
                     onClick={() => setDeleteState({ party })}
+                    disabled={saving}
                   >
                     削除
                   </button>
@@ -361,10 +413,14 @@ export function PartyPage() {
             編成名
             <input
               value={editor.name}
-              onChange={(event) =>
+              onChange={(event) => {
+                if (savingRef.current) {
+                  return
+                }
                 setEditor((current) => (current ? { ...current, name: event.target.value } : current))
-              }
+              }}
               autoComplete="off"
+              disabled={saving}
             />
           </label>
 
@@ -400,6 +456,7 @@ export function PartyPage() {
                       type="button"
                       className="secondary-button"
                       onClick={() => openPicker(index)}
+                      disabled={saving}
                     >
                       {slot ? `${index + 1}枠を交代` : `${index + 1}枠に追加`}
                     </button>
@@ -407,7 +464,7 @@ export function PartyPage() {
                       type="button"
                       className="secondary-button"
                       onClick={() => updateSlots(moveSlot(editor.slots, index, -1))}
-                      disabled={index === 0}
+                      disabled={saving || index === 0}
                     >
                       {index + 1}枠を上へ
                     </button>
@@ -415,7 +472,7 @@ export function PartyPage() {
                       type="button"
                       className="secondary-button"
                       onClick={() => updateSlots(moveSlot(editor.slots, index, 1))}
-                      disabled={index === editor.slots.length - 1}
+                      disabled={saving || index === editor.slots.length - 1}
                     >
                       {index + 1}枠を下へ
                     </button>
@@ -423,7 +480,7 @@ export function PartyPage() {
                       type="button"
                       className="secondary-button"
                       onClick={() => updateSlots(clearSlot(editor.slots, index))}
-                      disabled={!slot}
+                      disabled={saving || !slot}
                     >
                       {index + 1}枠を解除
                     </button>
@@ -443,6 +500,7 @@ export function PartyPage() {
                     value={filter.name}
                     onChange={(event) => setFilter((current) => ({ ...current, name: event.target.value }))}
                     autoComplete="off"
+                    disabled={saving}
                   />
                 </label>
                 <label>
@@ -451,6 +509,7 @@ export function PartyPage() {
                     value={filter.type}
                     onChange={(event) => setFilter((current) => ({ ...current, type: event.target.value }))}
                     autoComplete="off"
+                    disabled={saving}
                   />
                 </label>
                 <label>
@@ -461,6 +520,7 @@ export function PartyPage() {
                       setFilter((current) => ({ ...current, specialty: event.target.value }))
                     }
                     autoComplete="off"
+                    disabled={saving}
                   />
                 </label>
               </div>
@@ -497,7 +557,7 @@ export function PartyPage() {
                           type="button"
                           className="secondary-button"
                           onClick={() => assignCandidate(individual.id)}
-                          disabled={placedElsewhere}
+                          disabled={saving || placedElsewhere}
                         >
                           {placedElsewhere
                             ? `${displayName(individual)}は配置済み`
@@ -509,7 +569,12 @@ export function PartyPage() {
                 </ul>
               )}
 
-              <button type="button" className="secondary-button" onClick={() => setPickerSlot(null)}>
+              <button
+                type="button"
+                className="secondary-button"
+                onClick={() => setPickerSlot(null)}
+                disabled={saving}
+              >
                 候補を閉じる
               </button>
             </section>
@@ -547,6 +612,9 @@ export function PartyPage() {
               type="button"
               className="secondary-button"
               onClick={() => {
+                if (savingRef.current) {
+                  return
+                }
                 setEditor(null)
                 setPickerSlot(null)
                 setSaveError(null)

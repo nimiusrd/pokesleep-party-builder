@@ -14,20 +14,33 @@ export type PartySummary = {
   types: CountEntry[]
   ingredients: CountEntry[]
   helpingBonusCount: number
+  helpingBonusUnknownCount: number
 }
 
 export function isSubskillUnlocked(individual: Individual, slot: SubskillSlot): boolean {
-  if (!slot.name) {
+  if (!slot.name || individual.level == null) {
     return false
-  }
-  if (individual.level == null) {
-    return true
   }
   return individual.level >= slot.unlockLevel
 }
 
+export function isSubskillUnlockUnknown(individual: Individual, slot: SubskillSlot): boolean {
+  return Boolean(slot.name) && individual.level == null
+}
+
 export function unlockedSubskills(individual: Individual): SubskillSlot[] {
   return individual.subskills.filter((slot) => isSubskillUnlocked(individual, slot))
+}
+
+export function unknownUnlockSubskills(individual: Individual): SubskillSlot[] {
+  return individual.subskills.filter((slot) => isSubskillUnlockUnknown(individual, slot))
+}
+
+export function candidateSubskills(individual: Individual): SubskillSlot[] {
+  if (individual.level == null) {
+    return unknownUnlockSubskills(individual)
+  }
+  return unlockedSubskills(individual)
 }
 
 export function formatIngredients(individual: Individual): string {
@@ -47,13 +60,13 @@ export function formatIngredients(individual: Individual): string {
 }
 
 export function formatUnlockedSubskills(individual: Individual): string {
-  const unlocked = unlockedSubskills(individual)
-  if (unlocked.length === 0) {
-    return '解放済みサブスキルなし'
+  const shown = candidateSubskills(individual)
+  if (shown.length === 0) {
+    return individual.level == null ? '入力済みサブスキルなし（Lv未入力）' : '解放済みサブスキルなし'
   }
-  const names = unlocked.map((slot) => slot.name).filter((name): name is string => Boolean(name))
+  const names = shown.map((slot) => slot.name).filter((name): name is string => Boolean(name))
   if (individual.level == null) {
-    return `入力済みサブスキル（Lv未入力）: ${names.join('、')}`
+    return `入力済みサブスキル（Lv未入力・解放不明）: ${names.join('、')}`
   }
   return `解放済み: ${names.join('、')}`
 }
@@ -81,6 +94,7 @@ export function summarizeParty(
   const ingredients = new Map<string, number>()
   let filledCount = 0
   let helpingBonusCount = 0
+  let helpingBonusUnknownCount = 0
 
   for (const slot of party.slots) {
     if (!slot) {
@@ -106,6 +120,9 @@ export function summarizeParty(
     helpingBonusCount += unlockedSubskills(individual).filter(
       (subskill) => subskill.name === HELPING_BONUS_NAME,
     ).length
+    helpingBonusUnknownCount += unknownUnlockSubskills(individual).filter(
+      (subskill) => subskill.name === HELPING_BONUS_NAME,
+    ).length
   }
 
   return {
@@ -114,6 +131,7 @@ export function summarizeParty(
     types: toEntries(types),
     ingredients: toEntries(ingredients),
     helpingBonusCount,
+    helpingBonusUnknownCount,
   }
 }
 

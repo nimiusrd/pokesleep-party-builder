@@ -9,7 +9,12 @@ import {
   moveSlot,
   placeIndividual,
 } from './party.ts'
-import { summarizeParty, unlockedSubskills } from './partySummary.ts'
+import {
+  candidateSubskills,
+  formatUnlockedSubskills,
+  summarizeParty,
+  unlockedSubskills,
+} from './partySummary.ts'
 import { filterRoster } from './rosterFilter.ts'
 
 function sample(overrides: Partial<ReturnType<typeof createEmptyDraft>> & { id?: string } = {}) {
@@ -126,6 +131,48 @@ describe('roster filter and party summary', () => {
       { name: 'とくせんリンゴ', count: 3 },
     ])
     expect(summary.helpingBonusCount).toBe(2)
+    expect(summary.helpingBonusUnknownCount).toBe(0)
     expect(summary.emptyCount).toBe(3)
+  })
+
+  it('excludes unknown-level helping bonus from the confirmed unlocked count', () => {
+    const unknown = sample({
+      species: 'カビゴン',
+      nickname: 'かび',
+      type: 'ノーマル',
+      level: null,
+      subskills: [
+        { unlockLevel: 10, name: 'おてつだいボーナス' },
+        { unlockLevel: 100, name: 'おてつだいボーナス' },
+        { unlockLevel: 25, name: null },
+        { unlockLevel: 50, name: null },
+        { unlockLevel: 75, name: null },
+      ],
+    })
+    const confirmed = sample({
+      species: 'ピカチュウ',
+      level: 10,
+      subskills: [
+        { unlockLevel: 10, name: 'おてつだいボーナス' },
+        { unlockLevel: 25, name: null },
+        { unlockLevel: 50, name: null },
+        { unlockLevel: 75, name: null },
+        { unlockLevel: 100, name: null },
+      ],
+    })
+
+    expect(unlockedSubskills(unknown)).toEqual([])
+    expect(candidateSubskills(unknown).map((slot) => slot.unlockLevel)).toEqual([10, 100])
+    expect(formatUnlockedSubskills(unknown)).toContain('解放不明')
+
+    const summary = summarizeParty(
+      createParty('不明Lv', [unknown.id, confirmed.id, null, null, null]),
+      new Map([
+        [unknown.id, unknown],
+        [confirmed.id, confirmed],
+      ]),
+    )
+    expect(summary.helpingBonusCount).toBe(1)
+    expect(summary.helpingBonusUnknownCount).toBe(2)
   })
 })
