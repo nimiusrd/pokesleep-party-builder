@@ -58,6 +58,11 @@ function cacheRequestUrl(request) {
   return String(request)
 }
 
+function isContentHashedAsset(request) {
+  const pathname = new URL(cacheRequestUrl(request), self.location.origin).pathname
+  return /\/assets\/[^/]+-[A-Za-z0-9_-]{6,}\.(?:js|css|wasm|mjs)$/.test(pathname)
+}
+
 function isNeverCache(path) {
   const cleaned = path.toLowerCase()
   return (
@@ -95,6 +100,10 @@ async function matchFromCache(cacheName, request) {
   const current = await matchInCache(cacheName, request)
   if (current) {
     return current
+  }
+
+  if (!isContentHashedAsset(request)) {
+    return undefined
   }
 
   const prefix = cacheName.startsWith('pokesleep-ocr-') ? 'pokesleep-ocr-' : 'pokesleep-shell-'

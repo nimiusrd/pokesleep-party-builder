@@ -1,6 +1,6 @@
 import { OCR_MODEL_FILES, ocrModelUrl, ocrOrtWasmPath, ocrWorkerUrl } from '../ocr/assets.ts'
 import { normalizeBaseUrl, resolvePublicAsset } from '../lib/assetPaths.ts'
-import { OCR_CACHE_PREFIX, SHELL_CACHE_PREFIX } from './cachePolicy.ts'
+import { isShellReadyFromCache } from './cachePolicy.ts'
 
 export type PrecacheManifest = {
   version: string
@@ -52,17 +52,13 @@ async function cacheHasAll(cacheName: string, urls: string[]): Promise<boolean> 
   return matches.every(Boolean)
 }
 
-async function findCacheName(prefix: string, preferred?: string): Promise<string | null> {
-  if (!('caches' in globalThis)) {
+async function findCurrentCacheName(preferred?: string): Promise<string | null> {
+  if (!('caches' in globalThis) || !preferred) {
     return null
   }
 
   const keys = await caches.keys()
-  if (preferred && keys.includes(preferred)) {
-    return preferred
-  }
-
-  return keys.find((key) => key.startsWith(prefix)) ?? null
+  return keys.includes(preferred) ? preferred : null
 }
 
 export function ocrRuntimeUrls(): string[] {
@@ -97,8 +93,8 @@ export async function inspectOfflineReadiness(
 
   try {
     const manifest = await readPrecacheManifest()
-    const shellCache = await findCacheName(SHELL_CACHE_PREFIX, manifest?.shellCache)
-    const ocrCache = await findCacheName(OCR_CACHE_PREFIX, manifest?.ocrCache)
+    const shellCache = await findCurrentCacheName(manifest?.shellCache)
+    const ocrCache = await findCurrentCacheName(manifest?.ocrCache)
     const shellUrls = manifest?.shell?.length
       ? manifest.shell.map((path) => new URL(path, window.location.origin).href)
       : [resolvePublicAsset('index.html'), window.location.origin + normalizeBaseUrl(import.meta.env.BASE_URL)]
@@ -121,7 +117,7 @@ export async function inspectOfflineReadiness(
       supported: true,
       online,
       controlled,
-      shellReady: shellReady || controlled,
+      shellReady: isShellReadyFromCache(shellReady),
       ocrReady,
       quotaExceeded,
       updateWaiting: waiting,
@@ -133,7 +129,7 @@ export async function inspectOfflineReadiness(
       supported: true,
       online,
       controlled,
-      shellReady: controlled,
+      shellReady: false,
       ocrReady: false,
       quotaExceeded,
       updateWaiting: waiting,

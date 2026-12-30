@@ -15,6 +15,9 @@ import {
   isBackupDownloadPath,
   isNeverCachePath,
   shouldHandleNavigationFirst,
+  canUsePreviousCacheFallback,
+  isContentHashedAssetPath,
+  isShellReadyFromCache,
 } from './cachePolicy.ts'
 
 describe('cachePolicy', () => {
@@ -74,5 +77,20 @@ describe('cachePolicy', () => {
     expect(isBackupDownloadPath('backup')).toBe(false)
     expect(isNeverCachePath('pokesleep-party-builder-backup-2026-12-30.json')).toBe(true)
     expect(shouldCacheDistributedAsset('pokesleep-party-builder-backup-2026-12-30.json')).toBe(false)
+  })
+
+  it('falls back to a previous cache only for content-hashed assets', () => {
+    expect(isContentHashedAssetPath('/pokesleep-party-builder/assets/index-B2kV0616.js')).toBe(true)
+    expect(isContentHashedAssetPath('assets/dist-Dy_0a-w4.js')).toBe(true)
+    expect(canUsePreviousCacheFallback('/pokesleep-party-builder/ocr/paddleocr-worker.js')).toBe(false)
+    expect(canUsePreviousCacheFallback('/pokesleep-party-builder/ocr/models/PP-OCRv6_small_det_onnx_infer.tar')).toBe(
+      false,
+    )
+    expect(canUsePreviousCacheFallback('/pokesleep-party-builder/index.html')).toBe(false)
+  })
+
+  it('does not treat service worker control as offline readiness', () => {
+    expect(isShellReadyFromCache(true)).toBe(true)
+    expect(isShellReadyFromCache(false)).toBe(false)
   })
 })

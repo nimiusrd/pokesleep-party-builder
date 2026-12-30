@@ -27,4 +27,10 @@ describe('service worker template', () => {
     expect(source).not.toContain('return caches.delete(key)')
     expect(source).toContain("client.postMessage({ type: 'APP_UPDATED' })")
   })
+
+  it('does not reuse previous caches for unversioned OCR URLs', async () => {
+    const source = await readFile(resolve('src/pwa/sw.template.js'), 'utf8')
+    expect(source).toContain('function isContentHashedAsset(request)')
+    expect(source).toContain('if (!isContentHashedAsset(request))')
+  })
 })

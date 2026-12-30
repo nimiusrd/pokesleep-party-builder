@@ -97,6 +97,19 @@ export function shouldHandleNavigationFirst(mode: string): boolean {
   return mode === 'navigate'
 }
 
+export function isContentHashedAssetPath(relativeOrAbsolutePath: string): boolean {
+  const cleaned = relativeOrAbsolutePath.split('?')[0] ?? ''
+  return /(?:^|\/)assets\/[^/]+-[A-Za-z0-9_-]{6,}\.(?:js|css|wasm|mjs)$/.test(cleaned)
+}
+
+export function canUsePreviousCacheFallback(relativeOrAbsolutePath: string): boolean {
+  return isContentHashedAssetPath(relativeOrAbsolutePath)
+}
+
+export function isShellReadyFromCache(cacheHasRequiredAssets: boolean): boolean {
+  return cacheHasRequiredAssets
+}
+
 export function shouldCacheDistributedAsset(relativePath: string): boolean {
   if (isNeverCachePath(relativePath)) {
     return false
