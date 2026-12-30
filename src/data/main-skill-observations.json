@@ -200,5 +200,15 @@
   {"species":"パモ","form":null,"mainSkill":"げんきオールS","checkedOn":"2026-12-30"},
   {"species":"パモット","form":null,"mainSkill":"げんきオールS","checkedOn":"2026-12-30"},
   {"species":"パーモット","form":null,"mainSkill":"げんきオールS","checkedOn":"2026-12-30"},
-  {"species":"ドオー","form":null,"mainSkill":"げんきチャージS","checkedOn":"2026-12-30"}
+  {"species":"ドオー","form":null,"mainSkill":"げんきチャージS","checkedOn":"2026-12-30"},
+  {"species":"ブラッキー","form":null,"mainSkill":"つきのひかり(げんきチャージS)","checkedOn":"2026-12-31"},
+  {"species":"ヤドキング","form":null,"mainSkill":"げんきエールS","checkedOn":"2026-12-31"},
+  {"species":"エルレイド","form":null,"mainSkill":"おてつだいサポートS","checkedOn":"2026-12-31"},
+  {"species":"ルカリオ","form":null,"mainSkill":"はどうだん(ゆめのかけらゲットS)","checkedOn":"2026-12-31"},
+  {"species":"ドンカラス","form":null,"mainSkill":"きょううん(食材セレクトS)","checkedOn":"2026-12-31"},
+  {"species":"ガーディ","form":"ヒスイ","mainSkill":"おてつだいカバーS","checkedOn":"2026-12-31"},
+  {"species":"ウインディ","form":"ヒスイ","mainSkill":"おてつだいカバーS","checkedOn":"2026-12-31"},
+  {"species":"ピカチュウ","form":"キャプテン","mainSkill":"食材ゲットS","checkedOn":"2026-12-31"},
+  {"species":"タマザラシ","form":"ホリデー","mainSkill":"料理チャンスS","checkedOn":"2026-12-31"},
+  {"species":"リオル","form":"ホリデー","mainSkill":"おてつだいカバーS","checkedOn":"2026-12-31"}
 ]

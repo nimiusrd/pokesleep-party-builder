@@ -133,6 +133,39 @@ describe('main skill reconciliation', () => {
     expect(issues.some((issue) => issue.kind === 'null-with-evidence')).toBe(true)
   })
 
+  it('does not copy unregistered form confirmations onto regular forms', () => {
+    const hisuiGrowlithe = observations.find((row) => row.species === 'ガーディ' && row.form === 'ヒスイ')
+    const regularGrowlithe = observations.find((row) => row.species === 'ガーディ' && row.form === null)
+    const captainPikachu = observations.find((row) => row.species === 'ピカチュウ' && row.form === 'キャプテン')
+    const regularPikachu = observations.find((row) => row.species === 'ピカチュウ' && row.form === null)
+    const holidaySpheal = observations.find((row) => row.species === 'タマザラシ' && row.form === 'ホリデー')
+    const regularSpheal = observations.find((row) => row.species === 'タマザラシ' && row.form === null)
+    const holidayRiolu = observations.find((row) => row.species === 'リオル' && row.form === 'ホリデー')
+    const regularRiolu = observations.find((row) => row.species === 'リオル' && row.form === null)
+
+    expect(hisuiGrowlithe?.mainSkill).toBe('おてつだいカバーS')
+    expect(regularGrowlithe?.mainSkill).toBe('おてつだいサポートS')
+    expect(captainPikachu?.mainSkill).toBe('食材ゲットS')
+    expect(regularPikachu?.mainSkill).toBe('エナジーチャージS')
+    expect(holidaySpheal?.mainSkill).toBe('料理チャンスS')
+    expect(regularSpheal?.mainSkill).toBe('食材ゲットS')
+    expect(holidayRiolu?.mainSkill).toBe('おてつだいカバーS')
+    expect(regularRiolu?.mainSkill).toBe('ゆめのかけらゲットS')
+
+    const synthetic = applyMainSkillObservations(
+      {
+        verification: { sources: {} },
+        pokemon: [
+          { species: 'ガーディ', form: null, mainSkill: null, verifiedBy: {} },
+          { species: 'ガーディ', form: 'ヒスイ', mainSkill: null, verifiedBy: {} },
+        ],
+      },
+      [{ species: 'ガーディ', form: 'ヒスイ', mainSkill: 'おてつだいカバーS', checkedOn: '2026-12-31' }],
+    )
+    expect(synthetic.pokemon.find((row) => row.form === 'ヒスイ')?.mainSkill).toBe('おてつだいカバーS')
+    expect(synthetic.pokemon.find((row) => row.form === null)?.mainSkill).toBeNull()
+  })
+
   it('does not copy Paldean Wooper confirmation onto regular Wooper', () => {
     const paldea = observations.find((row) => row.species === 'ウパー' && row.form === 'パルデア')
     const regularObservation = observations.find((row) => row.species === 'ウパー' && row.form === null)
