@@ -14,7 +14,6 @@ export const DEFAULT_BACKGROUND: [number, number, number] = [255, 252, 231]
 const REFERENCE_WIDTH = 1206
 const REFERENCE_HEIGHT = 2622
 const CROP_SIZE = 124
-const CROP_CENTERS_X = [594, 792, 990]
 const HEADER_Y = 361
 const QUANTITY_MASK_X = 84
 const QUANTITY_MASK_Y = 110
@@ -103,26 +102,15 @@ export function planIngredientCrops(
 ): Array<IngredientCrop | null> {
   const scale = scaleFromReference(size, REFERENCE_WIDTH, REFERENCE_HEIGHT)
   const cropSize = Math.max(24, Math.round(CROP_SIZE * ((scale.x + scale.y) / 2)))
-  const third = quantityBoxes[2]
-  const anchorY = third ? boxCenter(third).y : null
 
   return [0, 1, 2].map((slotIndex) => {
     const quantity = quantityBoxes[slotIndex]
-    if (!quantity && anchorY == null) {
+    if (!quantity) {
       return null
     }
 
-    const centerX = quantity
-      ? boxCenter(quantity).x
-      : CROP_CENTERS_X[slotIndex] * scale.x
-    const centerY = quantity
-      ? boxCenter(quantity).y - 80 * scale.y
-      : (anchorY ?? 0) - 80 * scale.y
-
-    if (!quantity && slotIndex !== 2 && !quantityBoxes[2]) {
-      return null
-    }
-
+    const centerX = boxCenter(quantity).x
+    const centerY = boxCenter(quantity).y - 80 * scale.y
     const x = Math.round(centerX - cropSize / 2)
     const y = Math.round(centerY - cropSize / 2)
     return { x, y, size: cropSize, slotIndex }

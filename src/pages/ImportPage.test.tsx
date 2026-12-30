@@ -4,7 +4,9 @@ import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../App.tsx'
 import { createIndexedDbRepository } from '../storage/repository.ts'
+import { loadLocalIngredientFeatures } from '../ocr/featureStore.ts'
 import type { RecognitionOutput } from '../ocr/pipeline.ts'
+import type { DetailExtraction } from '../ocr/types.ts'
 
 const recognizeScreenshot = vi.fn()
 
@@ -129,5 +131,79 @@ describe('Import page', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('3枠で紐付ける個体を選んでください。')
     expect(await repository.listIndividuals()).toHaveLength(0)
     expect(await repository.listParties()).toHaveLength(0)
+  })
+
+  it('does not learn leftover ingredient features after a later detail read fails', async () => {
+    const user = userEvent.setup()
+    const detail: DetailExtraction = {
+      kind: 'detail',
+      nickname: { raw: 'すず', value: 'すず', status: 'ok', score: 0.9 },
+      speciesHint: { raw: null, value: null, status: 'unread', score: null },
+      level: { raw: '32', value: 32, status: 'ok', score: 0.9 },
+      sp: { raw: '10', value: 10, status: 'ok', score: 0.9 },
+      nature: { raw: 'ずぶとい', value: 'ずぶとい', status: 'ok', score: 0.9 },
+      mainSkill: { raw: null, value: null, status: 'unread', score: null },
+      mainSkillLevel: { raw: null, value: null, status: 'unread', score: null },
+      ingredients: [
+        {
+          name: { raw: null, value: null, status: 'needs-review', score: null },
+          count: { raw: 'x2', value: 2, status: 'ok', score: 0.9 },
+          candidate: null,
+          candidateScore: null,
+        },
+        {
+          name: { raw: null, value: null, status: 'needs-review', score: null },
+          count: { raw: 'x1', value: 1, status: 'ok', score: 0.9 },
+          candidate: null,
+          candidateScore: null,
+        },
+        {
+          name: { raw: null, value: null, status: 'needs-review', score: null },
+          count: { raw: 'x4', value: 4, status: 'ok', score: 0.9 },
+          candidate: null,
+          candidateScore: null,
+        },
+      ],
+      subskills: [
+        { raw: null, value: null, status: 'unread', score: null },
+        { raw: null, value: null, status: 'unread', score: null },
+        { raw: null, value: null, status: 'unread', score: null },
+        { raw: null, value: null, status: 'unread', score: null },
+        { raw: null, value: null, status: 'unread', score: null },
+      ],
+    }
+
+    recognizeScreenshot
+      .mockResolvedValueOnce({
+        kind: 'detail',
+        backend: 'wasm',
+        elapsedMs: 10,
+        width: 1206,
+        height: 2622,
+        features: [[1, 0, 0], [0, 1, 0], [0, 0, 1]],
+        detail,
+      } satisfies RecognitionOutput)
+      .mockRejectedValueOnce(new Error('読み取りに失敗しました。'))
+
+    renderImport()
+    await user.click(screen.getByRole('radio', { name: '個体詳細' }))
+    await user.upload(
+      screen.getByLabelText('PNG / JPEG を選ぶ'),
+      new File(['first'], 'detail-ok.png', { type: 'image/png' }),
+    )
+    expect(await screen.findByDisplayValue('すず')).toBeInTheDocument()
+
+    await user.upload(
+      screen.getByLabelText('PNG / JPEG を選ぶ'),
+      new File(['second'], 'detail-fail.png', { type: 'image/png' }),
+    )
+    expect(await screen.findByRole('button', { name: '手入力で続ける' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '手入力で続ける' }))
+    await user.type(screen.getByLabelText('食材1'), 'とくせんリンゴ')
+    await user.click(screen.getByRole('button', { name: '保存' }))
+
+    await waitFor(async () => {
+      expect(await loadLocalIngredientFeatures()).toEqual({})
+    })
   })
 })

@@ -132,8 +132,38 @@ export function findIngredientQuantityBoxes(boxes: OcrBox[], size: ImageSize): A
 
   const rows = clusterBoxesBySharedY(quantityBoxes)
   const bestRow = [...rows].sort((left, right) => right.length - left.length)[0] ?? []
-  const ordered = [...bestRow].sort((left, right) => left.x - right.x).slice(0, 3)
-  return [ordered[0] ?? null, ordered[1] ?? null, ordered[2] ?? null]
+  return assignQuantityBoxesToSlots(bestRow, size)
+}
+
+const INGREDIENT_SLOT_CENTERS_X = [594, 792, 990]
+const REFERENCE_DETAIL_WIDTH = 1206
+
+export function assignQuantityBoxesToSlots(
+  boxes: OcrBox[],
+  size: ImageSize,
+): [OcrBox | null, OcrBox | null, OcrBox | null] {
+  const slots: [OcrBox | null, OcrBox | null, OcrBox | null] = [null, null, null]
+  const scaleX = size.width / REFERENCE_DETAIL_WIDTH
+
+  for (const box of boxes) {
+    const centerX = boxCenter(box).x
+    let bestSlot = 0
+    let bestDistance = Number.POSITIVE_INFINITY
+    for (let slotIndex = 0; slotIndex < 3; slotIndex += 1) {
+      const distance = Math.abs(centerX - INGREDIENT_SLOT_CENTERS_X[slotIndex] * scaleX)
+      if (distance < bestDistance) {
+        bestDistance = distance
+        bestSlot = slotIndex
+      }
+    }
+
+    const current = slots[bestSlot]
+    if (current == null || box.score > current.score) {
+      slots[bestSlot] = box
+    }
+  }
+
+  return slots
 }
 
 function extractIngredient(quantityBox: OcrBox | null): IngredientDraft {
@@ -160,13 +190,20 @@ function extractIngredient(quantityBox: OcrBox | null): IngredientDraft {
   }
 }
 
+function isKnownSubskill(value: string | null): boolean {
+  if (value == null) {
+    return false
+  }
+  return SUBSKILLS.some((entry) => entry === value)
+}
+
 function extractSubskills(boxes: OcrBox[]): DetailExtraction['subskills'] {
   const matches = sortReadingOrder(boxes)
     .map((box) => ({
       box,
       field: correctedText(box, SUBSKILLS, { allowExtraChar: true }),
     }))
-    .filter((entry) => entry.field.status === 'ok' || entry.field.status === 'corrected')
+    .filter((entry) => isKnownSubskill(entry.field.value))
 
   const unique: ExtractedText[] = []
   for (const match of matches) {

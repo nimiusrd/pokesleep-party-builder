@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { extractDetail, findIngredientQuantityBoxes } from './extractDetail.ts'
 import { replaceBandBoxes } from './geometry.ts'
+import { planIngredientCrops } from './ingredientIcon.ts'
 import { extractParty } from './extractParty.ts'
 import { extractIngredientFeature, matchIngredientFeature } from './ingredientIcon.ts'
 import { parseIngredientCount } from './numbers.ts'
@@ -123,6 +124,37 @@ describe('synthetic detail extraction', () => {
     const merged = replaceBandBoxes(boxes.slice(0, 3), boxes.slice(3), 900, 1100)
     expect(extractDetail(merged, size).ingredients.map((slot) => slot.count.value)).toEqual([2, 1, 4])
     expect(extractDetail(boxes, size).ingredients.map((slot) => slot.count.value)).toEqual([2, 1, 4])
+  })
+
+  it('keeps a low-confidence subskill in its original unlock slot', () => {
+    const size = { width: 1206, height: 2622 }
+    const result = extractDetail(
+      [
+        box('きのみの数S', 180, 1500, 160, 24, 0.4),
+        box('おてつだいボーナス', 180, 1580, 200, 24, 0.95),
+      ],
+      size,
+    )
+    expect(result.subskills[0].value).toBe('きのみの数S')
+    expect(result.subskills[0].status).toBe('needs-review')
+    expect(result.subskills[1].value).toBe('おてつだいボーナス')
+    expect(result.subskills[2].value).toBeNull()
+  })
+
+  it('keeps later ingredient quantities in their spatial slots when an earlier count is missing', () => {
+    const size = { width: 1206, height: 2622 }
+    const boxes = [box('x1', 760, 980, 40, 24), box('x4', 960, 980, 40, 24)]
+    expect(findIngredientQuantityBoxes(boxes, size).map((item) => item?.text ?? null)).toEqual([
+      null,
+      'x1',
+      'x4',
+    ])
+    expect(extractDetail(boxes, size).ingredients.map((slot) => slot.count.value)).toEqual([null, 1, 4])
+    expect(planIngredientCrops(size, findIngredientQuantityBoxes(boxes, size)).map((crop) => crop?.slotIndex ?? null)).toEqual([
+      null,
+      1,
+      2,
+    ])
   })
 
   it('does not replace a free nickname with a species name', () => {

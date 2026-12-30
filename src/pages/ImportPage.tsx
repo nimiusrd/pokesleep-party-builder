@@ -236,6 +236,8 @@ export function ImportPage() {
     setSaveError(null)
     setPartySlots(null)
     setDetailForm(null)
+    setFeatures([])
+    setMeta(null)
     setMessage('端末内で読み取っています…')
 
     try {
@@ -268,6 +270,7 @@ export function ImportPage() {
         return
       }
       setState('error')
+      setFeatures([])
       setMessage(
         error instanceof Error
           ? `${error.message} 手入力で続けることもできます。`
@@ -293,6 +296,7 @@ export function ImportPage() {
   }
 
   function startManual() {
+    setFeatures([])
     if (kind === 'party') {
       setPartySlots(emptyPartyForms())
     } else {
