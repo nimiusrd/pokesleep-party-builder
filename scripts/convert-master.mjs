@@ -16,7 +16,7 @@ function positive(n) {
   return n
 }
 function label(value) {
-  assert(typeof value === 'string' && /^[ぁ-んァ-ヶー一-龠々Ａ-ＺA-Z0-9（）・]+$/u.test(value), '表示名を確認してください')
+  assert(typeof value === 'string' && /^[ぁ-んァ-ヶー一-龠々Ａ-ＺA-Z0-9（）()・]+$/u.test(value), '表示名を確認してください')
   return value
 }
 const forms = new Map([

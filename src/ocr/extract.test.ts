@@ -224,6 +224,16 @@ describe('synthetic detail extraction', () => {
     for (const name of ['はどうだん', 'きのみゾーン', '料理アドバンスS', 'おてつだいカバーS']) {
       expect(MAIN_SKILLS).not.toContain(name)
     }
+    expect(MAIN_SKILLS.some((name) => /[（）]/.test(name))).toBe(false)
+    expect(MAIN_SKILLS).toContain('エナジーチャージS(ゆめのかけら)')
+  })
+
+  it('keeps halfwidth parentheses when correcting a main skill name', () => {
+    expect(correctAgainstDictionary('エナジーチャージS(ゆめのかけら)', MAIN_SKILLS)).toEqual({
+      raw: 'エナジーチャージS(ゆめのかけら)',
+      value: 'エナジーチャージS(ゆめのかけら)',
+      corrected: false,
+    })
   })
 
   it('does not replace a free nickname with a species name', () => {
