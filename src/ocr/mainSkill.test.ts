@@ -37,6 +37,8 @@ describe('main skill identification', () => {
     expect(identifyMainSkill('みかづきのいのり(げんきオールS)')).toBe('げんきオールS')
     expect(identifyMainSkill('ナイトメア(エナジーチャージM)')).toBe('エナジーチャージM')
     expect(identifyMainSkill('ばけのかわ(きのみバースト)')).toBe('きのみバースト')
+    expect(identifyMainSkill('つきのひかり(げんきチャージS)')).toBe('げんきチャージS')
+    expect(identifyMainSkill('はどうだん(ゆめのかけらゲットS)')).toBe('ゆめのかけらゲットS')
     expect(identifyMainSkill('テスト固有名(きのみゾーン)')).toBe('きのみゾーン')
     expect(identifyMainSkill('テスト固有名(料理アドバンスS)')).toBe('料理アドバンスS')
     expect(identifyMainSkill('テスト固有名(おてつだいカバーS)')).toBe('おてつだいカバーS')
@@ -48,6 +50,10 @@ describe('main skill identification', () => {
     expect(identifyMainSkill('きょううん')).toBe('きょううん')
     expect(identifyMainSkill('プラス')).not.toBe('食材ゲットS')
     expect(identifyMainSkill('マイナス')).not.toBe('料理パワーアップS')
+    expect(identifyMainSkill('つきのひかり')).toBe('つきのひかり')
+    expect(identifyMainSkill('つきのひかり')).not.toBe('げんきチャージS')
+    expect(identifyMainSkill('はどうだん')).toBe('はどうだん')
+    expect(identifyMainSkill('はどうだん')).not.toBe('ゆめのかけらゲットS')
   })
 
   it('does not convert a non-skill parenthetical into that inner text', () => {
@@ -74,6 +80,8 @@ describe('main skill identification', () => {
   it('does not rewrite observation screen labels', () => {
     expect(observations.some((row) => row.mainSkill === 'かいりきバサミ(食材セレクトS)')).toBe(true)
     expect(observations.some((row) => row.mainSkill === 'おてつだいブースト(でんき)')).toBe(true)
+    expect(observations.some((row) => row.mainSkill === 'つきのひかり(げんきチャージS)')).toBe(true)
+    expect(observations.some((row) => row.mainSkill === 'はどうだん(ゆめのかけらゲットS)')).toBe(true)
     expect(observations.every((row) => !/[（）]/.test(row.mainSkill))).toBe(true)
   })
 
@@ -99,6 +107,8 @@ describe('main skill identification', () => {
       'みかづきのいのり(げんきオールS)': 'げんきオールS',
       'ナイトメア(エナジーチャージM)': 'エナジーチャージM',
       'ばけのかわ(きのみバースト)': 'きのみバースト',
+      'つきのひかり(げんきチャージS)': 'げんきチャージS',
+      'はどうだん(ゆめのかけらゲットS)': 'ゆめのかけらゲットS',
     })
 
     for (const [screen, identified] of Object.entries(MAIN_SKILL_ALIASES)) {
