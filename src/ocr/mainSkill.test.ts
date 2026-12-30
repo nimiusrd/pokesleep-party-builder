@@ -17,6 +17,7 @@ describe('main skill identification', () => {
     expect(identifyMainSkill('きのみゾーン')).toBe('きのみゾーン')
     expect(identifyMainSkill('料理アドバンスS')).toBe('料理アドバンスS')
     expect(identifyMainSkill('おてつだいカバーS')).toBe('おてつだいカバーS')
+    expect(identifyMainSkill('オールマイティー')).toBe('オールマイティー')
     expect(identifyMainSkill('プラス')).toBe('プラス')
     expect(identifyMainSkill('マイナス')).toBe('マイナス')
     expect(identifyMainSkill('エナジーチャージS(ゆめのかけら)')).toBe('エナジーチャージS(ゆめのかけら)')
@@ -39,6 +40,12 @@ describe('main skill identification', () => {
     expect(identifyMainSkill('ばけのかわ(きのみバースト)')).toBe('きのみバースト')
     expect(identifyMainSkill('つきのひかり(げんきチャージS)')).toBe('げんきチャージS')
     expect(identifyMainSkill('はどうだん(ゆめのかけらゲットS)')).toBe('ゆめのかけらゲットS')
+    expect(identifyMainSkill('ほっぺすりすり(げんきエールS)')).toBe('げんきエールS')
+    expect(identifyMainSkill('きのみジュース(げんきオールS)')).toBe('げんきオールS')
+    expect(identifyMainSkill('いやしのはどう(げんきエールS)')).toBe('げんきエールS')
+    expect(identifyMainSkill('りゅうせいぐん(きのみバースト)')).toBe('きのみバースト')
+    expect(identifyMainSkill('サイコブレイク(きのみゾーン)')).toBe('きのみゾーン')
+    expect(identifyMainSkill('マジカルフレイム(料理アドバンスS)')).toBe('料理アドバンスS')
     expect(identifyMainSkill('テスト固有名(きのみゾーン)')).toBe('きのみゾーン')
     expect(identifyMainSkill('テスト固有名(料理アドバンスS)')).toBe('料理アドバンスS')
     expect(identifyMainSkill('テスト固有名(おてつだいカバーS)')).toBe('おてつだいカバーS')
@@ -54,6 +61,18 @@ describe('main skill identification', () => {
     expect(identifyMainSkill('つきのひかり')).not.toBe('げんきチャージS')
     expect(identifyMainSkill('はどうだん')).toBe('はどうだん')
     expect(identifyMainSkill('はどうだん')).not.toBe('ゆめのかけらゲットS')
+    expect(identifyMainSkill('ほっぺすりすり')).toBe('ほっぺすりすり')
+    expect(identifyMainSkill('ほっぺすりすり')).not.toBe('げんきエールS')
+    expect(identifyMainSkill('きのみジュース')).toBe('きのみジュース')
+    expect(identifyMainSkill('きのみジュース')).not.toBe('げんきオールS')
+    expect(identifyMainSkill('いやしのはどう')).toBe('いやしのはどう')
+    expect(identifyMainSkill('いやしのはどう')).not.toBe('げんきエールS')
+    expect(identifyMainSkill('りゅうせいぐん')).toBe('りゅうせいぐん')
+    expect(identifyMainSkill('りゅうせいぐん')).not.toBe('きのみバースト')
+    expect(identifyMainSkill('サイコブレイク')).toBe('サイコブレイク')
+    expect(identifyMainSkill('サイコブレイク')).not.toBe('きのみゾーン')
+    expect(identifyMainSkill('マジカルフレイム')).toBe('マジカルフレイム')
+    expect(identifyMainSkill('マジカルフレイム')).not.toBe('料理アドバンスS')
   })
 
   it('does not convert a non-skill parenthetical into that inner text', () => {
@@ -73,8 +92,17 @@ describe('main skill identification', () => {
       'きのみゾーン',
       '料理アドバンスS',
       'おてつだいカバーS',
+      'オールマイティー',
     ]))
     expect(MAIN_SKILLS).toContain('かいりきバサミ')
+    expect(MAIN_SKILLS).toContain('きのみジュース')
+    expect(MAIN_SKILLS).toContain('りゅうせいぐん')
+    expect(MAIN_SKILLS).toContain('サイコブレイク')
+    expect(MAIN_SKILLS).toContain('マジカルフレイム')
+    expect(MAIN_SKILL_MASTER).not.toContain('きのみジュース')
+    expect(MAIN_SKILL_MASTER).not.toContain('りゅうせいぐん')
+    expect(MAIN_SKILL_MASTER).not.toContain('サイコブレイク')
+    expect(MAIN_SKILL_MASTER).not.toContain('マジカルフレイム')
   })
 
   it('does not rewrite observation screen labels', () => {
@@ -82,6 +110,14 @@ describe('main skill identification', () => {
     expect(observations.some((row) => row.mainSkill === 'おてつだいブースト(でんき)')).toBe(true)
     expect(observations.some((row) => row.mainSkill === 'つきのひかり(げんきチャージS)')).toBe(true)
     expect(observations.some((row) => row.mainSkill === 'はどうだん(ゆめのかけらゲットS)')).toBe(true)
+    expect(observations.some((row) => row.mainSkill === 'ほっぺすりすり(げんきエールS)')).toBe(true)
+    expect(observations.some((row) => row.mainSkill === 'きのみジュース(げんきオールS)')).toBe(true)
+    expect(observations.some((row) => row.mainSkill === 'いやしのはどう(げんきエールS)')).toBe(true)
+    expect(observations.some((row) => row.mainSkill === 'りゅうせいぐん(きのみバースト)')).toBe(true)
+    expect(observations.some((row) => row.mainSkill === 'サイコブレイク(きのみゾーン)')).toBe(true)
+    expect(observations.some((row) => row.mainSkill === 'マジカルフレイム(料理アドバンスS)')).toBe(true)
+    expect(observations.some((row) => row.species === 'ミュウ' && row.mainSkill === 'オールマイティー')).toBe(true)
+    expect(observations.some((row) => row.mainSkill === 'エナジーチャージS(固定)')).toBe(false)
     expect(observations.every((row) => !/[（）]/.test(row.mainSkill))).toBe(true)
   })
 
@@ -109,6 +145,12 @@ describe('main skill identification', () => {
       'ばけのかわ(きのみバースト)': 'きのみバースト',
       'つきのひかり(げんきチャージS)': 'げんきチャージS',
       'はどうだん(ゆめのかけらゲットS)': 'ゆめのかけらゲットS',
+      'ほっぺすりすり(げんきエールS)': 'げんきエールS',
+      'きのみジュース(げんきオールS)': 'げんきオールS',
+      'いやしのはどう(げんきエールS)': 'げんきエールS',
+      'りゅうせいぐん(きのみバースト)': 'きのみバースト',
+      'サイコブレイク(きのみゾーン)': 'きのみゾーン',
+      'マジカルフレイム(料理アドバンスS)': '料理アドバンスS',
     })
 
     for (const [screen, identified] of Object.entries(MAIN_SKILL_ALIASES)) {
@@ -127,6 +169,12 @@ describe('main skill identification', () => {
 
     expect(MAIN_SKILL_IDENTIFICATION[normalizeOcrText('かいりきバサミ')]).toBe('かいりきバサミ')
     expect(MAIN_SKILL_IDENTIFICATION[normalizeOcrText('かいりきバサミ')]).not.toBe('食材セレクトS')
+    expect(MAIN_SKILL_IDENTIFICATION[normalizeOcrText('きのみジュース')]).toBe('きのみジュース')
+    expect(MAIN_SKILL_IDENTIFICATION[normalizeOcrText('きのみジュース')]).not.toBe('げんきオールS')
+    expect(MAIN_SKILL_IDENTIFICATION[normalizeOcrText('りゅうせいぐん')]).toBe('りゅうせいぐん')
+    expect(MAIN_SKILL_IDENTIFICATION[normalizeOcrText('サイコブレイク')]).toBe('サイコブレイク')
+    expect(MAIN_SKILL_IDENTIFICATION[normalizeOcrText('マジカルフレイム')]).toBe('マジカルフレイム')
+    expect(MAIN_SKILL_IDENTIFICATION[normalizeOcrText('オールマイティー')]).toBe('オールマイティー')
     expect(MAIN_SKILL_IDENTIFICATION[normalizeOcrText('プラス')]).toBe('プラス')
     expect(MAIN_SKILL_IDENTIFICATION[normalizeOcrText('マイナス')]).toBe('マイナス')
     expect(MAIN_SKILL_IDENTIFICATION[normalizeOcrText('エナジーチャージS(ゆめのかけら)')]).toBe(
