@@ -192,6 +192,7 @@ export function formatMainSkillReconciliation(report: MainSkillReconciliation): 
         .map((item) => `${item.label}（マスター:${item.masterSkill} / 記録:${item.observationSkill}）`)
         .join('、') || 'なし'
     }`,
+    `未反映: ${report.unapplied.length}件 ${report.unapplied.map((item) => item.label).join('、') || 'なし'}`,
   ]
   return lines.join('\n')
 }

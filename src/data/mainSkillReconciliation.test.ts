@@ -38,9 +38,13 @@ describe('main skill reconciliation', () => {
     expect(summary).toContain('未確認:')
     expect(summary).toContain('種族登録待ち:')
     expect(summary).toContain('不一致:')
+    expect(summary).toContain('未反映:')
     expect(report.confirmed.length + report.unverified.length + report.unapplied.length + report.mismatch.length).toBe(
       master.pokemon.length,
     )
+    for (const item of report.unapplied) {
+      expect(summary).toContain(item.label)
+    }
     expect(report.confirmed.length).toBeGreaterThan(0)
     expect(labels(report.unverified).length).toBe(report.unverified.length)
     expect(labels(report.pending).length).toBe(report.pending.length)
