@@ -388,6 +388,7 @@ export function ImportPage() {
   const abortRef = useRef<AbortController | null>(null)
   const generationRef = useRef(0)
   const fileRef = useRef<File | null>(null)
+  const savingRef = useRef(false)
   const detailBaselineRef = useRef<DetailForm | null>(null)
   const lastLinkedRef = useRef<Individual | null>(null)
   const [kind, setKind] = useState<ScreenKind>('party')
@@ -414,6 +415,9 @@ export function ImportPage() {
   const canRetry = state === 'error' && fileRef.current != null
 
   async function processFile(file: File, screenKind: ScreenKind) {
+    if (savingRef.current) {
+      return
+    }
     abortRef.current?.abort()
     const controller = new AbortController()
     abortRef.current = controller
@@ -470,8 +474,6 @@ export function ImportPage() {
           ? `${error.message} 手入力で続けることもできます。`
           : '読み取りに失敗しました。手入力で続けられます。',
       )
-    } finally {
-      fileRef.current = file
     }
   }
 
@@ -506,9 +508,11 @@ export function ImportPage() {
   }
 
   async function saveParty() {
-    if (!partySlots) {
+    if (!partySlots || savingRef.current) {
       return
     }
+    const generation = generationRef.current
+    savingRef.current = true
     setSaving(true)
     setSaveError(null)
     try {
@@ -537,20 +541,25 @@ export function ImportPage() {
         name: partyName,
         slots,
       })
-      onCancel()
-      setMessage('編成を保存しました。')
+      if (generation === generationRef.current) {
+        onCancel()
+        setMessage('編成を保存しました。')
+      }
       setIndividuals(await storage.listIndividuals())
     } catch (error) {
       setSaveError(error instanceof Error ? error.message : '編成を保存できませんでした。')
     } finally {
+      savingRef.current = false
       setSaving(false)
     }
   }
 
   async function saveDetail() {
-    if (!detailForm) {
+    if (!detailForm || savingRef.current) {
       return
     }
+    const generation = generationRef.current
+    savingRef.current = true
     setSaving(true)
     setSaveError(null)
     try {
@@ -581,12 +590,15 @@ export function ImportPage() {
         // 個体保存は完了済み。特徴量学習の失敗で再作成させない。
       }
 
-      onCancel()
-      setMessage('個体を保存しました。')
+      if (generation === generationRef.current) {
+        onCancel()
+        setMessage('個体を保存しました。')
+      }
       setIndividuals(await storage.listIndividuals())
     } catch (error) {
       setSaveError(error instanceof Error ? error.message : '個体を保存できませんでした。')
     } finally {
+      savingRef.current = false
       setSaving(false)
     }
   }
@@ -611,7 +623,7 @@ export function ImportPage() {
             name="screen-kind"
             checked={kind === 'party'}
             onChange={() => setKind('party')}
-            disabled={state === 'running'}
+            disabled={state === 'running' || saving}
           />
           編成画面
         </label>
@@ -621,7 +633,7 @@ export function ImportPage() {
             name="screen-kind"
             checked={kind === 'detail'}
             onChange={() => setKind('detail')}
-            disabled={state === 'running'}
+            disabled={state === 'running' || saving}
           />
           個体詳細
         </label>
@@ -633,7 +645,7 @@ export function ImportPage() {
           className="visually-hidden"
           type="file"
           accept="image/png,image/jpeg"
-          disabled={state === 'running'}
+          disabled={state === 'running' || saving}
           onChange={(event) => {
             const file = event.target.files?.[0]
             event.target.value = ''

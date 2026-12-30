@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../App.tsx'
 import { createEmptyDraft } from '../domain/individual.ts'
-import { createIndexedDbRepository } from '../storage/repository.ts'
+import { createIndexedDbRepository, type AppRepository } from '../storage/repository.ts'
 import { loadLocalIngredientFeatures } from '../ocr/featureStore.ts'
 import type { RecognitionOutput } from '../ocr/pipeline.ts'
 import type { DetailExtraction } from '../ocr/types.ts'
@@ -25,10 +25,10 @@ vi.mock('../ocr/featureStore.ts', async (importOriginal) => {
   }
 })
 
-function renderImport() {
+function renderImport(repository?: AppRepository) {
   return render(
     <MemoryRouter initialEntries={['/import']}>
-      <App />
+      <App repository={repository} />
     </MemoryRouter>,
   )
 }
@@ -506,5 +506,118 @@ describe('Import page', () => {
     expect(parties[0]?.slots[0]).toBe(other.id)
     expect(await repository.getIndividual(similar.id)).toBeDefined()
     expect(await repository.listIndividuals()).toHaveLength(2)
+  })
+
+  it('blocks a new screenshot import until the current save finishes', async () => {
+    const user = userEvent.setup()
+    const base = createIndexedDbRepository()
+    let releaseSave: (() => void) | undefined
+    const saveGate = new Promise<void>((resolve) => {
+      releaseSave = resolve
+    })
+    const repository: AppRepository = {
+      ...base,
+      async createIndividual(draft) {
+        await saveGate
+        return base.createIndividual(draft)
+      },
+    }
+    recognizeScreenshot.mockResolvedValue(detailResult())
+    renderImport(repository)
+
+    await user.click(screen.getByRole('radio', { name: '個体詳細' }))
+    await user.upload(
+      screen.getByLabelText('PNG / JPEG を選ぶ'),
+      new File(['first'], 'detail-a.png', { type: 'image/png' }),
+    )
+    expect(await screen.findByDisplayValue('すず')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '保存' }))
+    expect(await screen.findByRole('button', { name: '保存しています…' })).toBeInTheDocument()
+    expect(screen.getByLabelText('PNG / JPEG を選ぶ')).toBeDisabled()
+
+    releaseSave?.()
+    expect(await screen.findByText('個体を保存しました。')).toBeInTheDocument()
+    expect(screen.getByLabelText('PNG / JPEG を選ぶ')).toBeEnabled()
+    expect(await base.listIndividuals()).toHaveLength(1)
+  })
+
+  it('blocks a new party import until the current save finishes', async () => {
+    const user = userEvent.setup()
+    const base = createIndexedDbRepository()
+    let releaseSave: (() => void) | undefined
+    const saveGate = new Promise<void>((resolve) => {
+      releaseSave = resolve
+    })
+    const repository: AppRepository = {
+      ...base,
+      async saveImportedParty(input) {
+        await saveGate
+        return base.saveImportedParty(input)
+      },
+    }
+    recognizeScreenshot.mockResolvedValue(partyResult())
+    renderImport(repository)
+
+    await user.upload(
+      screen.getByLabelText('PNG / JPEG を選ぶ'),
+      new File(['party'], 'party.png', { type: 'image/png' }),
+    )
+    expect(await screen.findByDisplayValue('ピカチュウ')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '保存' }))
+    expect(await screen.findByRole('button', { name: '保存しています…' })).toBeInTheDocument()
+    expect(screen.getByLabelText('PNG / JPEG を選ぶ')).toBeDisabled()
+
+    releaseSave?.()
+    expect(await screen.findByText('編成を保存しました。')).toBeInTheDocument()
+    expect(screen.getByLabelText('PNG / JPEG を選ぶ')).toBeEnabled()
+    expect(await base.listParties()).toHaveLength(1)
+  })
+
+  it('retries the latest failed screenshot after a canceled read settles later', async () => {
+    const user = userEvent.setup()
+    let resolveFirst: ((value: RecognitionOutput) => void) | undefined
+    recognizeScreenshot
+      .mockImplementationOnce(
+        () =>
+          new Promise<RecognitionOutput>((resolve) => {
+            resolveFirst = resolve
+          }),
+      )
+      .mockRejectedValueOnce(new Error('読み取りに失敗しました。'))
+      .mockResolvedValueOnce(
+        detailResult(
+          detailExtraction({
+            nickname: { raw: 'あと', value: 'あと', status: 'ok', score: 0.9 },
+          }),
+        ),
+      )
+
+    renderImport()
+    await user.click(screen.getByRole('radio', { name: '個体詳細' }))
+    await user.upload(
+      screen.getByLabelText('PNG / JPEG を選ぶ'),
+      new File(['first'], 'detail-a.png', { type: 'image/png' }),
+    )
+    expect(await screen.findByText('端末内で読み取っています…')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '中止' }))
+    expect(await screen.findByText('取り込みをキャンセルしました。保存データは変更していません。')).toBeInTheDocument()
+
+    await user.upload(
+      screen.getByLabelText('PNG / JPEG を選ぶ'),
+      new File(['second'], 'detail-b.png', { type: 'image/png' }),
+    )
+    expect(await screen.findByRole('button', { name: '再試行' })).toBeInTheDocument()
+    expect(screen.getByText('選択中: detail-b.png')).toBeInTheDocument()
+
+    resolveFirst?.(detailResult())
+    await waitFor(() => {
+      expect(screen.getByText('選択中: detail-b.png')).toBeInTheDocument()
+    })
+    expect(screen.queryByDisplayValue('すず')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: '再試行' }))
+    expect(await screen.findByDisplayValue('あと')).toBeInTheDocument()
+    const retriedFile = recognizeScreenshot.mock.calls.at(-1)?.[0] as File
+    expect(retriedFile.name).toBe('detail-b.png')
   })
 })
