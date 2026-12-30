@@ -6,7 +6,7 @@ import { extractParty } from './extractParty.ts'
 import { extractIngredientFeature, matchIngredientFeature } from './ingredientIcon.ts'
 import { parseIngredientCount } from './numbers.ts'
 import { correctAgainstDictionary } from './correct.ts'
-import { NATURES, SUBSKILLS } from './dictionaries.ts'
+import { MAIN_SKILLS, NATURES, SUBSKILLS } from './dictionaries.ts'
 import type { IngredientFeatureDictionary, OcrBox, PixelBuffer } from './types.ts'
 
 function box(text: string, x: number, y: number, width = 80, height = 24, score = 0.95): OcrBox {
@@ -191,6 +191,39 @@ describe('synthetic detail extraction', () => {
     expect(dotted.level.value).toBe(32)
     expect(dotted.level.raw).toBe('32')
     expect(plain.level.value).toBe(32)
+  })
+
+  it('reads confirmed unique and classification main skill names', () => {
+    const size = { width: 1206, height: 2622 }
+    const unique = extractDetail(
+      [box('メインスキル', 160, 1200, 140), box('きょううん', 320, 1200, 160)],
+      size,
+    )
+    const classification = extractDetail(
+      [box('メインスキル', 160, 1200, 140), box('食材セレクトS', 320, 1200, 180)],
+      size,
+    )
+    expect(unique.mainSkill.value).toBe('きょううん')
+    expect(classification.mainSkill.value).toBe('食材セレクトS')
+  })
+
+  it('keeps confirmed main skill names and omits unconfirmed ones', () => {
+    expect(MAIN_SKILLS).toEqual(expect.arrayContaining([
+      'おてつだいブースト',
+      'スキルコピー',
+      '食材セレクトS',
+      'マイナス',
+      'プラス',
+      '料理アシストS',
+      'きょううん',
+      'ビルドアップ',
+      'プレゼント',
+      'かいりきバサミ',
+      'つきのひかり',
+    ]))
+    for (const name of ['はどうだん', 'きのみゾーン', '料理アドバンスS', 'おてつだいカバーS']) {
+      expect(MAIN_SKILLS).not.toContain(name)
+    }
   })
 
   it('does not replace a free nickname with a species name', () => {
