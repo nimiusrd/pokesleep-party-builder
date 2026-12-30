@@ -8,6 +8,7 @@ import { rankIndividual } from './rankEvaluation.ts'
 import {
   compareSameSpecies,
   defaultSharedEvolutionId,
+  initialSharedEvolutionId,
   ranksMatchSingleEvaluation,
   sameSpeciesCandidates,
   settingsForSharedCompare,
@@ -411,5 +412,136 @@ describe('same species comparison', () => {
       'lv-missing',
     ])
     expect(sorted.at(-1)?.identity.recordedLevelLabel).toBe('記録Lv未入力')
+  })
+
+  it('uses a saved branch evolution as the initial shared compare condition', () => {
+    const eevee = individual({
+      id: 'eevee-saved',
+      species: 'イーブイ',
+      nickname: 'ブイ',
+      level: 20,
+      specialty: 'スキル',
+      nature: 'なまいき',
+      ingredients: [
+        { name: 'モーモーミルク', count: 1 },
+        { name: 'リラックスカカオ', count: 1 },
+        { name: 'マメミート', count: 3 },
+      ],
+    })
+    const saved = trained({
+      rankRole: 'skill',
+      evolutionByIndividualId: { 'eevee-saved': '0134' },
+    })
+
+    expect(defaultSharedEvolutionId([eevee])).toBeNull()
+    expect(initialSharedEvolutionId([eevee], saved)).toBe('0134')
+
+    const unresolved = compareSameSpecies(eevee, [eevee], saved, null)
+    expect(unresolved.needsSharedEvolutionChoice).toBe(true)
+    expect(unresolved.pending).toHaveLength(1)
+
+    const sharedId = initialSharedEvolutionId([eevee], saved)
+    const result = compareSameSpecies(eevee, [eevee], saved, sharedId)
+    const single = rankIndividual(eevee, saved)
+    expect(result.needsSharedEvolutionChoice).toBe(false)
+    expect(result.sharedEvolutionLabel).toBe('シャワーズ')
+    expect(result.pending).toHaveLength(0)
+    expect(result.aligned).toHaveLength(1)
+    expect(result.aligned[0]?.ranked.evaluated.assumedSpecies).toBe('シャワーズ')
+    expect(result.aligned[0]?.ranked.rank).toBe(single.rank)
+    expect(result.aligned[0]?.ranked.reasons.map((reason) => reason.text)).toEqual(
+      single.reasons.map((reason) => reason.text),
+    )
+  })
+
+  it('does not reuse saved branch evolutions when selected individuals disagree', () => {
+    const left = individual({
+      id: 'eevee-left',
+      species: 'イーブイ',
+      nickname: 'ひだり',
+      level: 20,
+      specialty: 'スキル',
+      nature: 'なまいき',
+    })
+    const right = individual({
+      id: 'eevee-right',
+      species: 'イーブイ',
+      nickname: 'みぎ',
+      level: 20,
+      specialty: 'スキル',
+      nature: 'なまいき',
+    })
+    const mixed = trained({
+      rankRole: 'skill',
+      evolutionByIndividualId: { 'eevee-left': '0134', 'eevee-right': '0135' },
+    })
+    expect(initialSharedEvolutionId([left, right], mixed)).toBeNull()
+  })
+
+  it('ranks remaining same-form candidates after the origin is deselected', () => {
+    const regular = individual({
+      id: 'wooper-origin',
+      species: 'ウパー',
+      nickname: 'ウパ',
+      level: 20,
+      specialty: '食材',
+      nature: 'れいせい',
+      ingredients: [
+        { name: 'あじわいキノコ', count: 2 },
+        { name: 'あじわいキノコ', count: 5 },
+        { name: 'あじわいキノコ', count: 7 },
+      ],
+    })
+    const paldeaA = individual({
+      id: 'paldea-a',
+      species: 'ウパー',
+      form: 'パルデア',
+      nickname: 'ぱるぱる',
+      level: 20,
+      specialty: '食材',
+      nature: 'れいせい',
+      ingredients: [
+        { name: 'リラックスカカオ', count: 2 },
+        { name: 'リラックスカカオ', count: 5 },
+        { name: 'リラックスカカオ', count: 7 },
+      ],
+    })
+    const paldeaB = individual({
+      id: 'paldea-b',
+      species: 'ウパー',
+      form: 'パルデア',
+      nickname: 'ぱるぱる',
+      level: 20,
+      specialty: '食材',
+      nature: 'ようき',
+      ingredients: [
+        { name: 'リラックスカカオ', count: 2 },
+        { name: 'めざましコーヒー', count: 4 },
+        { name: 'ほっこりポテト', count: 9 },
+      ],
+    })
+    const settings = trained({ rankRole: 'ingredient', targetIngredient: 'リラックスカカオ' })
+
+    const mixed = compareSameSpecies(regular, [regular, paldeaA, paldeaB], settings)
+    expect(mixed.cannotShareEvolution).toBe(true)
+    expect(mixed.aligned).toHaveLength(0)
+    expect(mixed.unaligned).toHaveLength(3)
+
+    const remaining = compareSameSpecies(
+      regular,
+      [paldeaA, paldeaB],
+      settings,
+      defaultSharedEvolutionId([paldeaA, paldeaB]),
+    )
+    expect(remaining.cannotShareEvolution).toBe(false)
+    expect(remaining.sharedEvolutionLabel).toBe('ドオー')
+    expect(remaining.unaligned).toHaveLength(0)
+    expect(remaining.aligned).toHaveLength(2)
+    expect(remaining.aligned.every((entry) => entry.place != null)).toBe(true)
+    expect(
+      remaining.aligned.every((entry) =>
+        entry.mismatchReasons.every((reason) => !reason.includes('比較の起点')),
+      ),
+    ).toBe(true)
   })
 })

@@ -6,7 +6,7 @@ import {
   evaluatedAsIndividual,
   evaluatedCandidateSummary,
 } from '../domain/evaluation.ts'
-import { displayName, displaySpecies } from '../domain/individual.ts'
+import { displayName, displaySpecies, shortId } from '../domain/individual.ts'
 import { emptySlots, placeIndividual } from '../domain/party.ts'
 import {
   formatCountEntries,
@@ -16,7 +16,7 @@ import {
 } from '../domain/partySummary.ts'
 import {
   compareSameSpecies,
-  defaultSharedEvolutionId,
+  initialSharedEvolutionId,
   sameSpeciesCandidates,
   sharedEvolutionChoices,
   sortCompared,
@@ -113,7 +113,7 @@ export function ComparePage() {
       return
     }
     setSelectedIds(candidates.map((candidate) => candidate.id))
-    setSharedEvolutionId(defaultSharedEvolutionId(candidates))
+    setSharedEvolutionId(initialSharedEvolutionId(candidates, settings))
     setTrialId(null)
   }, [origin?.id, candidateKey])
 
@@ -130,7 +130,7 @@ export function ComparePage() {
       if (current && choices.some((choice) => choice.id === current)) {
         return current
       }
-      return defaultSharedEvolutionId(selected)
+      return initialSharedEvolutionId(selected, settings)
     })
   }, [selectedKey])
 
@@ -266,7 +266,7 @@ export function ComparePage() {
                     />
                     {displayName(candidate)} / {displaySpecies(candidate)}
                     {candidate.level != null ? ` / 記録Lv${candidate.level}` : ' / 記録Lv未入力'} / ID:
-                    {candidate.id.slice(0, 8)}
+                    {shortId(candidate.id)}
                   </label>
                 </li>
               ))}
@@ -317,7 +317,8 @@ export function ComparePage() {
                 {selected.map((individual) => (
                   <li key={individual.id}>
                     {displayName(individual)} / {displaySpecies(individual)}
-                    {individual.level != null ? ` / Lv${individual.level}` : ''}
+                    {individual.level != null ? ` / Lv${individual.level}` : ''} / ID:
+                    {shortId(individual.id)}
                   </li>
                 ))}
               </ul>
