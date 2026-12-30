@@ -307,10 +307,30 @@ a {
 .compare-block,
 .picker-block,
 .summary-block,
-.backup-block {
+.backup-block,
+.rank-detail {
   margin-top: 16px;
   padding-top: 12px;
   border-top: 1px solid #eadfcd;
+}
+
+.rank-detail h4 {
+  margin: 12px 0 8px;
+}
+
+.rank-line {
+  margin: 0;
+  font-weight: 700;
+}
+
+.rank-list {
+  margin: 0;
+  padding-left: 1.2rem;
+}
+
+.choice-legend {
+  margin: 0;
+  font-weight: 700;
 }
 
 .evaluation-settings h3 {

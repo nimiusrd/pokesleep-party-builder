@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { EvaluationSettingsPanel } from '../components/EvaluationSettingsPanel.tsx'
+import { RankDetail } from '../components/RankDetail.tsx'
 import {
   evaluateRoster,
   evaluatedAsIndividual,
@@ -7,6 +8,7 @@ import {
   formatAssumedState,
   sameSpeciesKey,
 } from '../domain/evaluation.ts'
+import { formatRankLine, rankRoster } from '../domain/rankEvaluation.ts'
 import { displayName, displaySpecies, shortId } from '../domain/individual.ts'
 import { clearSlot, emptySlots, placeIndividual, slotIndexOf } from '../domain/party.ts'
 import {
@@ -56,6 +58,7 @@ export function EvaluatePage() {
     () => evaluateRoster(individuals, settings),
     [individuals, settings],
   )
+  const rankedById = useMemo(() => rankRoster(individuals, settings), [individuals, settings])
   const evaluatedIndividuals = useMemo(() => {
     const views = new Map<string, Individual>()
     for (const individual of individuals) {
@@ -103,6 +106,9 @@ export function EvaluatePage() {
       <p>
         手持ちを育成後の仮定で見ます。性格・サブスキル・食材の並びは個体の記録を保ち、目標Lv時点の解放状態を出します。アメやかけらの管理はしません。
       </p>
+      <p>
+        ランクは同じ役割での個体適性です。種族の絶対的な強さではありません。この判断はアプリ独自で、非公開の確率や推測のエナジーは使いません。
+      </p>
 
       <EvaluationSettingsPanel />
 
@@ -124,6 +130,7 @@ export function EvaluatePage() {
         <ul className="roster-list">
           {individuals.map((individual) => {
             const evaluated = evaluatedById.get(individual.id)
+            const ranked = rankedById.get(individual.id)
             if (!evaluated) {
               return null
             }
@@ -141,6 +148,8 @@ export function EvaluatePage() {
                     {individual.level != null ? ` / Lv${individual.level}` : ' / Lv未入力'}
                   </p>
                   <p className="status">{formatAssumedState(evaluated)}</p>
+                  {ranked ? <p className="rank-line">ランク: {ranked.rankLabel}</p> : null}
+                  {ranked ? <p className="roster-meta">{formatRankLine(ranked)}</p> : null}
                   <p className="roster-meta">{evaluatedCandidateSummary(evaluated)}</p>
                   <p className="roster-meta">
                     性格: {evaluated.nature ?? '未入力'} / タイプ: {evaluated.type ?? '未入力'} / 得意:{' '}
@@ -176,6 +185,9 @@ export function EvaluatePage() {
                       {note}
                     </p>
                   ))}
+                  {ranked ? (
+                    <RankDetail ranked={ranked} heading={`${displayName(individual)}の役割ランク`} />
+                  ) : null}
                   <p className="roster-id">ID: {shortId(individual.id)}</p>
                 </div>
               </li>
@@ -203,9 +215,11 @@ export function EvaluatePage() {
             <div className="compare-grid">
               {compared.map((individual) => {
                 const evaluated = evaluatedById.get(individual.id)
+                const ranked = rankedById.get(individual.id)
                 return (
                   <section key={individual.id} className="summary-block" aria-label={`${displayName(individual)}の同種比較`}>
                     <h4>{displayName(individual)}</h4>
+                    {ranked ? <p>{formatRankLine(ranked)}</p> : null}
                     {evaluated ? <p>{evaluatedCandidateSummary(evaluated)}</p> : null}
                   </section>
                 )
