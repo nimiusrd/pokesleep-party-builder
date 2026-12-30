@@ -1,0 +1,4255 @@
+{
+  "schemaVersion": 1,
+  "asOf": "2026-12-30",
+  "source": {
+    "url": "https://github.com/nitoyon/pokesleep-tool/tree/91a8afe043ca5ea7f0903c8172aede3cbb44bc9d",
+    "files": [
+      "src/data/pokemon.json",
+      "src/i18n/ja/pokemons.json",
+      "src/i18n/ja/skills.json",
+      "src/i18n/ja/data.json",
+      "LICENSE.md"
+    ],
+    "license": "MIT",
+    "notice": [
+      "MIT License",
+      "",
+      "Copyright (c) 2023-2026 nitoyon",
+      "",
+      "Permission is hereby granted, free of charge, to any person obtaining a copy",
+      "of this software and associated documentation files (the \"Software\"), to deal",
+      "in the Software without restriction, including without limitation the rights",
+      "to use, copy, modify, merge, publish, distribute, sublicense, and/or sell",
+      "copies of the Software, and to permit persons to whom the Software is",
+      "furnished to do so, subject to the following conditions:",
+      "",
+      "The above copyright notice and this permission notice shall be included in all",
+      "copies or substantial portions of the Software.",
+      "",
+      "THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR",
+      "IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,",
+      "FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE",
+      "AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER",
+      "LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,",
+      "OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE",
+      "SOFTWARE."
+    ],
+    "additionalReferences": [
+      "https://wiki.pokesleep.com/en/go-plus-plus",
+      "https://wikiwiki.jp/poke_sleep/メインスキル/オールマイティー"
+    ]
+  },
+  "pokemon": [
+    {
+      "id": "0001",
+      "dexNo": 1,
+      "species": "フシギダネ",
+      "form": null,
+      "type": "くさ",
+      "specialty": "食材",
+      "mainSkill": "食材ゲットS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "あまいミツ", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "あまいミツ", "count": 5}, {"name": "あんみんトマト", "count": 4}]},
+        {"unlockLevel": 60, "candidates": [{"name": "あまいミツ", "count": 7}, {"name": "あんみんトマト", "count": 7}, {"name": "ほっこりポテト", "count": 6}]}
+      ]
+    },
+    {
+      "id": "0002",
+      "dexNo": 2,
+      "species": "フシギソウ",
+      "form": null,
+      "type": "くさ",
+      "specialty": "食材",
+      "mainSkill": "食材ゲットS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "あまいミツ", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "あまいミツ", "count": 5}, {"name": "あんみんトマト", "count": 4}]},
+        {"unlockLevel": 60, "candidates": [{"name": "あまいミツ", "count": 7}, {"name": "あんみんトマト", "count": 7}, {"name": "ほっこりポテト", "count": 6}]}
+      ]
+    },
+    {
+      "id": "0003",
+      "dexNo": 3,
+      "species": "フシギバナ",
+      "form": null,
+      "type": "くさ",
+      "specialty": "食材",
+      "mainSkill": "食材ゲットS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "あまいミツ", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "あまいミツ", "count": 5}, {"name": "あんみんトマト", "count": 4}]},
+        {"unlockLevel": 60, "candidates": [{"name": "あまいミツ", "count": 7}, {"name": "あんみんトマト", "count": 7}, {"name": "ほっこりポテト", "count": 6}]}
+      ]
+    },
+    {
+      "id": "0004",
+      "dexNo": 4,
+      "species": "ヒトカゲ",
+      "form": null,
+      "type": "ほのお",
+      "specialty": "食材",
+      "mainSkill": "食材ゲットS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "マメミート", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "マメミート", "count": 5}, {"name": "あったかジンジャー", "count": 4}]},
+        {"unlockLevel": 60, "candidates": [{"name": "マメミート", "count": 7}, {"name": "あったかジンジャー", "count": 7}, {"name": "げきからハーブ", "count": 6}]}
+      ]
+    },
+    {
+      "id": "0005",
+      "dexNo": 5,
+      "species": "リザード",
+      "form": null,
+      "type": "ほのお",
+      "specialty": "食材",
+      "mainSkill": "食材ゲットS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "マメミート", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "マメミート", "count": 5}, {"name": "あったかジンジャー", "count": 4}]},
+        {"unlockLevel": 60, "candidates": [{"name": "マメミート", "count": 7}, {"name": "あったかジンジャー", "count": 7}, {"name": "げきからハーブ", "count": 6}]}
+      ]
+    },
+    {
+      "id": "0006",
+      "dexNo": 6,
+      "species": "リザードン",
+      "form": null,
+      "type": "ほのお",
+      "specialty": "食材",
+      "mainSkill": "食材ゲットS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "マメミート", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "マメミート", "count": 5}, {"name": "あったかジンジャー", "count": 4}]},
+        {"unlockLevel": 60, "candidates": [{"name": "マメミート", "count": 7}, {"name": "あったかジンジャー", "count": 7}, {"name": "げきからハーブ", "count": 6}]}
+      ]
+    },
+    {
+      "id": "0007",
+      "dexNo": 7,
+      "species": "ゼニガメ",
+      "form": null,
+      "type": "みず",
+      "specialty": "食材",
+      "mainSkill": "食材ゲットS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "モーモーミルク", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "モーモーミルク", "count": 5}, {"name": "リラックスカカオ", "count": 3}]},
+        {"unlockLevel": 60, "candidates": [{"name": "モーモーミルク", "count": 7}, {"name": "リラックスカカオ", "count": 5}, {"name": "マメミート", "count": 7}]}
+      ]
+    },
+    {
+      "id": "0008",
+      "dexNo": 8,
+      "species": "カメール",
+      "form": null,
+      "type": "みず",
+      "specialty": "食材",
+      "mainSkill": "食材ゲットS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "モーモーミルク", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "モーモーミルク", "count": 5}, {"name": "リラックスカカオ", "count": 3}]},
+        {"unlockLevel": 60, "candidates": [{"name": "モーモーミルク", "count": 7}, {"name": "リラックスカカオ", "count": 5}, {"name": "マメミート", "count": 7}]}
+      ]
+    },
+    {
+      "id": "0009",
+      "dexNo": 9,
+      "species": "カメックス",
+      "form": null,
+      "type": "みず",
+      "specialty": "食材",
+      "mainSkill": "食材ゲットS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "モーモーミルク", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "モーモーミルク", "count": 5}, {"name": "リラックスカカオ", "count": 3}]},
+        {"unlockLevel": 60, "candidates": [{"name": "モーモーミルク", "count": 7}, {"name": "リラックスカカオ", "count": 5}, {"name": "マメミート", "count": 7}]}
+      ]
+    },
+    {
+      "id": "0010",
+      "dexNo": 10,
+      "species": "キャタピー",
+      "form": null,
+      "type": "むし",
+      "specialty": "きのみ",
+      "mainSkill": "食材ゲットS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "あまいミツ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "あまいミツ", "count": 2}, {"name": "あんみんトマト", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "あまいミツ", "count": 4}, {"name": "あんみんトマト", "count": 3}, {"name": "ワカクサ大豆", "count": 4}]}
+      ]
+    },
+    {
+      "id": "0011",
+      "dexNo": 11,
+      "species": "トランセル",
+      "form": null,
+      "type": "むし",
+      "specialty": "きのみ",
+      "mainSkill": "食材ゲットS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "あまいミツ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "あまいミツ", "count": 2}, {"name": "あんみんトマト", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "あまいミツ", "count": 4}, {"name": "あんみんトマト", "count": 3}, {"name": "ワカクサ大豆", "count": 4}]}
+      ]
+    },
+    {
+      "id": "0012",
+      "dexNo": 12,
+      "species": "バタフリー",
+      "form": null,
+      "type": "むし",
+      "specialty": "きのみ",
+      "mainSkill": "食材ゲットS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "あまいミツ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "あまいミツ", "count": 2}, {"name": "あんみんトマト", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "あまいミツ", "count": 4}, {"name": "あんみんトマト", "count": 3}, {"name": "ワカクサ大豆", "count": 4}]}
+      ]
+    },
+    {
+      "id": "0019",
+      "dexNo": 19,
+      "species": "コラッタ",
+      "form": null,
+      "type": "ノーマル",
+      "specialty": "きのみ",
+      "mainSkill": "げんきチャージS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "とくせんリンゴ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "とくせんリンゴ", "count": 2}, {"name": "ワカクサ大豆", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "とくせんリンゴ", "count": 4}, {"name": "ワカクサ大豆", "count": 3}, {"name": "マメミート", "count": 3}]}
+      ]
+    },
+    {
+      "id": "0020",
+      "dexNo": 20,
+      "species": "ラッタ",
+      "form": null,
+      "type": "ノーマル",
+      "specialty": "きのみ",
+      "mainSkill": "げんきチャージS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "とくせんリンゴ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "とくせんリンゴ", "count": 2}, {"name": "ワカクサ大豆", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "とくせんリンゴ", "count": 4}, {"name": "ワカクサ大豆", "count": 3}, {"name": "マメミート", "count": 3}]}
+      ]
+    },
+    {
+      "id": "0023",
+      "dexNo": 23,
+      "species": "アーボ",
+      "form": null,
+      "type": "どく",
+      "specialty": "きのみ",
+      "mainSkill": "げんきチャージS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "マメミート", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "マメミート", "count": 2}, {"name": "とくせんエッグ", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "マメミート", "count": 4}, {"name": "とくせんエッグ", "count": 3}, {"name": "げきからハーブ", "count": 3}]}
+      ]
+    },
+    {
+      "id": "0024",
+      "dexNo": 24,
+      "species": "アーボック",
+      "form": null,
+      "type": "どく",
+      "specialty": "きのみ",
+      "mainSkill": "げんきチャージS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "マメミート", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "マメミート", "count": 2}, {"name": "とくせんエッグ", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "マメミート", "count": 4}, {"name": "とくせんエッグ", "count": 3}, {"name": "げきからハーブ", "count": 3}]}
+      ]
+    },
+    {
+      "id": "0025",
+      "dexNo": 25,
+      "species": "ピカチュウ",
+      "form": null,
+      "type": "でんき",
+      "specialty": "きのみ",
+      "mainSkill": "エナジーチャージS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "とくせんリンゴ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "とくせんリンゴ", "count": 2}, {"name": "あったかジンジャー", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "とくせんリンゴ", "count": 4}, {"name": "あったかジンジャー", "count": 3}, {"name": "とくせんエッグ", "count": 3}]}
+      ]
+    },
+    {
+      "id": "0025-holiday",
+      "dexNo": 25,
+      "species": "ピカチュウ",
+      "form": "ホリデー",
+      "type": "でんき",
+      "specialty": "スキル",
+      "mainSkill": "ゆめのかけらゲットS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "とくせんリンゴ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "とくせんリンゴ", "count": 2}, {"name": "あったかジンジャー", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "とくせんリンゴ", "count": 4}, {"name": "あったかジンジャー", "count": 3}, {"name": "とくせんエッグ", "count": 3}]}
+      ]
+    },
+    {
+      "id": "0025-halloween",
+      "dexNo": 25,
+      "species": "ピカチュウ",
+      "form": "ハロウィン・オレンジ",
+      "type": "でんき",
+      "specialty": "きのみ",
+      "mainSkill": "エナジーチャージS",
+      "mainSkillVariant": "ランダム",
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "とくせんリンゴ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "とくせんリンゴ", "count": 2}, {"name": "あったかジンジャー", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "とくせんリンゴ", "count": 4}, {"name": "あったかジンジャー", "count": 3}, {"name": "とくせんエッグ", "count": 3}]}
+      ]
+    },
+    {
+      "id": "0025-halloween2",
+      "dexNo": 25,
+      "species": "ピカチュウ",
+      "form": "ハロウィン・パープル",
+      "type": "でんき",
+      "specialty": "きのみ",
+      "mainSkill": "エナジーチャージS",
+      "mainSkillVariant": "ランダム",
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "とくせんリンゴ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "とくせんリンゴ", "count": 2}, {"name": "あったかジンジャー", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "とくせんリンゴ", "count": 4}, {"name": "あったかジンジャー", "count": 3}, {"name": "とくせんエッグ", "count": 3}]}
+      ]
+    },
+    {
+      "id": "0025-captain",
+      "dexNo": 25,
+      "species": "ピカチュウ",
+      "form": "キャプテン",
+      "type": "でんき",
+      "specialty": "きのみ",
+      "mainSkill": "食材ゲットS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "とくせんリンゴ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "とくせんリンゴ", "count": 2}, {"name": "あったかジンジャー", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "とくせんリンゴ", "count": 4}, {"name": "あったかジンジャー", "count": 3}, {"name": "とくせんエッグ", "count": 3}]}
+      ]
+    },
+    {
+      "id": "0026",
+      "dexNo": 26,
+      "species": "ライチュウ",
+      "form": null,
+      "type": "でんき",
+      "specialty": "きのみ",
+      "mainSkill": "エナジーチャージS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "とくせんリンゴ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "とくせんリンゴ", "count": 2}, {"name": "あったかジンジャー", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "とくせんリンゴ", "count": 4}, {"name": "あったかジンジャー", "count": 3}, {"name": "とくせんエッグ", "count": 3}]}
+      ]
+    },
+    {
+      "id": "0027",
+      "dexNo": 27,
+      "species": "サンド",
+      "form": null,
+      "type": "じめん",
+      "specialty": "スキル",
+      "mainSkill": "食材セレクトS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "ずっしりカボチャ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "ずっしりカボチャ", "count": 2}, {"name": "ワカクサコーン", "count": 4}]},
+        {"unlockLevel": 60, "candidates": [{"name": "ずっしりカボチャ", "count": 4}, {"name": "ワカクサコーン", "count": 6}, {"name": "ほっこりポテト", "count": 7}]}
+      ]
+    },
+    {
+      "id": "0028",
+      "dexNo": 28,
+      "species": "サンドパン",
+      "form": null,
+      "type": "じめん",
+      "specialty": "スキル",
+      "mainSkill": "食材セレクトS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "ずっしりカボチャ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "ずっしりカボチャ", "count": 2}, {"name": "ワカクサコーン", "count": 4}]},
+        {"unlockLevel": 60, "candidates": [{"name": "ずっしりカボチャ", "count": 4}, {"name": "ワカクサコーン", "count": 6}, {"name": "ほっこりポテト", "count": 7}]}
+      ]
+    },
+    {
+      "id": "0035",
+      "dexNo": 35,
+      "species": "ピッピ",
+      "form": null,
+      "type": "フェアリー",
+      "specialty": "きのみ",
+      "mainSkill": "ゆびをふる",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "とくせんリンゴ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "とくせんリンゴ", "count": 2}, {"name": "あまいミツ", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "とくせんリンゴ", "count": 4}, {"name": "あまいミツ", "count": 3}, {"name": "ワカクサ大豆", "count": 3}]}
+      ]
+    },
+    {
+      "id": "0036",
+      "dexNo": 36,
+      "species": "ピクシー",
+      "form": null,
+      "type": "フェアリー",
+      "specialty": "きのみ",
+      "mainSkill": "ゆびをふる",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "とくせんリンゴ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "とくせんリンゴ", "count": 2}, {"name": "あまいミツ", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "とくせんリンゴ", "count": 4}, {"name": "あまいミツ", "count": 3}, {"name": "ワカクサ大豆", "count": 3}]}
+      ]
+    },
+    {
+      "id": "0037",
+      "dexNo": 37,
+      "species": "ロコン",
+      "form": null,
+      "type": "ほのお",
+      "specialty": "きのみ",
+      "mainSkill": "げんきエールS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "ワカクサ大豆", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "ワカクサ大豆", "count": 2}, {"name": "ワカクサコーン", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "ワカクサ大豆", "count": 4}, {"name": "ワカクサコーン", "count": 3}, {"name": "ほっこりポテト", "count": 3}]}
+      ]
+    },
+    {
+      "id": "0037-alola",
+      "dexNo": 37,
+      "species": "ロコン",
+      "form": "アローラ",
+      "type": "こおり",
+      "specialty": "きのみ",
+      "mainSkill": "おてつだいサポートS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "ワカクサ大豆", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "ワカクサ大豆", "count": 2}, {"name": "ワカクサコーン", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "ワカクサ大豆", "count": 4}, {"name": "ワカクサコーン", "count": 3}, {"name": "ほっこりポテト", "count": 3}]}
+      ]
+    },
+    {
+      "id": "0038",
+      "dexNo": 38,
+      "species": "キュウコン",
+      "form": null,
+      "type": "ほのお",
+      "specialty": "きのみ",
+      "mainSkill": "げんきエールS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "ワカクサ大豆", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "ワカクサ大豆", "count": 2}, {"name": "ワカクサコーン", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "ワカクサ大豆", "count": 4}, {"name": "ワカクサコーン", "count": 3}, {"name": "ほっこりポテト", "count": 3}]}
+      ]
+    },
+    {
+      "id": "0038-alola",
+      "dexNo": 38,
+      "species": "キュウコン",
+      "form": "アローラ",
+      "type": "こおり",
+      "specialty": "きのみ",
+      "mainSkill": "おてつだいサポートS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "ワカクサ大豆", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "ワカクサ大豆", "count": 2}, {"name": "ワカクサコーン", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "ワカクサ大豆", "count": 4}, {"name": "ワカクサコーン", "count": 3}, {"name": "ほっこりポテト", "count": 3}]}
+      ]
+    },
+    {
+      "id": "0039",
+      "dexNo": 39,
+      "species": "プリン",
+      "form": null,
+      "type": "フェアリー",
+      "specialty": "スキル",
+      "mainSkill": "げんきオールS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "あまいミツ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "あまいミツ", "count": 2}, {"name": "ピュアなオイル", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "あまいミツ", "count": 4}, {"name": "ピュアなオイル", "count": 3}, {"name": "リラックスカカオ", "count": 2}]}
+      ]
+    },
+    {
+      "id": "0040",
+      "dexNo": 40,
+      "species": "プクリン",
+      "form": null,
+      "type": "フェアリー",
+      "specialty": "スキル",
+      "mainSkill": "げんきオールS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "あまいミツ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "あまいミツ", "count": 2}, {"name": "ピュアなオイル", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "あまいミツ", "count": 4}, {"name": "ピュアなオイル", "count": 3}, {"name": "リラックスカカオ", "count": 2}]}
+      ]
+    },
+    {
+      "id": "0050",
+      "dexNo": 50,
+      "species": "ディグダ",
+      "form": null,
+      "type": "じめん",
+      "specialty": "食材",
+      "mainSkill": "エナジーチャージS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "あんみんトマト", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "あんみんトマト", "count": 5}, {"name": "ふといながねぎ", "count": 3}]},
+        {"unlockLevel": 60, "candidates": [{"name": "あんみんトマト", "count": 7}, {"name": "ふといながねぎ", "count": 4}, {"name": "ワカクサ大豆", "count": 8}]}
+      ]
+    },
+    {
+      "id": "0051",
+      "dexNo": 51,
+      "species": "ダグトリオ",
+      "form": null,
+      "type": "じめん",
+      "specialty": "食材",
+      "mainSkill": "エナジーチャージS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "あんみんトマト", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "あんみんトマト", "count": 5}, {"name": "ふといながねぎ", "count": 3}]},
+        {"unlockLevel": 60, "candidates": [{"name": "あんみんトマト", "count": 7}, {"name": "ふといながねぎ", "count": 4}, {"name": "ワカクサ大豆", "count": 8}]}
+      ]
+    },
+    {
+      "id": "0052",
+      "dexNo": 52,
+      "species": "ニャース",
+      "form": null,
+      "type": "ノーマル",
+      "specialty": "スキル",
+      "mainSkill": "ゆめのかけらゲットS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "モーモーミルク", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "モーモーミルク", "count": 2}, {"name": "マメミート", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "モーモーミルク", "count": 4}, {"name": "マメミート", "count": 3}]}
+      ]
+    },
+    {
+      "id": "0053",
+      "dexNo": 53,
+      "species": "ペルシアン",
+      "form": null,
+      "type": "ノーマル",
+      "specialty": "スキル",
+      "mainSkill": "ゆめのかけらゲットS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "モーモーミルク", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "モーモーミルク", "count": 2}, {"name": "マメミート", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "モーモーミルク", "count": 4}, {"name": "マメミート", "count": 3}]}
+      ]
+    },
+    {
+      "id": "0054",
+      "dexNo": 54,
+      "species": "コダック",
+      "form": null,
+      "type": "みず",
+      "specialty": "スキル",
+      "mainSkill": "エナジーチャージS",
+      "mainSkillVariant": "ランダム",
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "リラックスカカオ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "リラックスカカオ", "count": 2}, {"name": "とくせんリンゴ", "count": 4}]},
+        {"unlockLevel": 60, "candidates": [{"name": "リラックスカカオ", "count": 4}, {"name": "とくせんリンゴ", "count": 6}, {"name": "マメミート", "count": 5}]}
+      ]
+    },
+    {
+      "id": "0055",
+      "dexNo": 55,
+      "species": "ゴルダック",
+      "form": null,
+      "type": "みず",
+      "specialty": "スキル",
+      "mainSkill": "エナジーチャージS",
+      "mainSkillVariant": "ランダム",
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "リラックスカカオ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "リラックスカカオ", "count": 2}, {"name": "とくせんリンゴ", "count": 4}]},
+        {"unlockLevel": 60, "candidates": [{"name": "リラックスカカオ", "count": 4}, {"name": "とくせんリンゴ", "count": 6}, {"name": "マメミート", "count": 5}]}
+      ]
+    },
+    {
+      "id": "0056",
+      "dexNo": 56,
+      "species": "マンキー",
+      "form": null,
+      "type": "かくとう",
+      "specialty": "きのみ",
+      "mainSkill": "エナジーチャージS",
+      "mainSkillVariant": "ランダム",
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "マメミート", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "マメミート", "count": 2}, {"name": "あじわいキノコ", "count": 1}]},
+        {"unlockLevel": 60, "candidates": [{"name": "マメミート", "count": 4}, {"name": "あじわいキノコ", "count": 2}, {"name": "あまいミツ", "count": 4}]}
+      ]
+    },
+    {
+      "id": "0057",
+      "dexNo": 57,
+      "species": "オコリザル",
+      "form": null,
+      "type": "かくとう",
+      "specialty": "きのみ",
+      "mainSkill": "エナジーチャージS",
+      "mainSkillVariant": "ランダム",
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "マメミート", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "マメミート", "count": 2}, {"name": "あじわいキノコ", "count": 1}]},
+        {"unlockLevel": 60, "candidates": [{"name": "マメミート", "count": 4}, {"name": "あじわいキノコ", "count": 2}, {"name": "あまいミツ", "count": 4}]}
+      ]
+    },
+    {
+      "id": "0058",
+      "dexNo": 58,
+      "species": "ガーディ",
+      "form": null,
+      "type": "ほのお",
+      "specialty": "スキル",
+      "mainSkill": "おてつだいサポートS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "げきからハーブ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "げきからハーブ", "count": 2}, {"name": "マメミート", "count": 3}]},
+        {"unlockLevel": 60, "candidates": [{"name": "げきからハーブ", "count": 4}, {"name": "マメミート", "count": 5}, {"name": "モーモーミルク", "count": 5}]}
+      ]
+    },
+    {
+      "id": "0058-hisui",
+      "dexNo": 58,
+      "species": "ガーディ",
+      "form": "ヒスイ",
+      "type": "いわ",
+      "specialty": "スキル",
+      "mainSkill": "おてつだいカバーS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "げきからハーブ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "げきからハーブ", "count": 2}, {"name": "あじわいキノコ", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "げきからハーブ", "count": 4}, {"name": "あじわいキノコ", "count": 3}, {"name": "あったかジンジャー", "count": 4}]}
+      ]
+    },
+    {
+      "id": "0059",
+      "dexNo": 59,
+      "species": "ウインディ",
+      "form": null,
+      "type": "ほのお",
+      "specialty": "スキル",
+      "mainSkill": "おてつだいサポートS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "げきからハーブ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "げきからハーブ", "count": 2}, {"name": "マメミート", "count": 3}]},
+        {"unlockLevel": 60, "candidates": [{"name": "げきからハーブ", "count": 4}, {"name": "マメミート", "count": 5}, {"name": "モーモーミルク", "count": 5}]}
+      ]
+    },
+    {
+      "id": "0059-hisui",
+      "dexNo": 59,
+      "species": "ウインディ",
+      "form": "ヒスイ",
+      "type": "いわ",
+      "specialty": "スキル",
+      "mainSkill": "おてつだいカバーS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "げきからハーブ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "げきからハーブ", "count": 2}, {"name": "あじわいキノコ", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "げきからハーブ", "count": 4}, {"name": "あじわいキノコ", "count": 3}, {"name": "あったかジンジャー", "count": 4}]}
+      ]
+    },
+    {
+      "id": "0069",
+      "dexNo": 69,
+      "species": "マダツボミ",
+      "form": null,
+      "type": "くさ",
+      "specialty": "食材",
+      "mainSkill": "げんきチャージS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "あんみんトマト", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "あんみんトマト", "count": 5}, {"name": "ほっこりポテト", "count": 4}]},
+        {"unlockLevel": 60, "candidates": [{"name": "あんみんトマト", "count": 7}, {"name": "ほっこりポテト", "count": 6}, {"name": "ふといながねぎ", "count": 4}]}
+      ]
+    },
+    {
+      "id": "0070",
+      "dexNo": 70,
+      "species": "ウツドン",
+      "form": null,
+      "type": "くさ",
+      "specialty": "食材",
+      "mainSkill": "げんきチャージS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "あんみんトマト", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "あんみんトマト", "count": 5}, {"name": "ほっこりポテト", "count": 4}]},
+        {"unlockLevel": 60, "candidates": [{"name": "あんみんトマト", "count": 7}, {"name": "ほっこりポテト", "count": 6}, {"name": "ふといながねぎ", "count": 4}]}
+      ]
+    },
+    {
+      "id": "0071",
+      "dexNo": 71,
+      "species": "ウツボット",
+      "form": null,
+      "type": "くさ",
+      "specialty": "食材",
+      "mainSkill": "げんきチャージS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "あんみんトマト", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "あんみんトマト", "count": 5}, {"name": "ほっこりポテト", "count": 4}]},
+        {"unlockLevel": 60, "candidates": [{"name": "あんみんトマト", "count": 7}, {"name": "ほっこりポテト", "count": 6}, {"name": "ふといながねぎ", "count": 4}]}
+      ]
+    },
+    {
+      "id": "0074",
+      "dexNo": 74,
+      "species": "イシツブテ",
+      "form": null,
+      "type": "いわ",
+      "specialty": "食材",
+      "mainSkill": "エナジーチャージS",
+      "mainSkillVariant": "ランダム",
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "ワカクサ大豆", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "ワカクサ大豆", "count": 5}, {"name": "ほっこりポテト", "count": 4}]},
+        {"unlockLevel": 60, "candidates": [{"name": "ワカクサ大豆", "count": 7}, {"name": "ほっこりポテト", "count": 6}, {"name": "あじわいキノコ", "count": 4}]}
+      ]
+    },
+    {
+      "id": "0075",
+      "dexNo": 75,
+      "species": "ゴローン",
+      "form": null,
+      "type": "いわ",
+      "specialty": "食材",
+      "mainSkill": "エナジーチャージS",
+      "mainSkillVariant": "ランダム",
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "ワカクサ大豆", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "ワカクサ大豆", "count": 5}, {"name": "ほっこりポテト", "count": 4}]},
+        {"unlockLevel": 60, "candidates": [{"name": "ワカクサ大豆", "count": 7}, {"name": "ほっこりポテト", "count": 6}, {"name": "あじわいキノコ", "count": 4}]}
+      ]
+    },
+    {
+      "id": "0076",
+      "dexNo": 76,
+      "species": "ゴローニャ",
+      "form": null,
+      "type": "いわ",
+      "specialty": "食材",
+      "mainSkill": "エナジーチャージS",
+      "mainSkillVariant": "ランダム",
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "ワカクサ大豆", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "ワカクサ大豆", "count": 5}, {"name": "ほっこりポテト", "count": 4}]},
+        {"unlockLevel": 60, "candidates": [{"name": "ワカクサ大豆", "count": 7}, {"name": "ほっこりポテト", "count": 6}, {"name": "あじわいキノコ", "count": 4}]}
+      ]
+    },
+    {
+      "id": "0079",
+      "dexNo": 79,
+      "species": "ヤドン",
+      "form": null,
+      "type": "みず",
+      "specialty": "スキル",
+      "mainSkill": "げんきエールS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "リラックスカカオ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "リラックスカカオ", "count": 2}, {"name": "おいしいシッポ", "count": 1}]},
+        {"unlockLevel": 60, "candidates": [{"name": "リラックスカカオ", "count": 4}, {"name": "おいしいシッポ", "count": 2}, {"name": "あんみんトマト", "count": 5}]}
+      ]
+    },
+    {
+      "id": "0080",
+      "dexNo": 80,
+      "species": "ヤドラン",
+      "form": null,
+      "type": "みず",
+      "specialty": "スキル",
+      "mainSkill": "げんきエールS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "リラックスカカオ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "リラックスカカオ", "count": 2}, {"name": "おいしいシッポ", "count": 1}]},
+        {"unlockLevel": 60, "candidates": [{"name": "リラックスカカオ", "count": 4}, {"name": "おいしいシッポ", "count": 2}, {"name": "あんみんトマト", "count": 5}]}
+      ]
+    },
+    {
+      "id": "0081",
+      "dexNo": 81,
+      "species": "コイル",
+      "form": null,
+      "type": "はがね",
+      "specialty": "スキル",
+      "mainSkill": "料理パワーアップS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "ピュアなオイル", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "ピュアなオイル", "count": 2}, {"name": "げきからハーブ", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "ピュアなオイル", "count": 4}, {"name": "げきからハーブ", "count": 3}]}
+      ]
+    },
+    {
+      "id": "0082",
+      "dexNo": 82,
+      "species": "レアコイル",
+      "form": null,
+      "type": "はがね",
+      "specialty": "スキル",
+      "mainSkill": "料理パワーアップS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "ピュアなオイル", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "ピュアなオイル", "count": 2}, {"name": "げきからハーブ", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "ピュアなオイル", "count": 4}, {"name": "げきからハーブ", "count": 3}]}
+      ]
+    },
+    {
+      "id": "0083",
+      "dexNo": 83,
+      "species": "カモネギ",
+      "form": null,
+      "type": "ひこう",
+      "specialty": "食材",
+      "mainSkill": "エナジーチャージS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "ふといながねぎ", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "ふといながねぎ", "count": 5}, {"name": "マメミート", "count": 8}]},
+        {"unlockLevel": 60, "candidates": [{"name": "ふといながねぎ", "count": 7}, {"name": "マメミート", "count": 13}, {"name": "あったかジンジャー", "count": 12}]}
+      ]
+    },
+    {
+      "id": "0084",
+      "dexNo": 84,
+      "species": "ドードー",
+      "form": null,
+      "type": "ひこう",
+      "specialty": "きのみ",
+      "mainSkill": "げんきチャージS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "ワカクサ大豆", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "ワカクサ大豆", "count": 2}, {"name": "リラックスカカオ", "count": 1}]},
+        {"unlockLevel": 60, "candidates": [{"name": "ワカクサ大豆", "count": 4}, {"name": "リラックスカカオ", "count": 2}, {"name": "マメミート", "count": 3}]}
+      ]
+    },
+    {
+      "id": "0085",
+      "dexNo": 85,
+      "species": "ドードリオ",
+      "form": null,
+      "type": "ひこう",
+      "specialty": "きのみ",
+      "mainSkill": "げんきチャージS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "ワカクサ大豆", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "ワカクサ大豆", "count": 2}, {"name": "リラックスカカオ", "count": 1}]},
+        {"unlockLevel": 60, "candidates": [{"name": "ワカクサ大豆", "count": 4}, {"name": "リラックスカカオ", "count": 2}, {"name": "マメミート", "count": 3}]}
+      ]
+    },
+    {
+      "id": "0092",
+      "dexNo": 92,
+      "species": "ゴース",
+      "form": null,
+      "type": "ゴースト",
+      "specialty": "食材",
+      "mainSkill": "エナジーチャージS",
+      "mainSkillVariant": "ランダム",
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "げきからハーブ", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "げきからハーブ", "count": 5}, {"name": "あじわいキノコ", "count": 4}]},
+        {"unlockLevel": 60, "candidates": [{"name": "げきからハーブ", "count": 7}, {"name": "あじわいキノコ", "count": 6}, {"name": "ピュアなオイル", "count": 8}]}
+      ]
+    },
+    {
+      "id": "0093",
+      "dexNo": 93,
+      "species": "ゴースト",
+      "form": null,
+      "type": "ゴースト",
+      "specialty": "食材",
+      "mainSkill": "エナジーチャージS",
+      "mainSkillVariant": "ランダム",
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "げきからハーブ", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "げきからハーブ", "count": 5}, {"name": "あじわいキノコ", "count": 4}]},
+        {"unlockLevel": 60, "candidates": [{"name": "げきからハーブ", "count": 7}, {"name": "あじわいキノコ", "count": 6}, {"name": "ピュアなオイル", "count": 8}]}
+      ]
+    },
+    {
+      "id": "0094",
+      "dexNo": 94,
+      "species": "ゲンガー",
+      "form": null,
+      "type": "ゴースト",
+      "specialty": "食材",
+      "mainSkill": "エナジーチャージS",
+      "mainSkillVariant": "ランダム",
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "げきからハーブ", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "げきからハーブ", "count": 5}, {"name": "あじわいキノコ", "count": 4}]},
+        {"unlockLevel": 60, "candidates": [{"name": "げきからハーブ", "count": 7}, {"name": "あじわいキノコ", "count": 6}, {"name": "ピュアなオイル", "count": 8}]}
+      ]
+    },
+    {
+      "id": "0095",
+      "dexNo": 95,
+      "species": "イワーク",
+      "form": null,
+      "type": "いわ",
+      "specialty": "きのみ",
+      "mainSkill": "食材ゲットS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "あんみんトマト", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "あんみんトマト", "count": 2}, {"name": "マメミート", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "あんみんトマト", "count": 4}, {"name": "マメミート", "count": 4}, {"name": "ほっこりポテト", "count": 3}]}
+      ]
+    },
+    {
+      "id": "0104",
+      "dexNo": 104,
+      "species": "カラカラ",
+      "form": null,
+      "type": "じめん",
+      "specialty": "きのみ",
+      "mainSkill": "げんきチャージS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "あったかジンジャー", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "あったかジンジャー", "count": 2}, {"name": "リラックスカカオ", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "あったかジンジャー", "count": 4}, {"name": "リラックスカカオ", "count": 3}]}
+      ]
+    },
+    {
+      "id": "0105",
+      "dexNo": 105,
+      "species": "ガラガラ",
+      "form": null,
+      "type": "じめん",
+      "specialty": "きのみ",
+      "mainSkill": "げんきチャージS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "あったかジンジャー", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "あったかジンジャー", "count": 2}, {"name": "リラックスカカオ", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "あったかジンジャー", "count": 4}, {"name": "リラックスカカオ", "count": 3}]}
+      ]
+    },
+    {
+      "id": "0113",
+      "dexNo": 113,
+      "species": "ラッキー",
+      "form": null,
+      "type": "ノーマル",
+      "specialty": "食材",
+      "mainSkill": "げんきオールS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "とくせんエッグ", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "とくせんエッグ", "count": 5}, {"name": "ほっこりポテト", "count": 4}]},
+        {"unlockLevel": 60, "candidates": [{"name": "とくせんエッグ", "count": 7}, {"name": "ほっこりポテト", "count": 7}, {"name": "あまいミツ", "count": 8}]}
+      ]
+    },
+    {
+      "id": "0115",
+      "dexNo": 115,
+      "species": "ガルーラ",
+      "form": null,
+      "type": "ノーマル",
+      "specialty": "食材",
+      "mainSkill": "食材ゲットS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "あったかジンジャー", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "あったかジンジャー", "count": 5}, {"name": "ほっこりポテト", "count": 4}]},
+        {"unlockLevel": 60, "candidates": [{"name": "あったかジンジャー", "count": 7}, {"name": "ほっこりポテト", "count": 6}, {"name": "ワカクサ大豆", "count": 8}]}
+      ]
+    },
+    {
+      "id": "0122",
+      "dexNo": 122,
+      "species": "バリヤード",
+      "form": null,
+      "type": "エスパー",
+      "specialty": "食材",
+      "mainSkill": "ものまね (スキルコピー)",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "あんみんトマト", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "あんみんトマト", "count": 5}, {"name": "ほっこりポテト", "count": 4}]},
+        {"unlockLevel": 60, "candidates": [{"name": "あんみんトマト", "count": 7}, {"name": "ほっこりポテト", "count": 6}, {"name": "ふといながねぎ", "count": 4}]}
+      ]
+    },
+    {
+      "id": "0127",
+      "dexNo": 127,
+      "species": "カイロス",
+      "form": null,
+      "type": "むし",
+      "specialty": "食材",
+      "mainSkill": "エナジーチャージM",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "あまいミツ", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "あまいミツ", "count": 5}, {"name": "とくせんリンゴ", "count": 5}]},
+        {"unlockLevel": 60, "candidates": [{"name": "あまいミツ", "count": 7}, {"name": "とくせんリンゴ", "count": 8}, {"name": "マメミート", "count": 7}]}
+      ]
+    },
+    {
+      "id": "0132",
+      "dexNo": 132,
+      "species": "メタモン",
+      "form": null,
+      "type": "ノーマル",
+      "specialty": "食材",
+      "mainSkill": "へんしん (スキルコピー)",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "ピュアなオイル", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "ピュアなオイル", "count": 5}, {"name": "ふといながねぎ", "count": 3}]},
+        {"unlockLevel": 60, "candidates": [{"name": "ピュアなオイル", "count": 7}, {"name": "ふといながねぎ", "count": 5}, {"name": "おいしいシッポ", "count": 3}]}
+      ]
+    },
+    {
+      "id": "0133",
+      "dexNo": 133,
+      "species": "イーブイ",
+      "form": null,
+      "type": "ノーマル",
+      "specialty": "スキル",
+      "mainSkill": "食材ゲットS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "モーモーミルク", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "モーモーミルク", "count": 2}, {"name": "リラックスカカオ", "count": 1}]},
+        {"unlockLevel": 60, "candidates": [{"name": "モーモーミルク", "count": 4}, {"name": "リラックスカカオ", "count": 2}, {"name": "マメミート", "count": 3}]}
+      ]
+    },
+    {
+      "id": "0133-halloween",
+      "dexNo": 133,
+      "species": "イーブイ",
+      "form": "ハロウィン・オレンジ",
+      "type": "ノーマル",
+      "specialty": "スキル",
+      "mainSkill": "食材ゲットS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "ずっしりカボチャ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "ずっしりカボチャ", "count": 2}, {"name": "リラックスカカオ", "count": 4}]},
+        {"unlockLevel": 60, "candidates": [{"name": "ずっしりカボチャ", "count": 4}, {"name": "リラックスカカオ", "count": 6}, {"name": "モーモーミルク", "count": 9}]}
+      ]
+    },
+    {
+      "id": "0133-halloween2",
+      "dexNo": 133,
+      "species": "イーブイ",
+      "form": "ハロウィン・パープル",
+      "type": "ノーマル",
+      "specialty": "スキル",
+      "mainSkill": "食材ゲットS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "ずっしりカボチャ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "ずっしりカボチャ", "count": 2}, {"name": "リラックスカカオ", "count": 4}]},
+        {"unlockLevel": 60, "candidates": [{"name": "ずっしりカボチャ", "count": 4}, {"name": "リラックスカカオ", "count": 6}, {"name": "モーモーミルク", "count": 9}]}
+      ]
+    },
+    {
+      "id": "0133-holiday",
+      "dexNo": 133,
+      "species": "イーブイ",
+      "form": "ホリデー",
+      "type": "ノーマル",
+      "specialty": "きのみ",
+      "mainSkill": "ゆめのかけらゲットS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "モーモーミルク", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "モーモーミルク", "count": 2}, {"name": "リラックスカカオ", "count": 1}]},
+        {"unlockLevel": 60, "candidates": [{"name": "モーモーミルク", "count": 4}, {"name": "リラックスカカオ", "count": 2}, {"name": "マメミート", "count": 3}]}
+      ]
+    },
+    {
+      "id": "0134",
+      "dexNo": 134,
+      "species": "シャワーズ",
+      "form": null,
+      "type": "みず",
+      "specialty": "スキル",
+      "mainSkill": "食材ゲットS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "モーモーミルク", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "モーモーミルク", "count": 2}, {"name": "リラックスカカオ", "count": 1}]},
+        {"unlockLevel": 60, "candidates": [{"name": "モーモーミルク", "count": 4}, {"name": "リラックスカカオ", "count": 2}, {"name": "マメミート", "count": 3}]}
+      ]
+    },
+    {
+      "id": "0135",
+      "dexNo": 135,
+      "species": "サンダース",
+      "form": null,
+      "type": "でんき",
+      "specialty": "スキル",
+      "mainSkill": "おてつだいサポートS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "モーモーミルク", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "モーモーミルク", "count": 2}, {"name": "リラックスカカオ", "count": 1}]},
+        {"unlockLevel": 60, "candidates": [{"name": "モーモーミルク", "count": 4}, {"name": "リラックスカカオ", "count": 2}, {"name": "マメミート", "count": 3}]}
+      ]
+    },
+    {
+      "id": "0136",
+      "dexNo": 136,
+      "species": "ブースター",
+      "form": null,
+      "type": "ほのお",
+      "specialty": "スキル",
+      "mainSkill": "料理パワーアップS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "モーモーミルク", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "モーモーミルク", "count": 2}, {"name": "リラックスカカオ", "count": 1}]},
+        {"unlockLevel": 60, "candidates": [{"name": "モーモーミルク", "count": 4}, {"name": "リラックスカカオ", "count": 2}, {"name": "マメミート", "count": 3}]}
+      ]
+    },
+    {
+      "id": "0147",
+      "dexNo": 147,
+      "species": "ミニリュウ",
+      "form": null,
+      "type": "ドラゴン",
+      "specialty": "食材",
+      "mainSkill": "げんきチャージS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "げきからハーブ", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "げきからハーブ", "count": 5}, {"name": "ワカクサコーン", "count": 4}]},
+        {"unlockLevel": 60, "candidates": [{"name": "げきからハーブ", "count": 7}, {"name": "ワカクサコーン", "count": 7}, {"name": "ピュアなオイル", "count": 8}]}
+      ]
+    },
+    {
+      "id": "0148",
+      "dexNo": 148,
+      "species": "ハクリュー",
+      "form": null,
+      "type": "ドラゴン",
+      "specialty": "食材",
+      "mainSkill": "げんきチャージS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "げきからハーブ", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "げきからハーブ", "count": 5}, {"name": "ワカクサコーン", "count": 4}]},
+        {"unlockLevel": 60, "candidates": [{"name": "げきからハーブ", "count": 7}, {"name": "ワカクサコーン", "count": 7}, {"name": "ピュアなオイル", "count": 8}]}
+      ]
+    },
+    {
+      "id": "0149",
+      "dexNo": 149,
+      "species": "カイリュー",
+      "form": null,
+      "type": "ドラゴン",
+      "specialty": "食材",
+      "mainSkill": "げんきチャージS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "げきからハーブ", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "げきからハーブ", "count": 5}, {"name": "ワカクサコーン", "count": 4}]},
+        {"unlockLevel": 60, "candidates": [{"name": "げきからハーブ", "count": 7}, {"name": "ワカクサコーン", "count": 7}, {"name": "ピュアなオイル", "count": 8}]}
+      ]
+    },
+    {
+      "id": "0150",
+      "dexNo": 150,
+      "species": "ミュウツー",
+      "form": null,
+      "type": "エスパー",
+      "specialty": "スキル",
+      "mainSkill": "サイコブレイク (きのみゾーン)",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "ワカクサ大豆", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "ワカクサ大豆", "count": 2}, {"name": "ワカクサコーン", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "ワカクサ大豆", "count": 4}, {"name": "ワカクサコーン", "count": 3}, {"name": "ほっこりポテト", "count": 3}]}
+      ]
+    },
+    {
+      "id": "0151",
+      "dexNo": 151,
+      "species": "ミュウ",
+      "form": null,
+      "type": "エスパー",
+      "specialty": "すべて",
+      "mainSkill": "オールマイティー",
+      "mainSkillVariant": null,
+      "selectableSkills": [
+        "ゆびをふる",
+        "エナジーチャージS",
+        "エナジーチャージM",
+        "ゆめのかけらゲットS",
+        "食材ゲットS",
+        "げんきエールS",
+        "げんきチャージS",
+        "げんきオールS",
+        "料理チャンスS",
+        "料理パワーアップS",
+        "おてつだいサポートS",
+        "きのみバースト"
+      ],
+      "ingredientMode": "customizable",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "ふといながねぎ", "count": 2}, {"name": "とくせんエッグ", "count": 2}, {"name": "げきからハーブ", "count": 2}, {"name": "マメミート", "count": 2}, {"name": "ピュアなオイル", "count": 2}, {"name": "ワカクサ大豆", "count": 2}, {"name": "つやつやアボカド", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "ふといながねぎ", "count": 3}, {"name": "とくせんエッグ", "count": 4}, {"name": "げきからハーブ", "count": 4}, {"name": "マメミート", "count": 4}, {"name": "ピュアなオイル", "count": 4}, {"name": "ワカクサ大豆", "count": 5}, {"name": "つやつやアボカド", "count": 3}]},
+        {"unlockLevel": 60, "candidates": [{"name": "ふといながねぎ", "count": 4}, {"name": "とくせんエッグ", "count": 6}, {"name": "げきからハーブ", "count": 5}, {"name": "マメミート", "count": 7}, {"name": "ピュアなオイル", "count": 6}, {"name": "おいしいシッポ", "count": 2}, {"name": "ワカクサ大豆", "count": 7}, {"name": "つやつやアボカド", "count": 4}]}
+      ]
+    },
+    {
+      "id": "0152",
+      "dexNo": 152,
+      "species": "チコリータ",
+      "form": null,
+      "type": "くさ",
+      "specialty": "きのみ",
+      "mainSkill": "エナジーチャージS",
+      "mainSkillVariant": "ランダム",
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "リラックスカカオ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "リラックスカカオ", "count": 2}, {"name": "あまいミツ", "count": 3}]},
+        {"unlockLevel": 60, "candidates": [{"name": "リラックスカカオ", "count": 4}, {"name": "あまいミツ", "count": 5}, {"name": "ふといながねぎ", "count": 3}]}
+      ]
+    },
+    {
+      "id": "0153",
+      "dexNo": 153,
+      "species": "ベイリーフ",
+      "form": null,
+      "type": "くさ",
+      "specialty": "きのみ",
+      "mainSkill": "エナジーチャージS",
+      "mainSkillVariant": "ランダム",
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "リラックスカカオ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "リラックスカカオ", "count": 2}, {"name": "あまいミツ", "count": 3}]},
+        {"unlockLevel": 60, "candidates": [{"name": "リラックスカカオ", "count": 4}, {"name": "あまいミツ", "count": 5}, {"name": "ふといながねぎ", "count": 3}]}
+      ]
+    },
+    {
+      "id": "0154",
+      "dexNo": 154,
+      "species": "メガニウム",
+      "form": null,
+      "type": "くさ",
+      "specialty": "きのみ",
+      "mainSkill": "エナジーチャージS",
+      "mainSkillVariant": "ランダム",
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "リラックスカカオ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "リラックスカカオ", "count": 2}, {"name": "あまいミツ", "count": 3}]},
+        {"unlockLevel": 60, "candidates": [{"name": "リラックスカカオ", "count": 4}, {"name": "あまいミツ", "count": 5}, {"name": "ふといながねぎ", "count": 3}]}
+      ]
+    },
+    {
+      "id": "0155",
+      "dexNo": 155,
+      "species": "ヒノアラシ",
+      "form": null,
+      "type": "ほのお",
+      "specialty": "きのみ",
+      "mainSkill": "エナジーチャージS",
+      "mainSkillVariant": "ランダム",
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "あったかジンジャー", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "あったかジンジャー", "count": 2}, {"name": "げきからハーブ", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "あったかジンジャー", "count": 4}, {"name": "げきからハーブ", "count": 3}, {"name": "ピュアなオイル", "count": 3}]}
+      ]
+    },
+    {
+      "id": "0156",
+      "dexNo": 156,
+      "species": "マグマラシ",
+      "form": null,
+      "type": "ほのお",
+      "specialty": "きのみ",
+      "mainSkill": "エナジーチャージS",
+      "mainSkillVariant": "ランダム",
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "あったかジンジャー", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "あったかジンジャー", "count": 2}, {"name": "げきからハーブ", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "あったかジンジャー", "count": 4}, {"name": "げきからハーブ", "count": 3}, {"name": "ピュアなオイル", "count": 3}]}
+      ]
+    },
+    {
+      "id": "0157",
+      "dexNo": 157,
+      "species": "バクフーン",
+      "form": null,
+      "type": "ほのお",
+      "specialty": "きのみ",
+      "mainSkill": "エナジーチャージS",
+      "mainSkillVariant": "ランダム",
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "あったかジンジャー", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "あったかジンジャー", "count": 2}, {"name": "げきからハーブ", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "あったかジンジャー", "count": 4}, {"name": "げきからハーブ", "count": 3}, {"name": "ピュアなオイル", "count": 3}]}
+      ]
+    },
+    {
+      "id": "0158",
+      "dexNo": 158,
+      "species": "ワニノコ",
+      "form": null,
+      "type": "みず",
+      "specialty": "きのみ",
+      "mainSkill": "エナジーチャージS",
+      "mainSkillVariant": "ランダム",
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "マメミート", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "マメミート", "count": 2}, {"name": "ピュアなオイル", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "マメミート", "count": 4}, {"name": "ピュアなオイル", "count": 3}]}
+      ]
+    },
+    {
+      "id": "0159",
+      "dexNo": 159,
+      "species": "アリゲイツ",
+      "form": null,
+      "type": "みず",
+      "specialty": "きのみ",
+      "mainSkill": "エナジーチャージS",
+      "mainSkillVariant": "ランダム",
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "マメミート", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "マメミート", "count": 2}, {"name": "ピュアなオイル", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "マメミート", "count": 4}, {"name": "ピュアなオイル", "count": 3}]}
+      ]
+    },
+    {
+      "id": "0160",
+      "dexNo": 160,
+      "species": "オーダイル",
+      "form": null,
+      "type": "みず",
+      "specialty": "きのみ",
+      "mainSkill": "エナジーチャージS",
+      "mainSkillVariant": "ランダム",
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "マメミート", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "マメミート", "count": 2}, {"name": "ピュアなオイル", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "マメミート", "count": 4}, {"name": "ピュアなオイル", "count": 3}]}
+      ]
+    },
+    {
+      "id": "0172",
+      "dexNo": 172,
+      "species": "ピチュー",
+      "form": null,
+      "type": "でんき",
+      "specialty": "きのみ",
+      "mainSkill": "エナジーチャージS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "とくせんリンゴ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "とくせんリンゴ", "count": 2}, {"name": "あったかジンジャー", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "とくせんリンゴ", "count": 4}, {"name": "あったかジンジャー", "count": 3}, {"name": "とくせんエッグ", "count": 3}]}
+      ]
+    },
+    {
+      "id": "0173",
+      "dexNo": 173,
+      "species": "ピィ",
+      "form": null,
+      "type": "フェアリー",
+      "specialty": "きのみ",
+      "mainSkill": "ゆびをふる",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "とくせんリンゴ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "とくせんリンゴ", "count": 2}, {"name": "あまいミツ", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "とくせんリンゴ", "count": 4}, {"name": "あまいミツ", "count": 3}, {"name": "ワカクサ大豆", "count": 3}]}
+      ]
+    },
+    {
+      "id": "0174",
+      "dexNo": 174,
+      "species": "ププリン",
+      "form": null,
+      "type": "フェアリー",
+      "specialty": "スキル",
+      "mainSkill": "げんきオールS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "あまいミツ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "あまいミツ", "count": 2}, {"name": "ピュアなオイル", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "あまいミツ", "count": 4}, {"name": "ピュアなオイル", "count": 3}, {"name": "リラックスカカオ", "count": 2}]}
+      ]
+    },
+    {
+      "id": "0175",
+      "dexNo": 175,
+      "species": "トゲピー",
+      "form": null,
+      "type": "フェアリー",
+      "specialty": "スキル",
+      "mainSkill": "ゆびをふる",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "とくせんエッグ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "とくせんエッグ", "count": 2}, {"name": "あったかジンジャー", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "とくせんエッグ", "count": 4}, {"name": "あったかジンジャー", "count": 4}, {"name": "リラックスカカオ", "count": 3}]}
+      ]
+    },
+    {
+      "id": "0176",
+      "dexNo": 176,
+      "species": "トゲチック",
+      "form": null,
+      "type": "フェアリー",
+      "specialty": "スキル",
+      "mainSkill": "ゆびをふる",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "とくせんエッグ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "とくせんエッグ", "count": 2}, {"name": "あったかジンジャー", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "とくせんエッグ", "count": 4}, {"name": "あったかジンジャー", "count": 4}, {"name": "リラックスカカオ", "count": 3}]}
+      ]
+    },
+    {
+      "id": "0177",
+      "dexNo": 177,
+      "species": "ネイティ",
+      "form": null,
+      "type": "エスパー",
+      "specialty": "きのみ",
+      "mainSkill": "食材ゲットS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "とくせんエッグ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "とくせんエッグ", "count": 2}, {"name": "リラックスカカオ", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "とくせんエッグ", "count": 4}, {"name": "リラックスカカオ", "count": 3}, {"name": "とくせんリンゴ", "count": 5}]}
+      ]
+    },
+    {
+      "id": "0178",
+      "dexNo": 178,
+      "species": "ネイティオ",
+      "form": null,
+      "type": "エスパー",
+      "specialty": "きのみ",
+      "mainSkill": "食材ゲットS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "とくせんエッグ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "とくせんエッグ", "count": 2}, {"name": "リラックスカカオ", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "とくせんエッグ", "count": 4}, {"name": "リラックスカカオ", "count": 3}, {"name": "とくせんリンゴ", "count": 5}]}
+      ]
+    },
+    {
+      "id": "0179",
+      "dexNo": 179,
+      "species": "メリープ",
+      "form": null,
+      "type": "でんき",
+      "specialty": "スキル",
+      "mainSkill": "エナジーチャージM",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "げきからハーブ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "げきからハーブ", "count": 2}, {"name": "とくせんエッグ", "count": 3}]},
+        {"unlockLevel": 60, "candidates": [{"name": "げきからハーブ", "count": 4}, {"name": "とくせんエッグ", "count": 4}]}
+      ]
+    },
+    {
+      "id": "0180",
+      "dexNo": 180,
+      "species": "モココ",
+      "form": null,
+      "type": "でんき",
+      "specialty": "スキル",
+      "mainSkill": "エナジーチャージM",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "げきからハーブ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "げきからハーブ", "count": 2}, {"name": "とくせんエッグ", "count": 3}]},
+        {"unlockLevel": 60, "candidates": [{"name": "げきからハーブ", "count": 4}, {"name": "とくせんエッグ", "count": 4}]}
+      ]
+    },
+    {
+      "id": "0181",
+      "dexNo": 181,
+      "species": "デンリュウ",
+      "form": null,
+      "type": "でんき",
+      "specialty": "スキル",
+      "mainSkill": "エナジーチャージM",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "げきからハーブ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "げきからハーブ", "count": 2}, {"name": "とくせんエッグ", "count": 3}]},
+        {"unlockLevel": 60, "candidates": [{"name": "げきからハーブ", "count": 4}, {"name": "とくせんエッグ", "count": 4}]}
+      ]
+    },
+    {
+      "id": "0185",
+      "dexNo": 185,
+      "species": "ウソッキー",
+      "form": null,
+      "type": "いわ",
+      "specialty": "スキル",
+      "mainSkill": "エナジーチャージM",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "あんみんトマト", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "あんみんトマト", "count": 2}, {"name": "ワカクサ大豆", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "あんみんトマト", "count": 4}, {"name": "ワカクサ大豆", "count": 4}, {"name": "あじわいキノコ", "count": 2}]}
+      ]
+    },
+    {
+      "id": "0194",
+      "dexNo": 194,
+      "species": "ウパー",
+      "form": null,
+      "type": "みず",
+      "specialty": "食材",
+      "mainSkill": "げんきチャージS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "あじわいキノコ", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "あじわいキノコ", "count": 5}, {"name": "ほっこりポテト", "count": 6}]},
+        {"unlockLevel": 60, "candidates": [{"name": "あじわいキノコ", "count": 7}, {"name": "ほっこりポテト", "count": 10}, {"name": "マメミート", "count": 12}]}
+      ]
+    },
+    {
+      "id": "0194-paldea",
+      "dexNo": 194,
+      "species": "ウパー",
+      "form": "パルデア",
+      "type": "どく",
+      "specialty": "食材",
+      "mainSkill": "げんきチャージS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "リラックスカカオ", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "リラックスカカオ", "count": 5}, {"name": "めざましコーヒー", "count": 4}]},
+        {"unlockLevel": 60, "candidates": [{"name": "リラックスカカオ", "count": 7}, {"name": "めざましコーヒー", "count": 7}, {"name": "ほっこりポテト", "count": 9}]}
+      ]
+    },
+    {
+      "id": "0195",
+      "dexNo": 195,
+      "species": "ヌオー",
+      "form": null,
+      "type": "みず",
+      "specialty": "食材",
+      "mainSkill": "げんきチャージS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "あじわいキノコ", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "あじわいキノコ", "count": 5}, {"name": "ほっこりポテト", "count": 6}]},
+        {"unlockLevel": 60, "candidates": [{"name": "あじわいキノコ", "count": 7}, {"name": "ほっこりポテト", "count": 10}, {"name": "マメミート", "count": 12}]}
+      ]
+    },
+    {
+      "id": "0196",
+      "dexNo": 196,
+      "species": "エーフィ",
+      "form": null,
+      "type": "エスパー",
+      "specialty": "スキル",
+      "mainSkill": "エナジーチャージM",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "モーモーミルク", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "モーモーミルク", "count": 2}, {"name": "リラックスカカオ", "count": 1}]},
+        {"unlockLevel": 60, "candidates": [{"name": "モーモーミルク", "count": 4}, {"name": "リラックスカカオ", "count": 2}, {"name": "マメミート", "count": 3}]}
+      ]
+    },
+    {
+      "id": "0197",
+      "dexNo": 197,
+      "species": "ブラッキー",
+      "form": null,
+      "type": "あく",
+      "specialty": "スキル",
+      "mainSkill": "つきのひかり (げんきチャージS)",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "モーモーミルク", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "モーモーミルク", "count": 2}, {"name": "リラックスカカオ", "count": 1}]},
+        {"unlockLevel": 60, "candidates": [{"name": "モーモーミルク", "count": 4}, {"name": "リラックスカカオ", "count": 2}, {"name": "マメミート", "count": 3}]}
+      ]
+    },
+    {
+      "id": "0198",
+      "dexNo": 198,
+      "species": "ヤミカラス",
+      "form": null,
+      "type": "あく",
+      "specialty": "スキル",
+      "mainSkill": "きょううん (食材セレクトS)",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "めざましコーヒー", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "めざましコーヒー", "count": 2}, {"name": "ワカクサ大豆", "count": 3}]},
+        {"unlockLevel": 60, "candidates": [{"name": "めざましコーヒー", "count": 4}, {"name": "ワカクサ大豆", "count": 6}, {"name": "げきからハーブ", "count": 4}]}
+      ]
+    },
+    {
+      "id": "0199",
+      "dexNo": 199,
+      "species": "ヤドキング",
+      "form": null,
+      "type": "みず",
+      "specialty": "スキル",
+      "mainSkill": "げんきエールS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "リラックスカカオ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "リラックスカカオ", "count": 2}, {"name": "おいしいシッポ", "count": 1}]},
+        {"unlockLevel": 60, "candidates": [{"name": "リラックスカカオ", "count": 4}, {"name": "おいしいシッポ", "count": 2}, {"name": "あんみんトマト", "count": 5}]}
+      ]
+    },
+    {
+      "id": "0200",
+      "dexNo": 200,
+      "species": "ムウマ",
+      "form": null,
+      "type": "ゴースト",
+      "specialty": "スキル",
+      "mainSkill": "料理パワーアップS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "ほっこりポテト", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "ほっこりポテト", "count": 2}, {"name": "めざましコーヒー", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "ほっこりポテト", "count": 4}, {"name": "めざましコーヒー", "count": 3}, {"name": "あんみんトマト", "count": 4}]}
+      ]
+    },
+    {
+      "id": "0202",
+      "dexNo": 202,
+      "species": "ソーナンス",
+      "form": null,
+      "type": "エスパー",
+      "specialty": "スキル",
+      "mainSkill": "げんきエールS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "とくせんリンゴ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "とくせんリンゴ", "count": 2}, {"name": "あじわいキノコ", "count": 1}]},
+        {"unlockLevel": 60, "candidates": [{"name": "とくせんリンゴ", "count": 4}, {"name": "あじわいキノコ", "count": 2}, {"name": "ピュアなオイル", "count": 3}]}
+      ]
+    },
+    {
+      "id": "0208",
+      "dexNo": 208,
+      "species": "ハガネール",
+      "form": null,
+      "type": "はがね",
+      "specialty": "きのみ",
+      "mainSkill": "食材ゲットS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "あんみんトマト", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "あんみんトマト", "count": 2}, {"name": "マメミート", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "あんみんトマト", "count": 4}, {"name": "マメミート", "count": 4}, {"name": "ほっこりポテト", "count": 3}]}
+      ]
+    },
+    {
+      "id": "0213",
+      "dexNo": 213,
+      "species": "ツボツボ",
+      "form": null,
+      "type": "むし",
+      "specialty": "スキル",
+      "mainSkill": "きのみジュース (げんきオールS)",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "ピュアなオイル", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "ピュアなオイル", "count": 2}, {"name": "めざましコーヒー", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "ピュアなオイル", "count": 4}, {"name": "めざましコーヒー", "count": 3}, {"name": "あまいミツ", "count": 4}]}
+      ]
+    },
+    {
+      "id": "0214",
+      "dexNo": 214,
+      "species": "ヘラクロス",
+      "form": null,
+      "type": "むし",
+      "specialty": "スキル",
+      "mainSkill": "ビルドアップ (料理アシストS)",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "あまいミツ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "あまいミツ", "count": 2}, {"name": "あじわいキノコ", "count": 1}]},
+        {"unlockLevel": 60, "candidates": [{"name": "あまいミツ", "count": 4}, {"name": "あじわいキノコ", "count": 2}, {"name": "マメミート", "count": 4}]}
+      ]
+    },
+    {
+      "id": "0215",
+      "dexNo": 215,
+      "species": "ニューラ",
+      "form": null,
+      "type": "あく",
+      "specialty": "きのみ",
+      "mainSkill": "料理チャンスS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "マメミート", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "マメミート", "count": 2}, {"name": "とくせんエッグ", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "マメミート", "count": 4}, {"name": "とくせんエッグ", "count": 3}, {"name": "ワカクサ大豆", "count": 4}]}
+      ]
+    },
+    {
+      "id": "0225",
+      "dexNo": 225,
+      "species": "デリバード",
+      "form": null,
+      "type": "ひこう",
+      "specialty": "食材",
+      "mainSkill": "プレゼント (食材ゲットS)",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "とくせんエッグ", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "とくせんエッグ", "count": 5}, {"name": "とくせんリンゴ", "count": 6}]},
+        {"unlockLevel": 60, "candidates": [{"name": "とくせんエッグ", "count": 7}, {"name": "とくせんリンゴ", "count": 9}, {"name": "リラックスカカオ", "count": 5}]}
+      ]
+    },
+    {
+      "id": "0228",
+      "dexNo": 228,
+      "species": "デルビル",
+      "form": null,
+      "type": "あく",
+      "specialty": "きのみ",
+      "mainSkill": "エナジーチャージM",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "げきからハーブ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "げきからハーブ", "count": 2}, {"name": "あったかジンジャー", "count": 3}]},
+        {"unlockLevel": 60, "candidates": [{"name": "げきからハーブ", "count": 4}, {"name": "あったかジンジャー", "count": 4}, {"name": "ふといながねぎ", "count": 3}]}
+      ]
+    },
+    {
+      "id": "0229",
+      "dexNo": 229,
+      "species": "ヘルガー",
+      "form": null,
+      "type": "あく",
+      "specialty": "きのみ",
+      "mainSkill": "エナジーチャージM",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "げきからハーブ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "げきからハーブ", "count": 2}, {"name": "あったかジンジャー", "count": 3}]},
+        {"unlockLevel": 60, "candidates": [{"name": "げきからハーブ", "count": 4}, {"name": "あったかジンジャー", "count": 4}, {"name": "ふといながねぎ", "count": 3}]}
+      ]
+    },
+    {
+      "id": "0242",
+      "dexNo": 242,
+      "species": "ハピナス",
+      "form": null,
+      "type": "ノーマル",
+      "specialty": "食材",
+      "mainSkill": "げんきオールS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "とくせんエッグ", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "とくせんエッグ", "count": 5}, {"name": "ほっこりポテト", "count": 4}]},
+        {"unlockLevel": 60, "candidates": [{"name": "とくせんエッグ", "count": 7}, {"name": "ほっこりポテト", "count": 7}, {"name": "あまいミツ", "count": 8}]}
+      ]
+    },
+    {
+      "id": "0243",
+      "dexNo": 243,
+      "species": "ライコウ",
+      "form": null,
+      "type": "でんき",
+      "specialty": "スキル",
+      "mainSkill": "おてつだいブースト",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "マメミート", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "マメミート", "count": 2}, {"name": "げきからハーブ", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "マメミート", "count": 4}, {"name": "げきからハーブ", "count": 3}, {"name": "ふといながねぎ", "count": 2}]}
+      ]
+    },
+    {
+      "id": "0244",
+      "dexNo": 244,
+      "species": "エンテイ",
+      "form": null,
+      "type": "ほのお",
+      "specialty": "スキル",
+      "mainSkill": "おてつだいブースト",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "ピュアなオイル", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "ピュアなオイル", "count": 2}, {"name": "あんみんトマト", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "ピュアなオイル", "count": 4}, {"name": "あんみんトマト", "count": 4}, {"name": "あじわいキノコ", "count": 3}]}
+      ]
+    },
+    {
+      "id": "0245",
+      "dexNo": 245,
+      "species": "スイクン",
+      "form": null,
+      "type": "みず",
+      "specialty": "スキル",
+      "mainSkill": "おてつだいブースト",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "とくせんリンゴ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "とくせんリンゴ", "count": 2}, {"name": "ピュアなオイル", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "とくせんリンゴ", "count": 4}, {"name": "ピュアなオイル", "count": 3}, {"name": "ワカクサコーン", "count": 2}]}
+      ]
+    },
+    {
+      "id": "0246",
+      "dexNo": 246,
+      "species": "ヨーギラス",
+      "form": null,
+      "type": "いわ",
+      "specialty": "食材",
+      "mainSkill": "げんきチャージS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "あったかジンジャー", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "あったかジンジャー", "count": 5}, {"name": "ワカクサ大豆", "count": 5}]},
+        {"unlockLevel": 60, "candidates": [{"name": "あったかジンジャー", "count": 7}, {"name": "ワカクサ大豆", "count": 8}, {"name": "マメミート", "count": 8}]}
+      ]
+    },
+    {
+      "id": "0247",
+      "dexNo": 247,
+      "species": "サナギラス",
+      "form": null,
+      "type": "いわ",
+      "specialty": "食材",
+      "mainSkill": "げんきチャージS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "あったかジンジャー", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "あったかジンジャー", "count": 5}, {"name": "ワカクサ大豆", "count": 5}]},
+        {"unlockLevel": 60, "candidates": [{"name": "あったかジンジャー", "count": 7}, {"name": "ワカクサ大豆", "count": 8}, {"name": "マメミート", "count": 8}]}
+      ]
+    },
+    {
+      "id": "0248",
+      "dexNo": 248,
+      "species": "バンギラス",
+      "form": null,
+      "type": "あく",
+      "specialty": "食材",
+      "mainSkill": "げんきチャージS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "あったかジンジャー", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "あったかジンジャー", "count": 5}, {"name": "ワカクサ大豆", "count": 5}]},
+        {"unlockLevel": 60, "candidates": [{"name": "あったかジンジャー", "count": 7}, {"name": "ワカクサ大豆", "count": 8}, {"name": "マメミート", "count": 8}]}
+      ]
+    },
+    {
+      "id": "0252",
+      "dexNo": 252,
+      "species": "キモリ",
+      "form": null,
+      "type": "くさ",
+      "specialty": "スキル",
+      "mainSkill": "きのみバースト",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "とくせんエッグ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "とくせんエッグ", "count": 2}, {"name": "めざましコーヒー", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "とくせんエッグ", "count": 4}, {"name": "めざましコーヒー", "count": 3}, {"name": "ふといながねぎ", "count": 2}]}
+      ]
+    },
+    {
+      "id": "0253",
+      "dexNo": 253,
+      "species": "ジュプトル",
+      "form": null,
+      "type": "くさ",
+      "specialty": "スキル",
+      "mainSkill": "きのみバースト",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "とくせんエッグ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "とくせんエッグ", "count": 2}, {"name": "めざましコーヒー", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "とくせんエッグ", "count": 4}, {"name": "めざましコーヒー", "count": 3}, {"name": "ふといながねぎ", "count": 2}]}
+      ]
+    },
+    {
+      "id": "0254",
+      "dexNo": 254,
+      "species": "ジュカイン",
+      "form": null,
+      "type": "くさ",
+      "specialty": "スキル",
+      "mainSkill": "きのみバースト",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "とくせんエッグ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "とくせんエッグ", "count": 2}, {"name": "めざましコーヒー", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "とくせんエッグ", "count": 4}, {"name": "めざましコーヒー", "count": 3}, {"name": "ふといながねぎ", "count": 2}]}
+      ]
+    },
+    {
+      "id": "0255",
+      "dexNo": 255,
+      "species": "アチャモ",
+      "form": null,
+      "type": "ほのお",
+      "specialty": "きのみ",
+      "mainSkill": "げんきチャージS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "あじわいキノコ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "あじわいキノコ", "count": 2}, {"name": "ワカクサ大豆", "count": 4}]},
+        {"unlockLevel": 60, "candidates": [{"name": "あじわいキノコ", "count": 4}, {"name": "ワカクサ大豆", "count": 6}, {"name": "ピュアなオイル", "count": 5}]}
+      ]
+    },
+    {
+      "id": "0256",
+      "dexNo": 256,
+      "species": "ワカシャモ",
+      "form": null,
+      "type": "かくとう",
+      "specialty": "きのみ",
+      "mainSkill": "げんきチャージS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "あじわいキノコ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "あじわいキノコ", "count": 2}, {"name": "ワカクサ大豆", "count": 4}]},
+        {"unlockLevel": 60, "candidates": [{"name": "あじわいキノコ", "count": 4}, {"name": "ワカクサ大豆", "count": 6}, {"name": "ピュアなオイル", "count": 5}]}
+      ]
+    },
+    {
+      "id": "0257",
+      "dexNo": 257,
+      "species": "バシャーモ",
+      "form": null,
+      "type": "かくとう",
+      "specialty": "きのみ",
+      "mainSkill": "げんきチャージS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "あじわいキノコ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "あじわいキノコ", "count": 2}, {"name": "ワカクサ大豆", "count": 4}]},
+        {"unlockLevel": 60, "candidates": [{"name": "あじわいキノコ", "count": 4}, {"name": "ワカクサ大豆", "count": 6}, {"name": "ピュアなオイル", "count": 5}]}
+      ]
+    },
+    {
+      "id": "0258",
+      "dexNo": 258,
+      "species": "ミズゴロウ",
+      "form": null,
+      "type": "みず",
+      "specialty": "きのみ",
+      "mainSkill": "料理チャンスS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "ワカクサコーン", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "ワカクサコーン", "count": 2}, {"name": "モーモーミルク", "count": 3}]},
+        {"unlockLevel": 60, "candidates": [{"name": "ワカクサコーン", "count": 4}, {"name": "モーモーミルク", "count": 5}, {"name": "あじわいキノコ", "count": 3}]}
+      ]
+    },
+    {
+      "id": "0259",
+      "dexNo": 259,
+      "species": "ヌマクロー",
+      "form": null,
+      "type": "じめん",
+      "specialty": "きのみ",
+      "mainSkill": "料理チャンスS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "ワカクサコーン", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "ワカクサコーン", "count": 2}, {"name": "モーモーミルク", "count": 3}]},
+        {"unlockLevel": 60, "candidates": [{"name": "ワカクサコーン", "count": 4}, {"name": "モーモーミルク", "count": 5}, {"name": "あじわいキノコ", "count": 3}]}
+      ]
+    },
+    {
+      "id": "0260",
+      "dexNo": 260,
+      "species": "ラグラージ",
+      "form": null,
+      "type": "じめん",
+      "specialty": "きのみ",
+      "mainSkill": "料理チャンスS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "ワカクサコーン", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "ワカクサコーン", "count": 2}, {"name": "モーモーミルク", "count": 3}]},
+        {"unlockLevel": 60, "candidates": [{"name": "ワカクサコーン", "count": 4}, {"name": "モーモーミルク", "count": 5}, {"name": "あじわいキノコ", "count": 3}]}
+      ]
+    },
+    {
+      "id": "0280",
+      "dexNo": 280,
+      "species": "ラルトス",
+      "form": null,
+      "type": "エスパー",
+      "specialty": "スキル",
+      "mainSkill": "げんきオールS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "とくせんリンゴ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "とくせんリンゴ", "count": 2}, {"name": "ワカクサコーン", "count": 1}]},
+        {"unlockLevel": 60, "candidates": [{"name": "とくせんリンゴ", "count": 4}, {"name": "ワカクサコーン", "count": 2}, {"name": "ふといながねぎ", "count": 2}]}
+      ]
+    },
+    {
+      "id": "0281",
+      "dexNo": 281,
+      "species": "キルリア",
+      "form": null,
+      "type": "エスパー",
+      "specialty": "スキル",
+      "mainSkill": "げんきオールS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "とくせんリンゴ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "とくせんリンゴ", "count": 2}, {"name": "ワカクサコーン", "count": 1}]},
+        {"unlockLevel": 60, "candidates": [{"name": "とくせんリンゴ", "count": 4}, {"name": "ワカクサコーン", "count": 2}, {"name": "ふといながねぎ", "count": 2}]}
+      ]
+    },
+    {
+      "id": "0282",
+      "dexNo": 282,
+      "species": "サーナイト",
+      "form": null,
+      "type": "エスパー",
+      "specialty": "スキル",
+      "mainSkill": "げんきオールS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "とくせんリンゴ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "とくせんリンゴ", "count": 2}, {"name": "ワカクサコーン", "count": 1}]},
+        {"unlockLevel": 60, "candidates": [{"name": "とくせんリンゴ", "count": 4}, {"name": "ワカクサコーン", "count": 2}, {"name": "ふといながねぎ", "count": 2}]}
+      ]
+    },
+    {
+      "id": "0287",
+      "dexNo": 287,
+      "species": "ナマケロ",
+      "form": null,
+      "type": "ノーマル",
+      "specialty": "きのみ",
+      "mainSkill": "食材ゲットS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "あんみんトマト", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "あんみんトマト", "count": 2}, {"name": "あまいミツ", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "あんみんトマト", "count": 4}, {"name": "あまいミツ", "count": 4}, {"name": "とくせんリンゴ", "count": 4}]}
+      ]
+    },
+    {
+      "id": "0288",
+      "dexNo": 288,
+      "species": "ヤルキモノ",
+      "form": null,
+      "type": "ノーマル",
+      "specialty": "きのみ",
+      "mainSkill": "食材ゲットS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "あんみんトマト", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "あんみんトマト", "count": 2}, {"name": "あまいミツ", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "あんみんトマト", "count": 4}, {"name": "あまいミツ", "count": 4}, {"name": "とくせんリンゴ", "count": 4}]}
+      ]
+    },
+    {
+      "id": "0289",
+      "dexNo": 289,
+      "species": "ケッキング",
+      "form": null,
+      "type": "ノーマル",
+      "specialty": "きのみ",
+      "mainSkill": "食材ゲットS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "あんみんトマト", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "あんみんトマト", "count": 2}, {"name": "あまいミツ", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "あんみんトマト", "count": 4}, {"name": "あまいミツ", "count": 4}, {"name": "とくせんリンゴ", "count": 4}]}
+      ]
+    },
+    {
+      "id": "0302",
+      "dexNo": 302,
+      "species": "ヤミラミ",
+      "form": null,
+      "type": "あく",
+      "specialty": "スキル",
+      "mainSkill": "ゆめのかけらゲットS",
+      "mainSkillVariant": "ランダム",
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "ピュアなオイル", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "ピュアなオイル", "count": 2}, {"name": "あじわいキノコ", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "ピュアなオイル", "count": 4}, {"name": "あじわいキノコ", "count": 3}, {"name": "リラックスカカオ", "count": 3}]}
+      ]
+    },
+    {
+      "id": "0303",
+      "dexNo": 303,
+      "species": "クチート",
+      "form": null,
+      "type": "はがね",
+      "specialty": "食材",
+      "mainSkill": "かいりきバサミ (食材セレクトS)",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "ピュアなオイル", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "ピュアなオイル", "count": 5}, {"name": "ワカクサコーン", "count": 4}]},
+        {"unlockLevel": 60, "candidates": [{"name": "ピュアなオイル", "count": 7}, {"name": "ワカクサコーン", "count": 6}, {"name": "あんみんトマト", "count": 8}]}
+      ]
+    },
+    {
+      "id": "0304",
+      "dexNo": 304,
+      "species": "ココドラ",
+      "form": null,
+      "type": "はがね",
+      "specialty": "食材",
+      "mainSkill": "げんきチャージS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "マメミート", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "マメミート", "count": 5}, {"name": "めざましコーヒー", "count": 3}]},
+        {"unlockLevel": 60, "candidates": [{"name": "マメミート", "count": 7}, {"name": "めざましコーヒー", "count": 5}, {"name": "ワカクサ大豆", "count": 7}]}
+      ]
+    },
+    {
+      "id": "0305",
+      "dexNo": 305,
+      "species": "コドラ",
+      "form": null,
+      "type": "はがね",
+      "specialty": "食材",
+      "mainSkill": "げんきチャージS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "マメミート", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "マメミート", "count": 5}, {"name": "めざましコーヒー", "count": 3}]},
+        {"unlockLevel": 60, "candidates": [{"name": "マメミート", "count": 7}, {"name": "めざましコーヒー", "count": 5}, {"name": "ワカクサ大豆", "count": 7}]}
+      ]
+    },
+    {
+      "id": "0306",
+      "dexNo": 306,
+      "species": "ボスゴドラ",
+      "form": null,
+      "type": "はがね",
+      "specialty": "食材",
+      "mainSkill": "げんきチャージS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "マメミート", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "マメミート", "count": 5}, {"name": "めざましコーヒー", "count": 3}]},
+        {"unlockLevel": 60, "candidates": [{"name": "マメミート", "count": 7}, {"name": "めざましコーヒー", "count": 5}, {"name": "ワカクサ大豆", "count": 7}]}
+      ]
+    },
+    {
+      "id": "0311",
+      "dexNo": 311,
+      "species": "プラスル",
+      "form": null,
+      "type": "でんき",
+      "specialty": "スキル",
+      "mainSkill": "プラス (食材ゲットS)",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "めざましコーヒー", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "めざましコーヒー", "count": 2}, {"name": "ふといながねぎ", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "めざましコーヒー", "count": 4}, {"name": "ふといながねぎ", "count": 3}, {"name": "モーモーミルク", "count": 6}]}
+      ]
+    },
+    {
+      "id": "0312",
+      "dexNo": 312,
+      "species": "マイナン",
+      "form": null,
+      "type": "でんき",
+      "specialty": "スキル",
+      "mainSkill": "マイナス (料理パワーアップS)",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "あまいミツ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "あまいミツ", "count": 2}, {"name": "とくせんエッグ", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "あまいミツ", "count": 4}, {"name": "とくせんエッグ", "count": 3}, {"name": "モーモーミルク", "count": 4}]}
+      ]
+    },
+    {
+      "id": "0316",
+      "dexNo": 316,
+      "species": "ゴクリン",
+      "form": null,
+      "type": "どく",
+      "specialty": "スキル",
+      "mainSkill": "ゆめのかけらゲットS",
+      "mainSkillVariant": "ランダム",
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "ワカクサ大豆", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "ワカクサ大豆", "count": 2}, {"name": "あじわいキノコ", "count": 1}]},
+        {"unlockLevel": 60, "candidates": [{"name": "ワカクサ大豆", "count": 4}, {"name": "あじわいキノコ", "count": 2}, {"name": "あまいミツ", "count": 4}]}
+      ]
+    },
+    {
+      "id": "0317",
+      "dexNo": 317,
+      "species": "マルノーム",
+      "form": null,
+      "type": "どく",
+      "specialty": "スキル",
+      "mainSkill": "ゆめのかけらゲットS",
+      "mainSkillVariant": "ランダム",
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "ワカクサ大豆", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "ワカクサ大豆", "count": 2}, {"name": "あじわいキノコ", "count": 1}]},
+        {"unlockLevel": 60, "candidates": [{"name": "ワカクサ大豆", "count": 4}, {"name": "あじわいキノコ", "count": 2}, {"name": "あまいミツ", "count": 4}]}
+      ]
+    },
+    {
+      "id": "0328",
+      "dexNo": 328,
+      "species": "ナックラー",
+      "form": null,
+      "type": "じめん",
+      "specialty": "食材",
+      "mainSkill": "エナジーチャージS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "つやつやアボカド", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "つやつやアボカド", "count": 5}, {"name": "げきからハーブ", "count": 6}]},
+        {"unlockLevel": 60, "candidates": [{"name": "つやつやアボカド", "count": 7}, {"name": "げきからハーブ", "count": 9}, {"name": "ワカクサ大豆", "count": 12}]}
+      ]
+    },
+    {
+      "id": "0329",
+      "dexNo": 329,
+      "species": "ビブラーバ",
+      "form": null,
+      "type": "じめん",
+      "specialty": "食材",
+      "mainSkill": "エナジーチャージS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "つやつやアボカド", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "つやつやアボカド", "count": 5}, {"name": "げきからハーブ", "count": 6}]},
+        {"unlockLevel": 60, "candidates": [{"name": "つやつやアボカド", "count": 7}, {"name": "げきからハーブ", "count": 9}, {"name": "ワカクサ大豆", "count": 12}]}
+      ]
+    },
+    {
+      "id": "0330",
+      "dexNo": 330,
+      "species": "フライゴン",
+      "form": null,
+      "type": "じめん",
+      "specialty": "食材",
+      "mainSkill": "エナジーチャージS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "つやつやアボカド", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "つやつやアボカド", "count": 5}, {"name": "げきからハーブ", "count": 6}]},
+        {"unlockLevel": 60, "candidates": [{"name": "つやつやアボカド", "count": 7}, {"name": "げきからハーブ", "count": 9}, {"name": "ワカクサ大豆", "count": 12}]}
+      ]
+    },
+    {
+      "id": "0333",
+      "dexNo": 333,
+      "species": "チルット",
+      "form": null,
+      "type": "ひこう",
+      "specialty": "きのみ",
+      "mainSkill": "げんきチャージS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "とくせんエッグ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "とくせんエッグ", "count": 2}, {"name": "ワカクサ大豆", "count": 3}]},
+        {"unlockLevel": 60, "candidates": [{"name": "とくせんエッグ", "count": 4}, {"name": "ワカクサ大豆", "count": 4}, {"name": "とくせんリンゴ", "count": 5}]}
+      ]
+    },
+    {
+      "id": "0334",
+      "dexNo": 334,
+      "species": "チルタリス",
+      "form": null,
+      "type": "ドラゴン",
+      "specialty": "きのみ",
+      "mainSkill": "げんきチャージS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "とくせんエッグ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "とくせんエッグ", "count": 2}, {"name": "ワカクサ大豆", "count": 3}]},
+        {"unlockLevel": 60, "candidates": [{"name": "とくせんエッグ", "count": 4}, {"name": "ワカクサ大豆", "count": 4}, {"name": "とくせんリンゴ", "count": 5}]}
+      ]
+    },
+    {
+      "id": "0353",
+      "dexNo": 353,
+      "species": "カゲボウズ",
+      "form": null,
+      "type": "ゴースト",
+      "specialty": "きのみ",
+      "mainSkill": "エナジーチャージS",
+      "mainSkillVariant": "ランダム",
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "ピュアなオイル", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "ピュアなオイル", "count": 2}, {"name": "あったかジンジャー", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "ピュアなオイル", "count": 4}, {"name": "あったかジンジャー", "count": 4}, {"name": "あじわいキノコ", "count": 3}]}
+      ]
+    },
+    {
+      "id": "0354",
+      "dexNo": 354,
+      "species": "ジュペッタ",
+      "form": null,
+      "type": "ゴースト",
+      "specialty": "きのみ",
+      "mainSkill": "エナジーチャージS",
+      "mainSkillVariant": "ランダム",
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "ピュアなオイル", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "ピュアなオイル", "count": 2}, {"name": "あったかジンジャー", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "ピュアなオイル", "count": 4}, {"name": "あったかジンジャー", "count": 4}, {"name": "あじわいキノコ", "count": 3}]}
+      ]
+    },
+    {
+      "id": "0359",
+      "dexNo": 359,
+      "species": "アブソル",
+      "form": null,
+      "type": "あく",
+      "specialty": "食材",
+      "mainSkill": "エナジーチャージM",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "リラックスカカオ", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "リラックスカカオ", "count": 5}, {"name": "とくせんリンゴ", "count": 8}]},
+        {"unlockLevel": 60, "candidates": [{"name": "リラックスカカオ", "count": 7}, {"name": "とくせんリンゴ", "count": 12}, {"name": "あじわいキノコ", "count": 7}]}
+      ]
+    },
+    {
+      "id": "0360",
+      "dexNo": 360,
+      "species": "ソーナノ",
+      "form": null,
+      "type": "エスパー",
+      "specialty": "スキル",
+      "mainSkill": "げんきエールS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "とくせんリンゴ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "とくせんリンゴ", "count": 2}, {"name": "あじわいキノコ", "count": 1}]},
+        {"unlockLevel": 60, "candidates": [{"name": "とくせんリンゴ", "count": 4}, {"name": "あじわいキノコ", "count": 2}, {"name": "ピュアなオイル", "count": 3}]}
+      ]
+    },
+    {
+      "id": "0363",
+      "dexNo": 363,
+      "species": "タマザラシ",
+      "form": null,
+      "type": "こおり",
+      "specialty": "きのみ",
+      "mainSkill": "食材ゲットS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "ピュアなオイル", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "ピュアなオイル", "count": 2}, {"name": "マメミート", "count": 3}]},
+        {"unlockLevel": 60, "candidates": [{"name": "ピュアなオイル", "count": 4}, {"name": "マメミート", "count": 4}, {"name": "あったかジンジャー", "count": 4}]}
+      ]
+    },
+    {
+      "id": "0363-holiday",
+      "dexNo": 363,
+      "species": "タマザラシ",
+      "form": "ホリデー",
+      "type": "こおり",
+      "specialty": "スキル",
+      "mainSkill": "料理チャンスS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "ピュアなオイル", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "ピュアなオイル", "count": 2}, {"name": "マメミート", "count": 3}]},
+        {"unlockLevel": 60, "candidates": [{"name": "ピュアなオイル", "count": 4}, {"name": "マメミート", "count": 4}, {"name": "あったかジンジャー", "count": 4}]}
+      ]
+    },
+    {
+      "id": "0364",
+      "dexNo": 364,
+      "species": "トドグラー",
+      "form": null,
+      "type": "こおり",
+      "specialty": "きのみ",
+      "mainSkill": "食材ゲットS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "ピュアなオイル", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "ピュアなオイル", "count": 2}, {"name": "マメミート", "count": 3}]},
+        {"unlockLevel": 60, "candidates": [{"name": "ピュアなオイル", "count": 4}, {"name": "マメミート", "count": 4}, {"name": "あったかジンジャー", "count": 4}]}
+      ]
+    },
+    {
+      "id": "0365",
+      "dexNo": 365,
+      "species": "トドゼルガ",
+      "form": null,
+      "type": "こおり",
+      "specialty": "きのみ",
+      "mainSkill": "食材ゲットS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "ピュアなオイル", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "ピュアなオイル", "count": 2}, {"name": "マメミート", "count": 3}]},
+        {"unlockLevel": 60, "candidates": [{"name": "ピュアなオイル", "count": 4}, {"name": "マメミート", "count": 4}, {"name": "あったかジンジャー", "count": 4}]}
+      ]
+    },
+    {
+      "id": "0371",
+      "dexNo": 371,
+      "species": "タツベイ",
+      "form": null,
+      "type": "ドラゴン",
+      "specialty": "きのみ",
+      "mainSkill": "料理パワーアップS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "ほっこりポテト", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "ほっこりポテト", "count": 2}, {"name": "あったかジンジャー", "count": 3}]},
+        {"unlockLevel": 60, "candidates": [{"name": "ほっこりポテト", "count": 4}, {"name": "あったかジンジャー", "count": 4}, {"name": "マメミート", "count": 4}]}
+      ]
+    },
+    {
+      "id": "0372",
+      "dexNo": 372,
+      "species": "コモルー",
+      "form": null,
+      "type": "ドラゴン",
+      "specialty": "きのみ",
+      "mainSkill": "料理パワーアップS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "ほっこりポテト", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "ほっこりポテト", "count": 2}, {"name": "あったかジンジャー", "count": 3}]},
+        {"unlockLevel": 60, "candidates": [{"name": "ほっこりポテト", "count": 4}, {"name": "あったかジンジャー", "count": 4}, {"name": "マメミート", "count": 4}]}
+      ]
+    },
+    {
+      "id": "0373",
+      "dexNo": 373,
+      "species": "ボーマンダ",
+      "form": null,
+      "type": "ドラゴン",
+      "specialty": "きのみ",
+      "mainSkill": "料理パワーアップS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "ほっこりポテト", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "ほっこりポテト", "count": 2}, {"name": "あったかジンジャー", "count": 3}]},
+        {"unlockLevel": 60, "candidates": [{"name": "ほっこりポテト", "count": 4}, {"name": "あったかジンジャー", "count": 4}, {"name": "マメミート", "count": 4}]}
+      ]
+    },
+    {
+      "id": "0380",
+      "dexNo": 380,
+      "species": "ラティアス",
+      "form": null,
+      "type": "ドラゴン",
+      "specialty": "スキル",
+      "mainSkill": "いやしのはどう (げんきエールS)",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "あんみんトマト", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "あんみんトマト", "count": 2}, {"name": "ずっしりカボチャ", "count": 1}]},
+        {"unlockLevel": 60, "candidates": [{"name": "あんみんトマト", "count": 4}, {"name": "ずっしりカボチャ", "count": 2}, {"name": "あじわいキノコ", "count": 2}]}
+      ]
+    },
+    {
+      "id": "0381",
+      "dexNo": 381,
+      "species": "ラティオス",
+      "form": null,
+      "type": "ドラゴン",
+      "specialty": "スキル",
+      "mainSkill": "りゅうせいぐん (きのみバースト)",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "あんみんトマト", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "あんみんトマト", "count": 2}, {"name": "とくせんエッグ", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "あんみんトマト", "count": 4}, {"name": "とくせんエッグ", "count": 3}, {"name": "モーモーミルク", "count": 4}]}
+      ]
+    },
+    {
+      "id": "0387",
+      "dexNo": 387,
+      "species": "ナエトル",
+      "form": null,
+      "type": "くさ",
+      "specialty": "スキル",
+      "mainSkill": "げんきオールS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "あじわいキノコ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "あじわいキノコ", "count": 2}, {"name": "ほっこりポテト", "count": 3}]},
+        {"unlockLevel": 60, "candidates": [{"name": "あじわいキノコ", "count": 4}, {"name": "ほっこりポテト", "count": 5}, {"name": "あったかジンジャー", "count": 6}]}
+      ]
+    },
+    {
+      "id": "0388",
+      "dexNo": 388,
+      "species": "ハヤシガメ",
+      "form": null,
+      "type": "くさ",
+      "specialty": "スキル",
+      "mainSkill": "げんきオールS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "あじわいキノコ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "あじわいキノコ", "count": 2}, {"name": "ほっこりポテト", "count": 3}]},
+        {"unlockLevel": 60, "candidates": [{"name": "あじわいキノコ", "count": 4}, {"name": "ほっこりポテト", "count": 5}, {"name": "あったかジンジャー", "count": 6}]}
+      ]
+    },
+    {
+      "id": "0389",
+      "dexNo": 389,
+      "species": "ドダイトス",
+      "form": null,
+      "type": "じめん",
+      "specialty": "スキル",
+      "mainSkill": "げんきオールS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "あじわいキノコ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "あじわいキノコ", "count": 2}, {"name": "ほっこりポテト", "count": 3}]},
+        {"unlockLevel": 60, "candidates": [{"name": "あじわいキノコ", "count": 4}, {"name": "ほっこりポテト", "count": 5}, {"name": "あったかジンジャー", "count": 6}]}
+      ]
+    },
+    {
+      "id": "0390",
+      "dexNo": 390,
+      "species": "ヒコザル",
+      "form": null,
+      "type": "ほのお",
+      "specialty": "スキル",
+      "mainSkill": "きのみバースト",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "げきからハーブ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "げきからハーブ", "count": 2}, {"name": "あったかジンジャー", "count": 3}]},
+        {"unlockLevel": 60, "candidates": [{"name": "げきからハーブ", "count": 4}, {"name": "あったかジンジャー", "count": 4}, {"name": "めざましコーヒー", "count": 3}]}
+      ]
+    },
+    {
+      "id": "0391",
+      "dexNo": 391,
+      "species": "モウカザル",
+      "form": null,
+      "type": "かくとう",
+      "specialty": "スキル",
+      "mainSkill": "きのみバースト",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "げきからハーブ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "げきからハーブ", "count": 2}, {"name": "あったかジンジャー", "count": 3}]},
+        {"unlockLevel": 60, "candidates": [{"name": "げきからハーブ", "count": 4}, {"name": "あったかジンジャー", "count": 4}, {"name": "めざましコーヒー", "count": 3}]}
+      ]
+    },
+    {
+      "id": "0392",
+      "dexNo": 392,
+      "species": "ゴウカザル",
+      "form": null,
+      "type": "かくとう",
+      "specialty": "スキル",
+      "mainSkill": "きのみバースト",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "げきからハーブ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "げきからハーブ", "count": 2}, {"name": "あったかジンジャー", "count": 3}]},
+        {"unlockLevel": 60, "candidates": [{"name": "げきからハーブ", "count": 4}, {"name": "あったかジンジャー", "count": 4}, {"name": "めざましコーヒー", "count": 3}]}
+      ]
+    },
+    {
+      "id": "0393",
+      "dexNo": 393,
+      "species": "ポッチャマ",
+      "form": null,
+      "type": "みず",
+      "specialty": "きのみ",
+      "mainSkill": "おてつだいサポートS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "とくせんエッグ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "とくせんエッグ", "count": 2}, {"name": "ふといながねぎ", "count": 1}]},
+        {"unlockLevel": 60, "candidates": [{"name": "とくせんエッグ", "count": 4}, {"name": "ふといながねぎ", "count": 2}, {"name": "あまいミツ", "count": 4}]}
+      ]
+    },
+    {
+      "id": "0394",
+      "dexNo": 394,
+      "species": "ポッタイシ",
+      "form": null,
+      "type": "みず",
+      "specialty": "きのみ",
+      "mainSkill": "おてつだいサポートS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "とくせんエッグ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "とくせんエッグ", "count": 2}, {"name": "ふといながねぎ", "count": 1}]},
+        {"unlockLevel": 60, "candidates": [{"name": "とくせんエッグ", "count": 4}, {"name": "ふといながねぎ", "count": 2}, {"name": "あまいミツ", "count": 4}]}
+      ]
+    },
+    {
+      "id": "0395",
+      "dexNo": 395,
+      "species": "エンペルト",
+      "form": null,
+      "type": "はがね",
+      "specialty": "きのみ",
+      "mainSkill": "おてつだいサポートS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "とくせんエッグ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "とくせんエッグ", "count": 2}, {"name": "ふといながねぎ", "count": 1}]},
+        {"unlockLevel": 60, "candidates": [{"name": "とくせんエッグ", "count": 4}, {"name": "ふといながねぎ", "count": 2}, {"name": "あまいミツ", "count": 4}]}
+      ]
+    },
+    {
+      "id": "0403",
+      "dexNo": 403,
+      "species": "コリンク",
+      "form": null,
+      "type": "でんき",
+      "specialty": "食材",
+      "mainSkill": "料理パワーアップS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "あんみんトマト", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "あんみんトマト", "count": 5}, {"name": "ピュアなオイル", "count": 4}]},
+        {"unlockLevel": 60, "candidates": [{"name": "あんみんトマト", "count": 7}, {"name": "ピュアなオイル", "count": 7}, {"name": "めざましコーヒー", "count": 5}]}
+      ]
+    },
+    {
+      "id": "0404",
+      "dexNo": 404,
+      "species": "ルクシオ",
+      "form": null,
+      "type": "でんき",
+      "specialty": "食材",
+      "mainSkill": "料理パワーアップS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "あんみんトマト", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "あんみんトマト", "count": 5}, {"name": "ピュアなオイル", "count": 4}]},
+        {"unlockLevel": 60, "candidates": [{"name": "あんみんトマト", "count": 7}, {"name": "ピュアなオイル", "count": 7}, {"name": "めざましコーヒー", "count": 5}]}
+      ]
+    },
+    {
+      "id": "0405",
+      "dexNo": 405,
+      "species": "レントラー",
+      "form": null,
+      "type": "でんき",
+      "specialty": "食材",
+      "mainSkill": "料理パワーアップS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "あんみんトマト", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "あんみんトマト", "count": 5}, {"name": "ピュアなオイル", "count": 4}]},
+        {"unlockLevel": 60, "candidates": [{"name": "あんみんトマト", "count": 7}, {"name": "ピュアなオイル", "count": 7}, {"name": "めざましコーヒー", "count": 5}]}
+      ]
+    },
+    {
+      "id": "0425",
+      "dexNo": 425,
+      "species": "フワンテ",
+      "form": null,
+      "type": "ゴースト",
+      "specialty": "スキル",
+      "mainSkill": "たくわえる (エナジーチャージS)",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "ワカクサコーン", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "ワカクサコーン", "count": 2}, {"name": "ピュアなオイル", "count": 3}]},
+        {"unlockLevel": 60, "candidates": [{"name": "ワカクサコーン", "count": 4}, {"name": "ピュアなオイル", "count": 4}, {"name": "ほっこりポテト", "count": 4}]}
+      ]
+    },
+    {
+      "id": "0426",
+      "dexNo": 426,
+      "species": "フワライド",
+      "form": null,
+      "type": "ゴースト",
+      "specialty": "スキル",
+      "mainSkill": "たくわえる (エナジーチャージS)",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "ワカクサコーン", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "ワカクサコーン", "count": 2}, {"name": "ピュアなオイル", "count": 3}]},
+        {"unlockLevel": 60, "candidates": [{"name": "ワカクサコーン", "count": 4}, {"name": "ピュアなオイル", "count": 4}, {"name": "ほっこりポテト", "count": 4}]}
+      ]
+    },
+    {
+      "id": "0429",
+      "dexNo": 429,
+      "species": "ムウマージ",
+      "form": null,
+      "type": "ゴースト",
+      "specialty": "スキル",
+      "mainSkill": "マジカルフレイム (料理アドバンスS)",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "ほっこりポテト", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "ほっこりポテト", "count": 2}, {"name": "めざましコーヒー", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "ほっこりポテト", "count": 4}, {"name": "めざましコーヒー", "count": 3}, {"name": "あんみんトマト", "count": 4}]}
+      ]
+    },
+    {
+      "id": "0430",
+      "dexNo": 430,
+      "species": "ドンカラス",
+      "form": null,
+      "type": "あく",
+      "specialty": "スキル",
+      "mainSkill": "きょううん (食材セレクトS)",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "めざましコーヒー", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "めざましコーヒー", "count": 2}, {"name": "ワカクサ大豆", "count": 3}]},
+        {"unlockLevel": 60, "candidates": [{"name": "めざましコーヒー", "count": 4}, {"name": "ワカクサ大豆", "count": 6}, {"name": "げきからハーブ", "count": 4}]}
+      ]
+    },
+    {
+      "id": "0438",
+      "dexNo": 438,
+      "species": "ウソハチ",
+      "form": null,
+      "type": "いわ",
+      "specialty": "スキル",
+      "mainSkill": "エナジーチャージM",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "あんみんトマト", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "あんみんトマト", "count": 2}, {"name": "ワカクサ大豆", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "あんみんトマト", "count": 4}, {"name": "ワカクサ大豆", "count": 4}, {"name": "あじわいキノコ", "count": 2}]}
+      ]
+    },
+    {
+      "id": "0439",
+      "dexNo": 439,
+      "species": "マネネ",
+      "form": null,
+      "type": "エスパー",
+      "specialty": "食材",
+      "mainSkill": "ものまね (スキルコピー)",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "あんみんトマト", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "あんみんトマト", "count": 5}, {"name": "ほっこりポテト", "count": 4}]},
+        {"unlockLevel": 60, "candidates": [{"name": "あんみんトマト", "count": 7}, {"name": "ほっこりポテト", "count": 6}, {"name": "ふといながねぎ", "count": 4}]}
+      ]
+    },
+    {
+      "id": "0440",
+      "dexNo": 440,
+      "species": "ピンプク",
+      "form": null,
+      "type": "ノーマル",
+      "specialty": "食材",
+      "mainSkill": "げんきオールS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "とくせんエッグ", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "とくせんエッグ", "count": 5}, {"name": "ほっこりポテト", "count": 4}]},
+        {"unlockLevel": 60, "candidates": [{"name": "とくせんエッグ", "count": 7}, {"name": "ほっこりポテト", "count": 7}, {"name": "あまいミツ", "count": 8}]}
+      ]
+    },
+    {
+      "id": "0442",
+      "dexNo": 442,
+      "species": "ミカルゲ",
+      "form": null,
+      "type": "あく",
+      "specialty": "食材",
+      "mainSkill": "おてつだいサポートS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "あじわいキノコ", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "あじわいキノコ", "count": 5}, {"name": "ずっしりカボチャ", "count": 3}]},
+        {"unlockLevel": 60, "candidates": [{"name": "あじわいキノコ", "count": 7}, {"name": "ずっしりカボチャ", "count": 5}, {"name": "ふといながねぎ", "count": 6}]}
+      ]
+    },
+    {
+      "id": "0447",
+      "dexNo": 447,
+      "species": "リオル",
+      "form": null,
+      "type": "かくとう",
+      "specialty": "スキル",
+      "mainSkill": "ゆめのかけらゲットS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "ピュアなオイル", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "ピュアなオイル", "count": 2}, {"name": "ほっこりポテト", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "ピュアなオイル", "count": 4}, {"name": "ほっこりポテト", "count": 4}, {"name": "とくせんエッグ", "count": 4}]}
+      ]
+    },
+    {
+      "id": "0447-holiday",
+      "dexNo": 447,
+      "species": "リオル",
+      "form": "ホリデー",
+      "type": "かくとう",
+      "specialty": "スキル",
+      "mainSkill": "おてつだいカバーS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "ひとくちナッツ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "ひとくちナッツ", "count": 2}, {"name": "ほっこりポテト", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "ひとくちナッツ", "count": 4}, {"name": "ほっこりポテト", "count": 3}, {"name": "とくせんエッグ", "count": 4}]}
+      ]
+    },
+    {
+      "id": "0448",
+      "dexNo": 448,
+      "species": "ルカリオ",
+      "form": null,
+      "type": "かくとう",
+      "specialty": "スキル",
+      "mainSkill": "はどうだん (ゆめのかけらゲットS)",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "ピュアなオイル", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "ピュアなオイル", "count": 2}, {"name": "ほっこりポテト", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "ピュアなオイル", "count": 4}, {"name": "ほっこりポテト", "count": 4}, {"name": "とくせんエッグ", "count": 4}]}
+      ]
+    },
+    {
+      "id": "0453",
+      "dexNo": 453,
+      "species": "グレッグル",
+      "form": null,
+      "type": "どく",
+      "specialty": "食材",
+      "mainSkill": "エナジーチャージS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "ピュアなオイル", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "ピュアなオイル", "count": 5}, {"name": "マメミート", "count": 5}]},
+        {"unlockLevel": 60, "candidates": [{"name": "ピュアなオイル", "count": 7}, {"name": "マメミート", "count": 8}]}
+      ]
+    },
+    {
+      "id": "0454",
+      "dexNo": 454,
+      "species": "ドクロッグ",
+      "form": null,
+      "type": "どく",
+      "specialty": "食材",
+      "mainSkill": "エナジーチャージS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "ピュアなオイル", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "ピュアなオイル", "count": 5}, {"name": "マメミート", "count": 5}]},
+        {"unlockLevel": 60, "candidates": [{"name": "ピュアなオイル", "count": 7}, {"name": "マメミート", "count": 8}]}
+      ]
+    },
+    {
+      "id": "0459",
+      "dexNo": 459,
+      "species": "ユキカブリ",
+      "form": null,
+      "type": "こおり",
+      "specialty": "食材",
+      "mainSkill": "エナジーチャージS",
+      "mainSkillVariant": "ランダム",
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "あんみんトマト", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "あんみんトマト", "count": 5}, {"name": "とくせんエッグ", "count": 4}]},
+        {"unlockLevel": 60, "candidates": [{"name": "あんみんトマト", "count": 7}, {"name": "とくせんエッグ", "count": 7}, {"name": "あじわいキノコ", "count": 5}]}
+      ]
+    },
+    {
+      "id": "0460",
+      "dexNo": 460,
+      "species": "ユキノオー",
+      "form": null,
+      "type": "こおり",
+      "specialty": "食材",
+      "mainSkill": "エナジーチャージS",
+      "mainSkillVariant": "ランダム",
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "あんみんトマト", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "あんみんトマト", "count": 5}, {"name": "とくせんエッグ", "count": 4}]},
+        {"unlockLevel": 60, "candidates": [{"name": "あんみんトマト", "count": 7}, {"name": "とくせんエッグ", "count": 7}, {"name": "あじわいキノコ", "count": 5}]}
+      ]
+    },
+    {
+      "id": "0461",
+      "dexNo": 461,
+      "species": "マニューラ",
+      "form": null,
+      "type": "あく",
+      "specialty": "きのみ",
+      "mainSkill": "料理チャンスS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "マメミート", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "マメミート", "count": 2}, {"name": "とくせんエッグ", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "マメミート", "count": 4}, {"name": "とくせんエッグ", "count": 3}, {"name": "ワカクサ大豆", "count": 4}]}
+      ]
+    },
+    {
+      "id": "0462",
+      "dexNo": 462,
+      "species": "ジバコイル",
+      "form": null,
+      "type": "はがね",
+      "specialty": "スキル",
+      "mainSkill": "料理パワーアップS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "ピュアなオイル", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "ピュアなオイル", "count": 2}, {"name": "げきからハーブ", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "ピュアなオイル", "count": 4}, {"name": "げきからハーブ", "count": 3}]}
+      ]
+    },
+    {
+      "id": "0468",
+      "dexNo": 468,
+      "species": "トゲキッス",
+      "form": null,
+      "type": "フェアリー",
+      "specialty": "スキル",
+      "mainSkill": "ゆびをふる",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "とくせんエッグ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "とくせんエッグ", "count": 2}, {"name": "あったかジンジャー", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "とくせんエッグ", "count": 4}, {"name": "あったかジンジャー", "count": 4}, {"name": "リラックスカカオ", "count": 3}]}
+      ]
+    },
+    {
+      "id": "0470",
+      "dexNo": 470,
+      "species": "リーフィア",
+      "form": null,
+      "type": "くさ",
+      "specialty": "スキル",
+      "mainSkill": "げんきエールS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "モーモーミルク", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "モーモーミルク", "count": 2}, {"name": "リラックスカカオ", "count": 1}]},
+        {"unlockLevel": 60, "candidates": [{"name": "モーモーミルク", "count": 4}, {"name": "リラックスカカオ", "count": 2}, {"name": "マメミート", "count": 3}]}
+      ]
+    },
+    {
+      "id": "0471",
+      "dexNo": 471,
+      "species": "グレイシア",
+      "form": null,
+      "type": "こおり",
+      "specialty": "スキル",
+      "mainSkill": "料理パワーアップS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "モーモーミルク", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "モーモーミルク", "count": 2}, {"name": "リラックスカカオ", "count": 1}]},
+        {"unlockLevel": 60, "candidates": [{"name": "モーモーミルク", "count": 4}, {"name": "リラックスカカオ", "count": 2}, {"name": "マメミート", "count": 3}]}
+      ]
+    },
+    {
+      "id": "0475",
+      "dexNo": 475,
+      "species": "エルレイド",
+      "form": null,
+      "type": "かくとう",
+      "specialty": "スキル",
+      "mainSkill": "おてつだいサポートS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "とくせんリンゴ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "とくせんリンゴ", "count": 2}, {"name": "ワカクサコーン", "count": 1}]},
+        {"unlockLevel": 60, "candidates": [{"name": "とくせんリンゴ", "count": 4}, {"name": "ワカクサコーン", "count": 2}, {"name": "ふといながねぎ", "count": 2}]}
+      ]
+    },
+    {
+      "id": "0488",
+      "dexNo": 488,
+      "species": "クレセリア",
+      "form": null,
+      "type": "エスパー",
+      "specialty": "スキル",
+      "mainSkill": "みかづきのいのり (げんきオールS)",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "あったかジンジャー", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "あったかジンジャー", "count": 2}, {"name": "リラックスカカオ", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "あったかジンジャー", "count": 4}, {"name": "リラックスカカオ", "count": 3}, {"name": "あんみんトマト", "count": 4}]}
+      ]
+    },
+    {
+      "id": "0491",
+      "dexNo": 491,
+      "species": "ダークライ",
+      "form": null,
+      "type": "あく",
+      "specialty": "すべて",
+      "mainSkill": "ナイトメア (エナジーチャージM)",
+      "mainSkillVariant": null,
+      "ingredientMode": "customizable",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "とくせんリンゴ", "count": 2}, {"name": "げきからハーブ", "count": 2}, {"name": "マメミート", "count": 2}, {"name": "モーモーミルク", "count": 2}, {"name": "あまいミツ", "count": 2}, {"name": "ワカクサ大豆", "count": 2}, {"name": "ワカクサコーン", "count": 2}, {"name": "めざましコーヒー", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "とくせんリンゴ", "count": 5}, {"name": "げきからハーブ", "count": 3}, {"name": "マメミート", "count": 4}, {"name": "モーモーミルク", "count": 4}, {"name": "あまいミツ", "count": 4}, {"name": "ワカクサ大豆", "count": 4}, {"name": "ワカクサコーン", "count": 3}, {"name": "めざましコーヒー", "count": 3}]},
+        {"unlockLevel": 60, "candidates": [{"name": "とくせんリンゴ", "count": 7}, {"name": "げきからハーブ", "count": 5}, {"name": "マメミート", "count": 6}, {"name": "モーモーミルク", "count": 6}, {"name": "あまいミツ", "count": 6}, {"name": "ワカクサ大豆", "count": 6}, {"name": "ワカクサコーン", "count": 4}, {"name": "めざましコーヒー", "count": 4}]}
+      ]
+    },
+    {
+      "id": "0517",
+      "dexNo": 517,
+      "species": "ムンナ",
+      "form": null,
+      "type": "エスパー",
+      "specialty": "きのみ",
+      "mainSkill": "ゆめのかけらゲットS",
+      "mainSkillVariant": "ランダム",
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "モーモーミルク", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "モーモーミルク", "count": 2}, {"name": "あまいミツ", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "モーモーミルク", "count": 4}, {"name": "あまいミツ", "count": 3}, {"name": "めざましコーヒー", "count": 2}]}
+      ]
+    },
+    {
+      "id": "0518",
+      "dexNo": 518,
+      "species": "ムシャーナ",
+      "form": null,
+      "type": "エスパー",
+      "specialty": "きのみ",
+      "mainSkill": "ゆめのかけらゲットS",
+      "mainSkillVariant": "ランダム",
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "モーモーミルク", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "モーモーミルク", "count": 2}, {"name": "あまいミツ", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "モーモーミルク", "count": 4}, {"name": "あまいミツ", "count": 3}, {"name": "めざましコーヒー", "count": 2}]}
+      ]
+    },
+    {
+      "id": "0546",
+      "dexNo": 546,
+      "species": "モンメン",
+      "form": null,
+      "type": "フェアリー",
+      "specialty": "食材",
+      "mainSkill": "げんきチャージS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "ひとくちナッツ", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "ひとくちナッツ", "count": 5}, {"name": "つやつやアボカド", "count": 3}]},
+        {"unlockLevel": 60, "candidates": [{"name": "ひとくちナッツ", "count": 7}, {"name": "つやつやアボカド", "count": 5}, {"name": "あんみんトマト", "count": 7}]}
+      ]
+    },
+    {
+      "id": "0547",
+      "dexNo": 547,
+      "species": "エルフーン",
+      "form": null,
+      "type": "フェアリー",
+      "specialty": "食材",
+      "mainSkill": "げんきチャージS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "ひとくちナッツ", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "ひとくちナッツ", "count": 5}, {"name": "つやつやアボカド", "count": 3}]},
+        {"unlockLevel": 60, "candidates": [{"name": "ひとくちナッツ", "count": 7}, {"name": "つやつやアボカド", "count": 5}, {"name": "あんみんトマト", "count": 7}]}
+      ]
+    },
+    {
+      "id": "0557",
+      "dexNo": 557,
+      "species": "イシズマイ",
+      "form": null,
+      "type": "むし",
+      "specialty": "スキル",
+      "mainSkill": "食材セレクトS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "つやつやアボカド", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "つやつやアボカド", "count": 2}, {"name": "ほっこりポテト", "count": 3}]},
+        {"unlockLevel": 60, "candidates": [{"name": "つやつやアボカド", "count": 4}, {"name": "ほっこりポテト", "count": 5}, {"name": "ピュアなオイル", "count": 5}]}
+      ]
+    },
+    {
+      "id": "0558",
+      "dexNo": 558,
+      "species": "イワパレス",
+      "form": null,
+      "type": "むし",
+      "specialty": "スキル",
+      "mainSkill": "食材セレクトS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "つやつやアボカド", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "つやつやアボカド", "count": 2}, {"name": "ほっこりポテト", "count": 3}]},
+        {"unlockLevel": 60, "candidates": [{"name": "つやつやアボカド", "count": 4}, {"name": "ほっこりポテト", "count": 5}, {"name": "ピュアなオイル", "count": 5}]}
+      ]
+    },
+    {
+      "id": "0590",
+      "dexNo": 590,
+      "species": "タマゲタケ",
+      "form": null,
+      "type": "どく",
+      "specialty": "食材",
+      "mainSkill": "エナジーチャージS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "あじわいキノコ", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "あじわいキノコ", "count": 5}, {"name": "とくせんエッグ", "count": 7}]},
+        {"unlockLevel": 60, "candidates": [{"name": "あじわいキノコ", "count": 7}, {"name": "とくせんエッグ", "count": 10}, {"name": "あんみんトマト", "count": 11}]}
+      ]
+    },
+    {
+      "id": "0591",
+      "dexNo": 591,
+      "species": "モロバレル",
+      "form": null,
+      "type": "どく",
+      "specialty": "食材",
+      "mainSkill": "エナジーチャージS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "あじわいキノコ", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "あじわいキノコ", "count": 5}, {"name": "とくせんエッグ", "count": 7}]},
+        {"unlockLevel": 60, "candidates": [{"name": "あじわいキノコ", "count": 7}, {"name": "とくせんエッグ", "count": 10}, {"name": "あんみんトマト", "count": 11}]}
+      ]
+    },
+    {
+      "id": "0627",
+      "dexNo": 627,
+      "species": "ワシボン",
+      "form": null,
+      "type": "ひこう",
+      "specialty": "スキル",
+      "mainSkill": "きのみバースト",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "マメミート", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "マメミート", "count": 2}, {"name": "ワカクサコーン", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "マメミート", "count": 4}, {"name": "ワカクサコーン", "count": 3}, {"name": "めざましコーヒー", "count": 2}]}
+      ]
+    },
+    {
+      "id": "0628",
+      "dexNo": 628,
+      "species": "ウォーグル",
+      "form": null,
+      "type": "ひこう",
+      "specialty": "スキル",
+      "mainSkill": "きのみバースト",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "マメミート", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "マメミート", "count": 2}, {"name": "ワカクサコーン", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "マメミート", "count": 4}, {"name": "ワカクサコーン", "count": 3}, {"name": "めざましコーヒー", "count": 2}]}
+      ]
+    },
+    {
+      "id": "0696",
+      "dexNo": 696,
+      "species": "チゴラス",
+      "form": null,
+      "type": "いわ",
+      "specialty": "きのみ",
+      "mainSkill": "料理パワーアップS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "マメミート", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "マメミート", "count": 2}, {"name": "とくせんリンゴ", "count": 3}]},
+        {"unlockLevel": 60, "candidates": [{"name": "マメミート", "count": 4}, {"name": "とくせんリンゴ", "count": 4}, {"name": "ほっこりポテト", "count": 3}]}
+      ]
+    },
+    {
+      "id": "0697",
+      "dexNo": 697,
+      "species": "ガチゴラス",
+      "form": null,
+      "type": "いわ",
+      "specialty": "きのみ",
+      "mainSkill": "料理パワーアップS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "マメミート", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "マメミート", "count": 2}, {"name": "とくせんリンゴ", "count": 3}]},
+        {"unlockLevel": 60, "candidates": [{"name": "マメミート", "count": 4}, {"name": "とくせんリンゴ", "count": 4}, {"name": "ほっこりポテト", "count": 3}]}
+      ]
+    },
+    {
+      "id": "0700",
+      "dexNo": 700,
+      "species": "ニンフィア",
+      "form": null,
+      "type": "フェアリー",
+      "specialty": "スキル",
+      "mainSkill": "げんきオールS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "モーモーミルク", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "モーモーミルク", "count": 2}, {"name": "リラックスカカオ", "count": 1}]},
+        {"unlockLevel": 60, "candidates": [{"name": "モーモーミルク", "count": 4}, {"name": "リラックスカカオ", "count": 2}, {"name": "マメミート", "count": 3}]}
+      ]
+    },
+    {
+      "id": "0701",
+      "dexNo": 701,
+      "species": "ルチャブル",
+      "form": null,
+      "type": "ひこう",
+      "specialty": "スキル",
+      "mainSkill": "食材セレクトS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "げきからハーブ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "げきからハーブ", "count": 2}, {"name": "あったかジンジャー", "count": 3}]},
+        {"unlockLevel": 60, "candidates": [{"name": "げきからハーブ", "count": 4}, {"name": "あったかジンジャー", "count": 4}, {"name": "マメミート", "count": 5}]}
+      ]
+    },
+    {
+      "id": "0702",
+      "dexNo": 702,
+      "species": "デデンネ",
+      "form": null,
+      "type": "でんき",
+      "specialty": "スキル",
+      "mainSkill": "料理チャンスS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "とくせんリンゴ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "とくせんリンゴ", "count": 2}, {"name": "リラックスカカオ", "count": 1}]},
+        {"unlockLevel": 60, "candidates": [{"name": "とくせんリンゴ", "count": 4}, {"name": "リラックスカカオ", "count": 2}, {"name": "ワカクサコーン", "count": 2}]}
+      ]
+    },
+    {
+      "id": "0710-small",
+      "dexNo": 710,
+      "species": "バケッチャ",
+      "form": "こだましゅ",
+      "type": "ゴースト",
+      "specialty": "食材",
+      "mainSkill": "エナジーチャージS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "ずっしりカボチャ", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "ずっしりカボチャ", "count": 5}, {"name": "ワカクサ大豆", "count": 11}]},
+        {"unlockLevel": 60, "candidates": [{"name": "ずっしりカボチャ", "count": 7}, {"name": "ワカクサ大豆", "count": 18}, {"name": "ほっこりポテト", "count": 15}]}
+      ]
+    },
+    {
+      "id": "0710-medium",
+      "dexNo": 710,
+      "species": "バケッチャ",
+      "form": "ちゅうだましゅ",
+      "type": "ゴースト",
+      "specialty": "食材",
+      "mainSkill": "エナジーチャージS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "ずっしりカボチャ", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "ずっしりカボチャ", "count": 5}, {"name": "ワカクサ大豆", "count": 11}]},
+        {"unlockLevel": 60, "candidates": [{"name": "ずっしりカボチャ", "count": 7}, {"name": "ワカクサ大豆", "count": 18}, {"name": "ほっこりポテト", "count": 15}]}
+      ]
+    },
+    {
+      "id": "0710-large",
+      "dexNo": 710,
+      "species": "バケッチャ",
+      "form": "おおだましゅ",
+      "type": "ゴースト",
+      "specialty": "食材",
+      "mainSkill": "エナジーチャージS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "ずっしりカボチャ", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "ずっしりカボチャ", "count": 5}, {"name": "ワカクサ大豆", "count": 11}]},
+        {"unlockLevel": 60, "candidates": [{"name": "ずっしりカボチャ", "count": 7}, {"name": "ワカクサ大豆", "count": 18}, {"name": "ほっこりポテト", "count": 15}]}
+      ]
+    },
+    {
+      "id": "0710-jumbo",
+      "dexNo": 710,
+      "species": "バケッチャ",
+      "form": "ギガだましゅ",
+      "type": "ゴースト",
+      "specialty": "食材",
+      "mainSkill": "エナジーチャージS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "ずっしりカボチャ", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "ずっしりカボチャ", "count": 5}, {"name": "ワカクサ大豆", "count": 11}]},
+        {"unlockLevel": 60, "candidates": [{"name": "ずっしりカボチャ", "count": 7}, {"name": "ワカクサ大豆", "count": 18}, {"name": "ほっこりポテト", "count": 15}]}
+      ]
+    },
+    {
+      "id": "0711-small",
+      "dexNo": 711,
+      "species": "パンプジン",
+      "form": "こだましゅ",
+      "type": "ゴースト",
+      "specialty": "食材",
+      "mainSkill": "エナジーチャージS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "ずっしりカボチャ", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "ずっしりカボチャ", "count": 5}, {"name": "ワカクサ大豆", "count": 11}]},
+        {"unlockLevel": 60, "candidates": [{"name": "ずっしりカボチャ", "count": 7}, {"name": "ワカクサ大豆", "count": 18}, {"name": "ほっこりポテト", "count": 15}]}
+      ]
+    },
+    {
+      "id": "0711-medium",
+      "dexNo": 711,
+      "species": "パンプジン",
+      "form": "ちゅうだましゅ",
+      "type": "ゴースト",
+      "specialty": "食材",
+      "mainSkill": "エナジーチャージS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "ずっしりカボチャ", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "ずっしりカボチャ", "count": 5}, {"name": "ワカクサ大豆", "count": 11}]},
+        {"unlockLevel": 60, "candidates": [{"name": "ずっしりカボチャ", "count": 7}, {"name": "ワカクサ大豆", "count": 18}, {"name": "ほっこりポテト", "count": 15}]}
+      ]
+    },
+    {
+      "id": "0711-large",
+      "dexNo": 711,
+      "species": "パンプジン",
+      "form": "おおだましゅ",
+      "type": "ゴースト",
+      "specialty": "食材",
+      "mainSkill": "エナジーチャージS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "ずっしりカボチャ", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "ずっしりカボチャ", "count": 5}, {"name": "ワカクサ大豆", "count": 11}]},
+        {"unlockLevel": 60, "candidates": [{"name": "ずっしりカボチャ", "count": 7}, {"name": "ワカクサ大豆", "count": 18}, {"name": "ほっこりポテト", "count": 15}]}
+      ]
+    },
+    {
+      "id": "0711-jumbo",
+      "dexNo": 711,
+      "species": "パンプジン",
+      "form": "ギガだましゅ",
+      "type": "ゴースト",
+      "specialty": "食材",
+      "mainSkill": "エナジーチャージS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "ずっしりカボチャ", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "ずっしりカボチャ", "count": 5}, {"name": "ワカクサ大豆", "count": 11}]},
+        {"unlockLevel": 60, "candidates": [{"name": "ずっしりカボチャ", "count": 7}, {"name": "ワカクサ大豆", "count": 18}, {"name": "ほっこりポテト", "count": 15}]}
+      ]
+    },
+    {
+      "id": "0714",
+      "dexNo": 714,
+      "species": "オンバット",
+      "form": null,
+      "type": "ドラゴン",
+      "specialty": "スキル",
+      "mainSkill": "エナジーチャージM",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "とくせんリンゴ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "とくせんリンゴ", "count": 2}, {"name": "ふといながねぎ", "count": 1}]},
+        {"unlockLevel": 60, "candidates": [{"name": "とくせんリンゴ", "count": 4}, {"name": "ふといながねぎ", "count": 2}, {"name": "マメミート", "count": 3}]}
+      ]
+    },
+    {
+      "id": "0715",
+      "dexNo": 715,
+      "species": "オンバーン",
+      "form": null,
+      "type": "ドラゴン",
+      "specialty": "スキル",
+      "mainSkill": "エナジーチャージM",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "とくせんリンゴ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "とくせんリンゴ", "count": 2}, {"name": "ふといながねぎ", "count": 1}]},
+        {"unlockLevel": 60, "candidates": [{"name": "とくせんリンゴ", "count": 4}, {"name": "ふといながねぎ", "count": 2}, {"name": "マメミート", "count": 3}]}
+      ]
+    },
+    {
+      "id": "0736",
+      "dexNo": 736,
+      "species": "アゴジムシ",
+      "form": null,
+      "type": "むし",
+      "specialty": "食材",
+      "mainSkill": "エナジーチャージS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "めざましコーヒー", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "めざましコーヒー", "count": 5}, {"name": "あじわいキノコ", "count": 4}]},
+        {"unlockLevel": 60, "candidates": [{"name": "めざましコーヒー", "count": 7}, {"name": "あじわいキノコ", "count": 7}, {"name": "あまいミツ", "count": 11}]}
+      ]
+    },
+    {
+      "id": "0737",
+      "dexNo": 737,
+      "species": "デンヂムシ",
+      "form": null,
+      "type": "むし",
+      "specialty": "食材",
+      "mainSkill": "エナジーチャージS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "めざましコーヒー", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "めざましコーヒー", "count": 5}, {"name": "あじわいキノコ", "count": 4}]},
+        {"unlockLevel": 60, "candidates": [{"name": "めざましコーヒー", "count": 7}, {"name": "あじわいキノコ", "count": 7}, {"name": "あまいミツ", "count": 11}]}
+      ]
+    },
+    {
+      "id": "0738",
+      "dexNo": 738,
+      "species": "クワガノン",
+      "form": null,
+      "type": "むし",
+      "specialty": "食材",
+      "mainSkill": "エナジーチャージS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "めざましコーヒー", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "めざましコーヒー", "count": 5}, {"name": "あじわいキノコ", "count": 4}]},
+        {"unlockLevel": 60, "candidates": [{"name": "めざましコーヒー", "count": 7}, {"name": "あじわいキノコ", "count": 7}, {"name": "あまいミツ", "count": 11}]}
+      ]
+    },
+    {
+      "id": "0742",
+      "dexNo": 742,
+      "species": "アブリー",
+      "form": null,
+      "type": "フェアリー",
+      "specialty": "食材",
+      "mainSkill": "食材セレクトS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "あまいミツ", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "あまいミツ", "count": 5}, {"name": "ピュアなオイル", "count": 4}]},
+        {"unlockLevel": 60, "candidates": [{"name": "あまいミツ", "count": 7}, {"name": "ピュアなオイル", "count": 6}, {"name": "ワカクサコーン", "count": 5}]}
+      ]
+    },
+    {
+      "id": "0743",
+      "dexNo": 743,
+      "species": "アブリボン",
+      "form": null,
+      "type": "フェアリー",
+      "specialty": "食材",
+      "mainSkill": "食材セレクトS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "あまいミツ", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "あまいミツ", "count": 5}, {"name": "ピュアなオイル", "count": 4}]},
+        {"unlockLevel": 60, "candidates": [{"name": "あまいミツ", "count": 7}, {"name": "ピュアなオイル", "count": 6}, {"name": "ワカクサコーン", "count": 5}]}
+      ]
+    },
+    {
+      "id": "0759",
+      "dexNo": 759,
+      "species": "ヌイコグマ",
+      "form": null,
+      "type": "かくとう",
+      "specialty": "食材",
+      "mainSkill": "エナジーチャージS",
+      "mainSkillVariant": "ランダム",
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "ワカクサコーン", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "ワカクサコーン", "count": 5}, {"name": "マメミート", "count": 6}]},
+        {"unlockLevel": 60, "candidates": [{"name": "ワカクサコーン", "count": 7}, {"name": "マメミート", "count": 10}, {"name": "とくせんエッグ", "count": 9}]}
+      ]
+    },
+    {
+      "id": "0760",
+      "dexNo": 760,
+      "species": "キテルグマ",
+      "form": null,
+      "type": "かくとう",
+      "specialty": "食材",
+      "mainSkill": "エナジーチャージS",
+      "mainSkillVariant": "ランダム",
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "ワカクサコーン", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "ワカクサコーン", "count": 5}, {"name": "マメミート", "count": 6}]},
+        {"unlockLevel": 60, "candidates": [{"name": "ワカクサコーン", "count": 7}, {"name": "マメミート", "count": 10}, {"name": "とくせんエッグ", "count": 9}]}
+      ]
+    },
+    {
+      "id": "0764",
+      "dexNo": 764,
+      "species": "キュワワー",
+      "form": null,
+      "type": "フェアリー",
+      "specialty": "食材",
+      "mainSkill": "げんきエールS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "ワカクサコーン", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "ワカクサコーン", "count": 5}, {"name": "あったかジンジャー", "count": 6}]},
+        {"unlockLevel": 60, "candidates": [{"name": "ワカクサコーン", "count": 7}, {"name": "あったかジンジャー", "count": 9}, {"name": "リラックスカカオ", "count": 7}]}
+      ]
+    },
+    {
+      "id": "0777",
+      "dexNo": 777,
+      "species": "トゲデマル",
+      "form": null,
+      "type": "はがね",
+      "specialty": "スキル",
+      "mainSkill": "ほっぺすりすり (げんきエールS)",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "モーモーミルク", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "モーモーミルク", "count": 2}, {"name": "つやつやアボカド", "count": 1}]},
+        {"unlockLevel": 60, "candidates": [{"name": "モーモーミルク", "count": 4}, {"name": "つやつやアボカド", "count": 2}, {"name": "リラックスカカオ", "count": 2}]}
+      ]
+    },
+    {
+      "id": "0778",
+      "dexNo": 778,
+      "species": "ミミッキュ",
+      "form": null,
+      "type": "ゴースト",
+      "specialty": "スキル",
+      "mainSkill": "ばけのかわ (きのみバースト)",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "とくせんリンゴ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "とくせんリンゴ", "count": 2}, {"name": "めざましコーヒー", "count": 1}]},
+        {"unlockLevel": 60, "candidates": [{"name": "とくせんリンゴ", "count": 4}, {"name": "めざましコーヒー", "count": 2}, {"name": "あじわいキノコ", "count": 2}]}
+      ]
+    },
+    {
+      "id": "0780",
+      "dexNo": 780,
+      "species": "ジジーロン",
+      "form": null,
+      "type": "ドラゴン",
+      "specialty": "食材",
+      "mainSkill": "料理チャンスS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "ワカクサ大豆", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "ワカクサ大豆", "count": 5}, {"name": "つやつやアボカド", "count": 3}]},
+        {"unlockLevel": 60, "candidates": [{"name": "ワカクサ大豆", "count": 7}, {"name": "つやつやアボカド", "count": 4}, {"name": "マメミート", "count": 7}]}
+      ]
+    },
+    {
+      "id": "0845",
+      "dexNo": 845,
+      "species": "ウッウ",
+      "form": null,
+      "type": "ひこう",
+      "specialty": "食材",
+      "mainSkill": "料理チャンスS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "ピュアなオイル", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "ピュアなオイル", "count": 5}, {"name": "ほっこりポテト", "count": 4}]},
+        {"unlockLevel": 60, "candidates": [{"name": "ピュアなオイル", "count": 7}, {"name": "ほっこりポテト", "count": 7}, {"name": "とくせんエッグ", "count": 8}]}
+      ]
+    },
+    {
+      "id": "0848",
+      "dexNo": 848,
+      "species": "エレズン",
+      "form": null,
+      "type": "どく",
+      "specialty": "スキル",
+      "mainSkill": "食材ゲットS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "モーモーミルク", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "モーモーミルク", "count": 2}, {"name": "とくせんリンゴ", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "モーモーミルク", "count": 4}, {"name": "とくせんリンゴ", "count": 4}, {"name": "ふといながねぎ", "count": 2}]}
+      ]
+    },
+    {
+      "id": "0849-amped",
+      "dexNo": 849,
+      "species": "ストリンダー",
+      "form": "ハイなすがた",
+      "type": "どく",
+      "specialty": "スキル",
+      "mainSkill": "プラス (食材ゲットS)",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "モーモーミルク", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "モーモーミルク", "count": 2}, {"name": "とくせんリンゴ", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "モーモーミルク", "count": 4}, {"name": "とくせんリンゴ", "count": 4}, {"name": "ふといながねぎ", "count": 2}]}
+      ]
+    },
+    {
+      "id": "0849-low-key",
+      "dexNo": 849,
+      "species": "ストリンダー",
+      "form": "ローなすがた",
+      "type": "どく",
+      "specialty": "スキル",
+      "mainSkill": "マイナス (料理パワーアップS)",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "モーモーミルク", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "モーモーミルク", "count": 2}, {"name": "とくせんリンゴ", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "モーモーミルク", "count": 4}, {"name": "とくせんリンゴ", "count": 4}, {"name": "ふといながねぎ", "count": 2}]}
+      ]
+    },
+    {
+      "id": "0872",
+      "dexNo": 872,
+      "species": "ユキハミ",
+      "form": null,
+      "type": "こおり",
+      "specialty": "スキル",
+      "mainSkill": "げんきオールS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "めざましコーヒー", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "めざましコーヒー", "count": 2}, {"name": "ひとくちナッツ", "count": 3}]},
+        {"unlockLevel": 60, "candidates": [{"name": "めざましコーヒー", "count": 4}, {"name": "ひとくちナッツ", "count": 5}, {"name": "あまいミツ", "count": 5}]}
+      ]
+    },
+    {
+      "id": "0873",
+      "dexNo": 873,
+      "species": "モスノウ",
+      "form": null,
+      "type": "こおり",
+      "specialty": "スキル",
+      "mainSkill": "げんきオールS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "めざましコーヒー", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "めざましコーヒー", "count": 2}, {"name": "ひとくちナッツ", "count": 3}]},
+        {"unlockLevel": 60, "candidates": [{"name": "めざましコーヒー", "count": 4}, {"name": "ひとくちナッツ", "count": 5}, {"name": "あまいミツ", "count": 5}]}
+      ]
+    },
+    {
+      "id": "0906",
+      "dexNo": 906,
+      "species": "ニャオハ",
+      "form": null,
+      "type": "くさ",
+      "specialty": "食材",
+      "mainSkill": "料理パワーアップS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "ほっこりポテト", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "ほっこりポテト", "count": 5}, {"name": "モーモーミルク", "count": 6}]},
+        {"unlockLevel": 60, "candidates": [{"name": "ほっこりポテト", "count": 7}, {"name": "モーモーミルク", "count": 9}, {"name": "あったかジンジャー", "count": 8}]}
+      ]
+    },
+    {
+      "id": "0907",
+      "dexNo": 907,
+      "species": "ニャローテ",
+      "form": null,
+      "type": "くさ",
+      "specialty": "食材",
+      "mainSkill": "料理パワーアップS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "ほっこりポテト", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "ほっこりポテト", "count": 5}, {"name": "モーモーミルク", "count": 6}]},
+        {"unlockLevel": 60, "candidates": [{"name": "ほっこりポテト", "count": 7}, {"name": "モーモーミルク", "count": 9}, {"name": "あったかジンジャー", "count": 8}]}
+      ]
+    },
+    {
+      "id": "0908",
+      "dexNo": 908,
+      "species": "マスカーニャ",
+      "form": null,
+      "type": "あく",
+      "specialty": "食材",
+      "mainSkill": "料理パワーアップS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "ほっこりポテト", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "ほっこりポテト", "count": 5}, {"name": "モーモーミルク", "count": 6}]},
+        {"unlockLevel": 60, "candidates": [{"name": "ほっこりポテト", "count": 7}, {"name": "モーモーミルク", "count": 9}, {"name": "あったかジンジャー", "count": 8}]}
+      ]
+    },
+    {
+      "id": "0909",
+      "dexNo": 909,
+      "species": "ホゲータ",
+      "form": null,
+      "type": "ほのお",
+      "specialty": "食材",
+      "mainSkill": "げんきチャージS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "とくせんリンゴ", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "とくせんリンゴ", "count": 5}, {"name": "マメミート", "count": 4}]},
+        {"unlockLevel": 60, "candidates": [{"name": "とくせんリンゴ", "count": 7}, {"name": "マメミート", "count": 6}, {"name": "げきからハーブ", "count": 5}]}
+      ]
+    },
+    {
+      "id": "0910",
+      "dexNo": 910,
+      "species": "アチゲータ",
+      "form": null,
+      "type": "ほのお",
+      "specialty": "食材",
+      "mainSkill": "げんきチャージS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "とくせんリンゴ", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "とくせんリンゴ", "count": 5}, {"name": "マメミート", "count": 4}]},
+        {"unlockLevel": 60, "candidates": [{"name": "とくせんリンゴ", "count": 7}, {"name": "マメミート", "count": 6}, {"name": "げきからハーブ", "count": 5}]}
+      ]
+    },
+    {
+      "id": "0911",
+      "dexNo": 911,
+      "species": "ラウドボーン",
+      "form": null,
+      "type": "ゴースト",
+      "specialty": "食材",
+      "mainSkill": "げんきチャージS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "とくせんリンゴ", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "とくせんリンゴ", "count": 5}, {"name": "マメミート", "count": 4}]},
+        {"unlockLevel": 60, "candidates": [{"name": "とくせんリンゴ", "count": 7}, {"name": "マメミート", "count": 6}, {"name": "げきからハーブ", "count": 5}]}
+      ]
+    },
+    {
+      "id": "0912",
+      "dexNo": 912,
+      "species": "クワッス",
+      "form": null,
+      "type": "みず",
+      "specialty": "食材",
+      "mainSkill": "エナジーチャージM",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "ワカクサ大豆", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "ワカクサ大豆", "count": 5}, {"name": "ふといながねぎ", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "ワカクサ大豆", "count": 7}, {"name": "ふといながねぎ", "count": 4}, {"name": "ピュアなオイル", "count": 6}]}
+      ]
+    },
+    {
+      "id": "0913",
+      "dexNo": 913,
+      "species": "ウェルカモ",
+      "form": null,
+      "type": "みず",
+      "specialty": "食材",
+      "mainSkill": "エナジーチャージM",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "ワカクサ大豆", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "ワカクサ大豆", "count": 5}, {"name": "ふといながねぎ", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "ワカクサ大豆", "count": 7}, {"name": "ふといながねぎ", "count": 4}, {"name": "ピュアなオイル", "count": 6}]}
+      ]
+    },
+    {
+      "id": "0914",
+      "dexNo": 914,
+      "species": "ウェーニバル",
+      "form": null,
+      "type": "かくとう",
+      "specialty": "食材",
+      "mainSkill": "エナジーチャージM",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "ワカクサ大豆", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "ワカクサ大豆", "count": 5}, {"name": "ふといながねぎ", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "ワカクサ大豆", "count": 7}, {"name": "ふといながねぎ", "count": 4}, {"name": "ピュアなオイル", "count": 6}]}
+      ]
+    },
+    {
+      "id": "0921",
+      "dexNo": 921,
+      "species": "パモ",
+      "form": null,
+      "type": "でんき",
+      "specialty": "スキル",
+      "mainSkill": "げんきオールS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "リラックスカカオ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "リラックスカカオ", "count": 2}, {"name": "モーモーミルク", "count": 3}]},
+        {"unlockLevel": 60, "candidates": [{"name": "リラックスカカオ", "count": 4}, {"name": "モーモーミルク", "count": 6}, {"name": "とくせんエッグ", "count": 5}]}
+      ]
+    },
+    {
+      "id": "0922",
+      "dexNo": 922,
+      "species": "パモット",
+      "form": null,
+      "type": "でんき",
+      "specialty": "スキル",
+      "mainSkill": "げんきオールS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "リラックスカカオ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "リラックスカカオ", "count": 2}, {"name": "モーモーミルク", "count": 3}]},
+        {"unlockLevel": 60, "candidates": [{"name": "リラックスカカオ", "count": 4}, {"name": "モーモーミルク", "count": 6}, {"name": "とくせんエッグ", "count": 5}]}
+      ]
+    },
+    {
+      "id": "0923",
+      "dexNo": 923,
+      "species": "パーモット",
+      "form": null,
+      "type": "でんき",
+      "specialty": "スキル",
+      "mainSkill": "げんきオールS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "リラックスカカオ", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "リラックスカカオ", "count": 2}, {"name": "モーモーミルク", "count": 3}]},
+        {"unlockLevel": 60, "candidates": [{"name": "リラックスカカオ", "count": 4}, {"name": "モーモーミルク", "count": 6}, {"name": "とくせんエッグ", "count": 5}]}
+      ]
+    },
+    {
+      "id": "0957",
+      "dexNo": 957,
+      "species": "カヌチャン",
+      "form": null,
+      "type": "フェアリー",
+      "specialty": "きのみ",
+      "mainSkill": "エナジーチャージM",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "あんみんトマト", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "あんみんトマト", "count": 2}, {"name": "リラックスカカオ", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "あんみんトマト", "count": 4}, {"name": "リラックスカカオ", "count": 3}, {"name": "ほっこりポテト", "count": 3}]}
+      ]
+    },
+    {
+      "id": "0958",
+      "dexNo": 958,
+      "species": "ナカヌチャン",
+      "form": null,
+      "type": "フェアリー",
+      "specialty": "きのみ",
+      "mainSkill": "エナジーチャージM",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "あんみんトマト", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "あんみんトマト", "count": 2}, {"name": "リラックスカカオ", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "あんみんトマト", "count": 4}, {"name": "リラックスカカオ", "count": 3}, {"name": "ほっこりポテト", "count": 3}]}
+      ]
+    },
+    {
+      "id": "0959",
+      "dexNo": 959,
+      "species": "デカヌチャン",
+      "form": null,
+      "type": "フェアリー",
+      "specialty": "きのみ",
+      "mainSkill": "エナジーチャージM",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "あんみんトマト", "count": 1}]},
+        {"unlockLevel": 30, "candidates": [{"name": "あんみんトマト", "count": 2}, {"name": "リラックスカカオ", "count": 2}]},
+        {"unlockLevel": 60, "candidates": [{"name": "あんみんトマト", "count": 4}, {"name": "リラックスカカオ", "count": 3}, {"name": "ほっこりポテト", "count": 3}]}
+      ]
+    },
+    {
+      "id": "0974",
+      "dexNo": 974,
+      "species": "アルクジラ",
+      "form": null,
+      "type": "こおり",
+      "specialty": "食材",
+      "mainSkill": "げんきチャージS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "ほっこりポテト", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "ほっこりポテト", "count": 5}, {"name": "マメミート", "count": 5}]},
+        {"unlockLevel": 60, "candidates": [{"name": "ほっこりポテト", "count": 7}, {"name": "マメミート", "count": 9}, {"name": "ずっしりカボチャ", "count": 4}]}
+      ]
+    },
+    {
+      "id": "0975",
+      "dexNo": 975,
+      "species": "ハルクジラ",
+      "form": null,
+      "type": "こおり",
+      "specialty": "食材",
+      "mainSkill": "げんきチャージS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "ほっこりポテト", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "ほっこりポテト", "count": 5}, {"name": "マメミート", "count": 5}]},
+        {"unlockLevel": 60, "candidates": [{"name": "ほっこりポテト", "count": 7}, {"name": "マメミート", "count": 9}, {"name": "ずっしりカボチャ", "count": 4}]}
+      ]
+    },
+    {
+      "id": "0980",
+      "dexNo": 980,
+      "species": "ドオー",
+      "form": null,
+      "type": "どく",
+      "specialty": "食材",
+      "mainSkill": "げんきチャージS",
+      "mainSkillVariant": null,
+      "ingredientMode": "standard",
+      "ingredientSlots": [
+        {"unlockLevel": 1, "candidates": [{"name": "リラックスカカオ", "count": 2}]},
+        {"unlockLevel": 30, "candidates": [{"name": "リラックスカカオ", "count": 5}, {"name": "めざましコーヒー", "count": 4}]},
+        {"unlockLevel": 60, "candidates": [{"name": "リラックスカカオ", "count": 7}, {"name": "めざましコーヒー", "count": 7}, {"name": "ほっこりポテト", "count": 9}]}
+      ]
+    }
+  ],
+  "extraHelpers": [
+    {
+      "id": "0025-nightcap",
+      "dexNo": 25,
+      "species": "ピカチュウ",
+      "form": "ナイトキャップ",
+      "mainSkill": null,
+      "ingredientMode": "closeness",
+      "ingredientChanges": [
+        {
+          "closenessLevel": 3,
+          "name": "とくせんリンゴ",
+          "count": 1
+        },
+        {
+          "closenessLevel": 9,
+          "name": "リラックスカカオ",
+          "count": 1
+        },
+        {
+          "closenessLevel": 13,
+          "name": "とくせんリンゴ",
+          "count": 2
+        },
+        {
+          "closenessLevel": 17,
+          "name": "リラックスカカオ",
+          "count": 2
+        },
+        {
+          "closenessLevel": 19,
+          "name": "あまいミツ",
+          "count": 2
+        }
+      ]
+    }
+  ]
+}
