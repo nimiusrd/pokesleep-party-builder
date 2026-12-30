@@ -59,18 +59,37 @@ try {
   }
 
   await expectOk('/ocr/placeholder-dict.txt', 'placeholder-dictionary')
+  await expectOk('/ocr/ingredient-features.json', 'bg-diff-direction-hist-125')
+  await expectOk('/ocr/NOTICE.txt', 'SHA-256')
+  await expectOk('/ocr/paddleocr-worker.js', 'worker-transport-request')
   await expectOk('/workers/asset-check.worker.js', 'asset-check-worker')
 
-  const assets = await readdir(resolve('dist/assets'))
-  const bundledWorker = assets.find((name) => name.includes('asset-check.worker'))
-  if (!bundledWorker) {
-    throw new Error('Bundled worker asset was not emitted')
+  const detModel = await fetch(`${base}/ocr/models/PP-OCRv6_small_det_onnx_infer.tar`)
+  const recModel = await fetch(`${base}/ocr/models/PP-OCRv6_small_rec_onnx_infer.tar`)
+  if (!detModel.ok || !recModel.ok) {
+    throw new Error('OCR models were not served from the Pages base path')
   }
-  await expectOk(`/assets/${bundledWorker}`, 'bundled-asset-check-worker')
+
+  const wasm = await fetch(`${base}/ocr/ort/ort-wasm-simd-threaded.wasm`)
+  if (!wasm.ok) {
+    throw new Error('OCR WASM was not served from the Pages base path')
+  }
+
+  const assets = await readdir(resolve('dist/assets'))
+  const ocrChunk = assets.find((name) => name.endsWith('.js') && name.includes('index-'))
+  if (!ocrChunk) {
+    throw new Error('App bundle was not emitted')
+  }
+  await expectOk('/ocr/paddleocr-worker.js', 'worker-transport-request')
 
   const outside = await fetch(`${origin}/ocr/placeholder-dict.txt`)
   if (outside.ok) {
     throw new Error('Dictionary was reachable outside the Pages base path')
+  }
+
+  const outsideModel = await fetch(`${origin}/ocr/models/PP-OCRv6_small_det_onnx_infer.tar`)
+  if (outsideModel.ok) {
+    throw new Error('OCR model was reachable outside the Pages base path')
   }
 
   const builtIndex = await readFile(resolve('dist/index.html'), 'utf8')

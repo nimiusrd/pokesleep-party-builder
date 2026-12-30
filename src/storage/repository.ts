@@ -4,7 +4,7 @@ import {
   findPartyReferences,
   normalizeParty,
 } from '../domain/party.ts'
-import type { Individual, IndividualDraft, Party, PartyReference } from '../domain/types.ts'
+import type { Individual, IndividualDraft, Party, PartyReference, PartySlots } from '../domain/types.ts'
 import { StorageError, toStorageError } from './errors.ts'
 import {
   openAppDatabase,
@@ -25,7 +25,19 @@ export type AppRepository = {
   listParties: () => Promise<Party[]>
   getParty: (id: string) => Promise<Party | undefined>
   saveParty: (party: Party) => Promise<Party>
+  saveImportedParty: (input: ImportedPartyInput) => Promise<Party>
   deleteParty: (id: string) => Promise<void>
+}
+
+export type ImportedPartySlot =
+  | { type: 'empty' }
+  | { type: 'link'; id: string }
+  | { type: 'create'; draft: IndividualDraft }
+
+export type ImportedPartyInput = {
+  id: string
+  name: string
+  slots: [ImportedPartySlot, ImportedPartySlot, ImportedPartySlot, ImportedPartySlot, ImportedPartySlot]
 }
 
 async function readAllIndividuals(db: IDBDatabase): Promise<Individual[]> {
@@ -202,6 +214,58 @@ export function createIndexedDbRepository(): AppRepository {
         transaction.objectStore(PARTY_STORE).put(normalized)
         await transactionDone(transaction)
         return normalized
+      } catch (error) {
+        throw toStorageError(error, '編成を保存できませんでした。')
+      }
+    },
+
+    async saveImportedParty(input) {
+      try {
+        const db = await openAppDatabase()
+        const transaction = db.transaction([INDIVIDUAL_STORE, PARTY_STORE], 'readwrite')
+        const individualStore = transaction.objectStore(INDIVIDUAL_STORE)
+        const existing = (
+          (await requestToPromise(individualStore.getAll())) as Individual[]
+        ).map(normalizeIndividual)
+        const knownIds = new Set(existing.map((individual) => individual.id))
+        const created: Individual[] = []
+        const slots: PartySlots = [null, null, null, null, null]
+
+        try {
+          for (const [index, slot] of input.slots.entries()) {
+            if (slot.type === 'empty') {
+              slots[index] = null
+              continue
+            }
+            if (slot.type === 'link') {
+              if (!knownIds.has(slot.id)) {
+                throw new StorageError('紐付ける個体が見つかりません。')
+              }
+              slots[index] = slot.id
+              continue
+            }
+            const individual = createIndividual(slot.draft)
+            created.push(individual)
+            knownIds.add(individual.id)
+            slots[index] = individual.id
+          }
+        } catch (error) {
+          transaction.abort()
+          throw error
+        }
+
+        for (const individual of created) {
+          individualStore.add(individual)
+        }
+
+        const party = normalizeParty({
+          id: input.id,
+          name: input.name,
+          slots,
+        })
+        transaction.objectStore(PARTY_STORE).put(party)
+        await transactionDone(transaction)
+        return party
       } catch (error) {
         throw toStorageError(error, '編成を保存できませんでした。')
       }

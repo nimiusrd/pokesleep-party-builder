@@ -1,0 +1,53 @@
+{
+  "sdk": {
+    "name": "@paddleocr/paddleocr-js",
+    "version": "0.4.2",
+    "license": "Apache-2.0"
+  },
+  "runtime": {
+    "name": "onnxruntime-web",
+    "version": "1.22.0",
+    "license": "MIT"
+  },
+  "opencv": {
+    "name": "@techstark/opencv-js",
+    "version": "4.10.0-release.1",
+    "license": "Apache-2.0"
+  },
+  "ocr": {
+    "lang": "japan",
+    "ocrVersion": "PP-OCRv6",
+    "textDetectionModelName": "PP-OCRv6_small_det",
+    "textRecognitionModelName": "PP-OCRv6_small_rec",
+    "backend": "auto",
+    "numThreads": 1,
+    "worker": true
+  },
+  "models": [
+    {
+      "name": "PP-OCRv6_small_det",
+      "file": "PP-OCRv6_small_det_onnx_infer.tar",
+      "url": "https://paddle-model-ecology.bj.bcebos.com/paddlex/official_inference_model/paddle3.0.0/PP-OCRv6_small_det_onnx_infer.tar",
+      "bytes": 9891840,
+      "sha256": "d218f6fbf0f1c23d2161bd6ac7f5eaa6104fa89955c09290497e31008e2618e4",
+      "license": "Apache-2.0",
+      "source": "PP-OCRv6_small_det ONNX inference archive"
+    },
+    {
+      "name": "PP-OCRv6_small_rec",
+      "file": "PP-OCRv6_small_rec_onnx_infer.tar",
+      "url": "https://paddle-model-ecology.bj.bcebos.com/paddlex/official_inference_model/paddle3.0.0/PP-OCRv6_small_rec_onnx_infer.tar",
+      "bytes": 21319680,
+      "sha256": "d267ab077a44a0eedb1ea8f8c542d263f211de8e9d7a029bf9fcfff7e5a88fb1",
+      "license": "Apache-2.0",
+      "source": "PP-OCRv6_small_rec ONNX inference archive"
+    }
+  ],
+  "publicPaths": {
+    "modelsDir": "ocr/models",
+    "ortDir": "ocr/ort",
+    "worker": "ocr/paddleocr-worker.js",
+    "ingredientDictionary": "ocr/ingredient-features.json",
+    "notice": "ocr/NOTICE.txt"
+  }
+}

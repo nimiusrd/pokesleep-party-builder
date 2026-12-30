@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "feature": "bg-diff-direction-hist-125",
+  "background": [255, 252, 231],
+  "threshold": 0.985,
+  "binsPerChannel": 5,
+  "ingredients": {}
+}
