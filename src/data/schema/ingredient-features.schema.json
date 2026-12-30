@@ -1,0 +1,146 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ingredient-features.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "descriptor", "matching", "ingredients"],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "descriptor": {
+      "$ref": "#/$defs/descriptor"
+    },
+    "matching": {
+      "$ref": "#/$defs/matching"
+    },
+    "ingredients": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "type": "string",
+        "minLength": 1
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/featureVectors"
+      }
+    }
+  },
+  "$defs": {
+    "uint8": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 255
+    },
+    "featureVector": {
+      "type": "array",
+      "minItems": 125,
+      "maxItems": 125,
+      "items": {
+        "$ref": "#/$defs/uint8"
+      }
+    },
+    "featureVectors": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/featureVector"
+      }
+    },
+    "descriptor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "algorithm",
+        "backgroundRgb",
+        "difference",
+        "binsPerChannel",
+        "range",
+        "outOfRange",
+        "index",
+        "weight",
+        "normalization",
+        "dimensions",
+        "quantization",
+        "scale"
+      ],
+      "properties": {
+        "algorithm": {
+          "type": "string",
+          "minLength": 1
+        },
+        "backgroundRgb": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": {
+            "$ref": "#/$defs/uint8"
+          }
+        },
+        "difference": {
+          "type": "string",
+          "minLength": 1
+        },
+        "binsPerChannel": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "range": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "number"
+          }
+        },
+        "outOfRange": {
+          "type": "string",
+          "minLength": 1
+        },
+        "index": {
+          "type": "string",
+          "minLength": 1
+        },
+        "weight": {
+          "type": "string",
+          "minLength": 1
+        },
+        "normalization": {
+          "type": "string",
+          "minLength": 1
+        },
+        "dimensions": {
+          "const": 125
+        },
+        "quantization": {
+          "type": "string",
+          "minLength": 1
+        },
+        "scale": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "matching": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["metric", "aggregation", "suggestedThreshold"],
+      "properties": {
+        "metric": {
+          "type": "string",
+          "minLength": 1
+        },
+        "aggregation": {
+          "type": "string",
+          "minLength": 1
+        },
+        "suggestedThreshold": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    }
+  }
+}

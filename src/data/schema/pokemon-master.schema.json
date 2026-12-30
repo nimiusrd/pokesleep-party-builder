@@ -1,0 +1,200 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pokemon-master.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "asOf", "source", "verification", "pokemon"],
+  "properties": {
+    "schemaVersion": {
+      "const": 2
+    },
+    "asOf": {
+      "$ref": "verification.schema.json#/$defs/isoDate"
+    },
+    "source": {
+      "$ref": "verification.schema.json#/$defs/nonEmptyString"
+    },
+    "verification": {
+      "$ref": "verification.schema.json#/$defs/verification"
+    },
+    "pokemon": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/pokemon"
+      }
+    }
+  },
+  "$defs": {
+    "publicId": {
+      "type": "string",
+      "pattern": "^[0-9]{4}(-[a-z0-9]+(?:-[a-z0-9]+)*)?$"
+    },
+    "nullableForm": {
+      "oneOf": [
+        {
+          "$ref": "verification.schema.json#/$defs/nonEmptyString"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "nullableSkill": {
+      "oneOf": [
+        {
+          "$ref": "verification.schema.json#/$defs/nonEmptyString"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "ingredientCandidate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "count", "verifiedBy"],
+      "properties": {
+        "name": {
+          "$ref": "verification.schema.json#/$defs/nonEmptyString"
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "verifiedBy": {
+          "$ref": "verification.schema.json#/$defs/sourceIds"
+        }
+      }
+    },
+    "slot1": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["unlockLevel", "candidates"],
+      "properties": {
+        "unlockLevel": {
+          "const": 1
+        },
+        "candidates": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ingredientCandidate"
+          }
+        }
+      }
+    },
+    "slot30": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["unlockLevel", "candidates"],
+      "properties": {
+        "unlockLevel": {
+          "const": 30
+        },
+        "candidates": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ingredientCandidate"
+          }
+        }
+      }
+    },
+    "slot60": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["unlockLevel", "candidates"],
+      "properties": {
+        "unlockLevel": {
+          "const": 60
+        },
+        "candidates": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ingredientCandidate"
+          }
+        }
+      }
+    },
+    "pokemonVerifiedBy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["species", "type", "specialty"],
+      "properties": {
+        "species": {
+          "$ref": "verification.schema.json#/$defs/sourceIds"
+        },
+        "type": {
+          "$ref": "verification.schema.json#/$defs/sourceIds"
+        },
+        "specialty": {
+          "$ref": "verification.schema.json#/$defs/sourceIds"
+        },
+        "form": {
+          "$ref": "verification.schema.json#/$defs/sourceIds"
+        },
+        "mainSkill": {
+          "$ref": "verification.schema.json#/$defs/sourceIds"
+        }
+      }
+    },
+    "pokemon": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "dexNo",
+        "species",
+        "form",
+        "type",
+        "specialty",
+        "mainSkill",
+        "verifiedBy",
+        "ingredientSlots"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/publicId"
+        },
+        "dexNo": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "species": {
+          "$ref": "verification.schema.json#/$defs/nonEmptyString"
+        },
+        "form": {
+          "$ref": "#/$defs/nullableForm"
+        },
+        "type": {
+          "$ref": "verification.schema.json#/$defs/nonEmptyString"
+        },
+        "specialty": {
+          "$ref": "verification.schema.json#/$defs/nonEmptyString"
+        },
+        "mainSkill": {
+          "$ref": "#/$defs/nullableSkill"
+        },
+        "verifiedBy": {
+          "$ref": "#/$defs/pokemonVerifiedBy"
+        },
+        "ingredientSlots": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "prefixItems": [
+            {
+              "$ref": "#/$defs/slot1"
+            },
+            {
+              "$ref": "#/$defs/slot30"
+            },
+            {
+              "$ref": "#/$defs/slot60"
+            }
+          ],
+          "items": false
+        }
+      }
+    }
+  }
+}

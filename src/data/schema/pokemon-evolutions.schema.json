@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pokemon-evolutions.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "asOf", "source", "verification", "evolutions"],
+  "properties": {
+    "schemaVersion": {
+      "const": 2
+    },
+    "asOf": {
+      "$ref": "verification.schema.json#/$defs/isoDate"
+    },
+    "source": {
+      "$ref": "verification.schema.json#/$defs/nonEmptyString"
+    },
+    "verification": {
+      "$ref": "verification.schema.json#/$defs/verification"
+    },
+    "evolutions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/evolution"
+      }
+    }
+  },
+  "$defs": {
+    "publicId": {
+      "type": "string",
+      "pattern": "^[0-9]{4}(-[a-z0-9]+(?:-[a-z0-9]+)*)?$"
+    },
+    "evolution": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["from", "to", "verifiedBy"],
+      "properties": {
+        "from": {
+          "$ref": "#/$defs/publicId"
+        },
+        "to": {
+          "$ref": "#/$defs/publicId"
+        },
+        "verifiedBy": {
+          "$ref": "verification.schema.json#/$defs/sourceIds"
+        }
+      }
+    }
+  }
+}

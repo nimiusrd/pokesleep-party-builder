@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "main-skill-observations.schema.json",
+  "type": "array",
+  "items": {
+    "$ref": "#/$defs/observation"
+  },
+  "$defs": {
+    "observation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["species", "form", "mainSkill", "checkedOn"],
+      "properties": {
+        "species": {
+          "$ref": "verification.schema.json#/$defs/nonEmptyString"
+        },
+        "form": {
+          "oneOf": [
+            {
+              "$ref": "verification.schema.json#/$defs/nonEmptyString"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "mainSkill": {
+          "$ref": "verification.schema.json#/$defs/nonEmptyString"
+        },
+        "checkedOn": {
+          "$ref": "verification.schema.json#/$defs/isoDate"
+        }
+      }
+    }
+  }
+}
