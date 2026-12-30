@@ -5,7 +5,7 @@
 
 # データ追加・訂正時の禁止事項
 
-[DATA_POLICY.md](DATA_POLICY.md) を読み、マスターとOCR辞書の更新に適用する。
+[DATA_POLICY.md](DATA_POLICY.md) を読み、マスターとOCR辞書の更新に適用する。メインスキルの観測記録、OCR辞書、識別、マスター更新では `.cursor/skills/main-skill-identification/SKILL.md` を読む。
 
 - クライアントや通信の解析、データマイニング、リーク、未実装情報、非公開の確率や内部値を使用しない。
 - ゲーム画像、復元可能な画像データ、個人情報、非公開の資料やリンクを公開しない。
