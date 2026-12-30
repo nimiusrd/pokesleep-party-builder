@@ -581,6 +581,70 @@ describe('Import page', () => {
     expect(await base.listParties()).toHaveLength(1)
   })
 
+  it('finalizes a saved individual even if reloading the roster fails', async () => {
+    const user = userEvent.setup()
+    const base = createIndexedDbRepository()
+    let listCalls = 0
+    const repository: AppRepository = {
+      ...base,
+      async listIndividuals() {
+        listCalls += 1
+        if (listCalls > 1) {
+          throw new Error('手持ちを読み込めませんでした。')
+        }
+        return base.listIndividuals()
+      },
+    }
+    recognizeScreenshot.mockResolvedValue(detailResult())
+    renderImport(repository)
+
+    await user.click(screen.getByRole('radio', { name: '個体詳細' }))
+    await user.upload(
+      screen.getByLabelText('PNG / JPEG を選ぶ'),
+      new File(['detail'], 'detail.png', { type: 'image/png' }),
+    )
+    expect(await screen.findByDisplayValue('すず')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '保存' }))
+
+    expect(await screen.findByText('個体を保存しました。')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '保存' })).not.toBeInTheDocument()
+    expect(screen.getByLabelText('PNG / JPEG を選ぶ')).toBeEnabled()
+    expect(await base.listIndividuals()).toHaveLength(1)
+  })
+
+  it('finalizes a saved party even if reloading the roster fails', async () => {
+    const user = userEvent.setup()
+    const base = createIndexedDbRepository()
+    let listCalls = 0
+    const repository: AppRepository = {
+      ...base,
+      async listIndividuals() {
+        listCalls += 1
+        if (listCalls > 1) {
+          throw new Error('手持ちを読み込めませんでした。')
+        }
+        return base.listIndividuals()
+      },
+    }
+    recognizeScreenshot.mockResolvedValue(partyResult())
+    renderImport(repository)
+
+    await user.upload(
+      screen.getByLabelText('PNG / JPEG を選ぶ'),
+      new File(['party'], 'party.png', { type: 'image/png' }),
+    )
+    expect(await screen.findByDisplayValue('ピカチュウ')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '保存' }))
+
+    expect(await screen.findByText('編成を保存しました。')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '保存' })).not.toBeInTheDocument()
+    expect(screen.getByLabelText('PNG / JPEG を選ぶ')).toBeEnabled()
+    expect(await base.listParties()).toHaveLength(1)
+    expect(await base.listIndividuals()).toHaveLength(4)
+  })
+
   it('retries the latest failed screenshot after a canceled read settles later', async () => {
     const user = userEvent.setup()
     let resolveFirst: ((value: RecognitionOutput) => void) | undefined
