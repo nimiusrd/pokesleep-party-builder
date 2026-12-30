@@ -122,7 +122,11 @@ export function reconcileMainSkills(
         })
         continue
       }
-      confirmed.push(item)
+      if (hasResolvableInGameSkillEvidence(pokemon, sources) && !dangling) {
+        confirmed.push(item)
+      } else {
+        unverified.push(item)
+      }
       continue
     }
 

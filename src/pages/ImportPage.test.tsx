@@ -663,7 +663,7 @@ describe('Import page', () => {
     recognizeScreenshot.mockResolvedValue(
       detailResult(
         detailExtraction({
-          nickname: { raw: 'フシギダネ', value: 'フシギダネ', status: 'ok', score: 0.9 },
+          nickname: { raw: 'リザードン', value: 'リザードン', status: 'ok', score: 0.9 },
           mainSkill: { raw: '食材ゲットS', value: '食材ゲットS', status: 'ok', score: 0.9 },
         }),
       ),
@@ -678,7 +678,7 @@ describe('Import page', () => {
     expect(await screen.findByDisplayValue('食材ゲットS')).toBeInTheDocument()
     expect(screen.getByText(/ニックネームのため/)).toBeInTheDocument()
 
-    await user.type(screen.getByLabelText('種族'), 'フシギダネ')
+    await user.type(screen.getByLabelText('種族'), 'リザードン')
     expect(screen.getByText(/確認済みスキル「食材ゲットS」で候補を絞り込みました/)).toBeInTheDocument()
     expect(screen.getByLabelText('メインスキル')).toHaveValue('食材ゲットS')
   })

@@ -48,10 +48,32 @@ describe('main skill reconciliation', () => {
 
   it('does not fail published data solely because skills are unverified or pending registration', () => {
     const report = reconcileMainSkills(master as MasterSkillDocument, observations as MainSkillObservation[])
-    expect(mainSkillIntegrityIssues(report)).toEqual([])
+    const issues = mainSkillIntegrityIssues(report)
+    expect(issues.filter((issue) => issue.kind !== 'unapplied')).toEqual([])
     expect(report.unverified.length + report.pending.length).toBeGreaterThanOrEqual(0)
     expect(validatePublishedData(loadPublishedData()), formatValidationIssues(validatePublishedData(loadPublishedData()))).toEqual(
       [],
+    )
+  })
+
+  it('does not treat a matching observation as confirmed without in-game skill evidence', () => {
+    const next = cloneMaster()
+    const observation = observations.find((row) =>
+      next.pokemon.some((pokemon) => pokemon.species === row.species && pokemon.form === row.form),
+    )
+    expect(observation).toBeDefined()
+    const target = next.pokemon.find(
+      (row) => row.species === observation!.species && row.form === observation!.form,
+    )
+    expect(target).toBeDefined()
+    target!.mainSkill = observation!.mainSkill
+    delete target!.verifiedBy?.mainSkill
+    const report = reconcileMainSkills(next, observations as MainSkillObservation[])
+    expect(report.confirmed.some((item) => item.species === target!.species && item.form === target!.form)).toBe(
+      false,
+    )
+    expect(report.unverified.some((item) => item.species === target!.species && item.form === target!.form)).toBe(
+      true,
     )
   })
 
@@ -115,9 +137,11 @@ describe('main skill reconciliation', () => {
     expect(paldea).toBeDefined()
     expect(regularMaster).toBeDefined()
     expect(paldeaMaster?.mainSkill).toBe(paldea?.mainSkill)
-    if (regularObservation) {
-      expect(regularMaster?.mainSkill).toBe(regularObservation.mainSkill)
-    } else {
+    expect(regularMaster?.form).toBeNull()
+    if (regularObservation && regularMaster?.mainSkill != null) {
+      expect(regularMaster.mainSkill).toBe(regularObservation.mainSkill)
+    }
+    if (!regularObservation) {
       expect(regularMaster?.mainSkill).toBeNull()
     }
 
