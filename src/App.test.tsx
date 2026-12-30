@@ -1,0 +1,39 @@
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
+import { describe, expect, it } from 'vitest'
+import App from './App.tsx'
+
+function renderApp(path = '/') {
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <App />
+    </MemoryRouter>,
+  )
+}
+
+describe('App navigation', () => {
+  it('opens the roster screen from the root path', () => {
+    renderApp('/')
+    expect(screen.getByRole('heading', { name: '手持ち' })).toBeInTheDocument()
+    expect(screen.getByText(/非公式ツール/)).toBeInTheDocument()
+  })
+
+  it('moves between the four Japanese screens', async () => {
+    const user = userEvent.setup()
+    renderApp('/roster')
+
+    await user.click(screen.getByRole('link', { name: '編成' }))
+    expect(screen.getByRole('heading', { name: '編成' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('link', { name: '取り込み' }))
+    expect(screen.getByRole('heading', { name: '取り込み' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '相対パスを確認' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('link', { name: 'バックアップ' }))
+    expect(screen.getByRole('heading', { name: 'バックアップ' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('link', { name: '手持ち' }))
+    expect(screen.getByRole('heading', { name: '手持ち' })).toBeInTheDocument()
+  })
+})
