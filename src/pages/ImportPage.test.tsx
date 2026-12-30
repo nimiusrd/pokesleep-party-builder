@@ -960,7 +960,8 @@ describe('Import page', () => {
     await user.type(screen.getByLabelText('ニックネーム'), '保持編集')
     await user.click(screen.getAllByRole('button', { name: '確認済みにする' })[0]!)
     await user.click(screen.getByRole('button', { name: '選択した確認済みを保存' }))
-    expect(await screen.findByText('選択した内容を保存しました。残りの画像を確認できます。')).toBeInTheDocument()
+    expect(await screen.findByText('選択した内容を保存しました。残りの画像は端末内で読み取り中です。')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '中止' })).toBeInTheDocument()
     expect(await repository.listIndividuals()).toHaveLength(1)
 
     releaseSecond?.()
@@ -1006,5 +1007,95 @@ describe('Import page', () => {
     expect(await screen.findByText((_, node) => node?.textContent === '順番 2 / 個体詳細 / 確認待ち')).toBeInTheDocument()
     expect(attempts.get('bad-a.png')).toBe(2)
     expect(attempts.get('bad-b.png')).toBe(2)
+  })
+
+  it('keeps later OCR results when an earlier image is saved during recognition', async () => {
+    const user = userEvent.setup()
+    const base = createIndexedDbRepository()
+    let releaseSave: (() => void) | undefined
+    const saveGate = new Promise<void>((resolve) => {
+      releaseSave = resolve
+    })
+    const repository: AppRepository = {
+      ...base,
+      async createIndividual(draft) {
+        await saveGate
+        return base.createIndividual(draft)
+      },
+    }
+    let releaseSecond: (() => void) | undefined
+    recognizeScreenshot.mockImplementation(async (file: File) => {
+      if (file.name === 'two.png') {
+        await new Promise<void>((resolve) => {
+          releaseSecond = resolve
+        })
+      }
+      return detailResult(
+        detailExtraction({
+          nickname: { raw: file.name, value: file.name, status: 'ok', score: 0.9 },
+        }),
+      )
+    })
+    renderImport(repository)
+
+    await user.click(screen.getByRole('radio', { name: '個体詳細' }))
+    await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), [
+      new File(['one'], 'one.png', { type: 'image/png' }),
+      new File(['two'], 'two.png', { type: 'image/png' }),
+    ])
+
+    expect(await screen.findByText((_, node) => node?.textContent === '順番 1 / 個体詳細 / 確認待ち')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '1. one.png' }))
+    await user.click(screen.getAllByRole('button', { name: '確認済みにする' })[0]!)
+    await user.click(screen.getByRole('button', { name: '選択した確認済みを保存' }))
+    expect(await screen.findByRole('button', { name: '保存しています…' })).toBeInTheDocument()
+
+    releaseSecond?.()
+    expect(await screen.findByText((_, node) => node?.textContent === '順番 2 / 個体詳細 / 確認待ち')).toBeInTheDocument()
+
+    releaseSave?.()
+    expect(await screen.findByText('選択した内容を保存しました。残りの画像を確認できます。')).toBeInTheDocument()
+    expect(screen.getByText((_, node) => node?.textContent === '順番 1 / 個体詳細 / 保存済み / 確認済み')).toBeInTheDocument()
+    expect(screen.getByText((_, node) => node?.textContent === '順番 2 / 個体詳細 / 確認待ち')).toBeInTheDocument()
+    expect(screen.queryByText((_, node) => node?.textContent === '順番 2 / 個体詳細 / 処理中')).not.toBeInTheDocument()
+    expect(await base.listIndividuals()).toHaveLength(1)
+  })
+
+  it('keeps the running state and cancel button when opening manual review during processing', async () => {
+    const user = userEvent.setup()
+    let releaseSecond: (() => void) | undefined
+    recognizeScreenshot.mockImplementation(async (file: File) => {
+      if (file.name === 'bad.png') {
+        throw new Error('画像を展開できませんでした。')
+      }
+      if (file.name === 'two.png') {
+        await new Promise<void>((resolve) => {
+          releaseSecond = resolve
+        })
+      }
+      return detailResult(
+        detailExtraction({
+          nickname: { raw: file.name, value: file.name, status: 'ok', score: 0.9 },
+        }),
+      )
+    })
+    renderImport()
+
+    await user.click(screen.getByRole('radio', { name: '個体詳細' }))
+    await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), [
+      new File(['bad'], 'bad.png', { type: 'image/png' }),
+      new File(['two'], 'two.png', { type: 'image/png' }),
+      new File(['three'], 'three.png', { type: 'image/png' }),
+    ])
+
+    expect(await screen.findByText((_, node) => node?.textContent === '順番 1 / 個体詳細 / 失敗')).toBeInTheDocument()
+    await user.click(screen.getAllByRole('button', { name: '手入力で続ける' })[0]!)
+    expect(screen.getByRole('button', { name: '中止' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '残りの画像を読み取る' })).not.toBeInTheDocument()
+    expect(screen.getByText('手入力で項目を埋められます。残りの画像は端末内で読み取り中です。')).toBeInTheDocument()
+
+    releaseSecond?.()
+    expect(await screen.findByText((_, node) => node?.textContent === '順番 2 / 個体詳細 / 確認待ち')).toBeInTheDocument()
+    expect(await screen.findByText((_, node) => node?.textContent === '順番 3 / 個体詳細 / 確認待ち')).toBeInTheDocument()
   })
 })

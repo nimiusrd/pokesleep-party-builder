@@ -119,6 +119,10 @@ export function itemsToProcess(
   })
 }
 
+export function isQueueActive(items: ImportQueueItem[]): boolean {
+  return items.some((item) => item.status === 'running' || item.status === 'queued')
+}
+
 export function mergeProcessedQueue(current: ImportQueueItem[], processed: ImportQueueItem[]): ImportQueueItem[] {
   const processedById = new Map(processed.map((item) => [item.id, item]))
   return current.map((item) => {
