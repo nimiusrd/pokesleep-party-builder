@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest'
+import { parseBackupText, serializeBackup } from '../domain/backup.ts'
 import { createEmptyDraft } from '../domain/individual.ts'
 import { createParty } from '../domain/party.ts'
 import { SCHEMA_VERSION } from '../domain/types.ts'
 import { closeAppDatabase, deleteAppDatabase } from './indexedDb.ts'
 import { createIndexedDbRepository } from './repository.ts'
+import { INDIVIDUAL_STORE, PARTY_STORE } from './schema.ts'
 
 describe('IndexedDB repository', () => {
   beforeEach(async () => {
@@ -193,5 +195,217 @@ describe('IndexedDB repository', () => {
     ).rejects.toThrow('同じ個体は複数の枠に置けません。')
 
     expect(await repository.listParties()).toEqual([])
+  })
+
+  it('exports and restores Japanese names, same-species individuals, empty slots, and shared references', async () => {
+    const source = createIndexedDbRepository()
+    const first = await source.createIndividual({
+      ...createEmptyDraft(),
+      species: 'ピカチュウ',
+      nickname: 'あさ',
+      level: 12,
+    })
+    const second = await source.createIndividual({
+      ...createEmptyDraft(),
+      species: 'ピカチュウ',
+      nickname: 'よる',
+      level: 18,
+    })
+    await source.saveParty(createParty('本編成', [first.id, second.id, null, null, null], 'party-main'))
+    await source.saveParty(createParty('別案', [first.id, null, second.id, null, null], 'party-alt'))
+
+    const exported = serializeBackup(await source.exportBackup())
+    expect(exported).toContain('ピカチュウ')
+    expect(exported).not.toMatch(/ocrRawText|rawText|imageData|screenshot/i)
+
+    await deleteAppDatabase()
+    const target = createIndexedDbRepository()
+    await target.replaceAll(parseBackupText(exported))
+
+    const individuals = await target.listIndividuals()
+    expect(individuals).toHaveLength(2)
+    expect(individuals.map((individual) => individual.nickname).sort()).toEqual(['あさ', 'よる'])
+    expect(individuals.every((individual) => individual.species === 'ピカチュウ')).toBe(true)
+    expect(new Set(individuals.map((individual) => individual.id)).size).toBe(2)
+
+    const parties = await target.listParties()
+    expect(parties.find((party) => party.id === 'party-main')?.slots).toEqual([
+      first.id,
+      second.id,
+      null,
+      null,
+      null,
+    ])
+    expect(parties.find((party) => party.id === 'party-alt')?.slots).toEqual([
+      first.id,
+      null,
+      second.id,
+      null,
+      null,
+    ])
+  })
+
+  it('keeps existing data when replaceAll receives invalid backup data', async () => {
+    const repository = createIndexedDbRepository()
+    const existing = await repository.createIndividual({
+      ...createEmptyDraft(),
+      species: 'カビゴン',
+      nickname: 'のこす',
+    })
+    const exported = await repository.exportBackup()
+
+    await expect(
+      repository.replaceAll({
+        ...exported,
+        individuals: [
+          ...exported.individuals,
+          { ...exported.individuals[0]!, id: exported.individuals[0]!.id },
+        ],
+      }),
+    ).rejects.toThrow('個体IDが重複しています。')
+
+    expect(await repository.getIndividual(existing.id)).toMatchObject({ nickname: 'のこす' })
+    expect(await repository.listIndividuals()).toHaveLength(1)
+  })
+
+  it('rolls back replaceAll when a write fails mid-transaction', async () => {
+    const repository = createIndexedDbRepository()
+    const existing = await repository.createIndividual({
+      ...createEmptyDraft(),
+      species: 'ゼニガメ',
+      nickname: 'のこす',
+    })
+    await repository.saveParty(createParty('残す編成', [existing.id, null, null, null, null], 'keep-party'))
+    const incoming = await repository.exportBackup()
+    const replacement = {
+      ...incoming,
+      individuals: incoming.individuals.map((individual) => ({
+        ...individual,
+        nickname: 'おきかえ',
+      })),
+    }
+
+    const originalPut = IDBObjectStore.prototype.put
+    let puts = 0
+    IDBObjectStore.prototype.put = function putWithFailure(...args) {
+      puts += 1
+      if (puts > 1) {
+        throw new Error('disk full')
+      }
+      return originalPut.apply(this, args)
+    }
+
+    try {
+      await expect(repository.replaceAll(replacement)).rejects.toThrow(
+        'バックアップを復元できませんでした。',
+      )
+    } finally {
+      IDBObjectStore.prototype.put = originalPut
+    }
+
+    expect(await repository.getIndividual(existing.id)).toMatchObject({ nickname: 'のこす' })
+    expect((await repository.getParty('keep-party'))?.name).toBe('残す編成')
+  })
+
+  it('reads individuals and parties for export in one readonly transaction', async () => {
+    const repository = createIndexedDbRepository()
+    const individual = await repository.createIndividual({
+      ...createEmptyDraft(),
+      species: 'ピカチュウ',
+      nickname: 'あさ',
+    })
+    await repository.saveParty(createParty('本編成', [individual.id, null, null, null, null], 'party-main'))
+
+    const opened: Array<{ stores: string[]; mode: IDBTransactionMode | undefined }> = []
+    const originalTransaction = IDBDatabase.prototype.transaction
+    IDBDatabase.prototype.transaction = function trackTransaction(storeNames, mode, options) {
+      const stores = typeof storeNames === 'string' ? [storeNames] : [...storeNames]
+      opened.push({ stores, mode })
+      return originalTransaction.call(this, storeNames, mode, options)
+    }
+
+    try {
+      await repository.exportBackup()
+    } finally {
+      IDBDatabase.prototype.transaction = originalTransaction
+    }
+
+    expect(opened).toContainEqual({
+      stores: [INDIVIDUAL_STORE, PARTY_STORE],
+      mode: 'readonly',
+    })
+    expect(
+      opened.filter(
+        (entry) =>
+          entry.mode === 'readonly' &&
+          entry.stores.length === 1 &&
+          (entry.stores[0] === INDIVIDUAL_STORE || entry.stores[0] === PARTY_STORE),
+      ),
+    ).toEqual([])
+  })
+
+  it('keeps export consistent when an individual is deleted during backup', async () => {
+    const repository = createIndexedDbRepository()
+    const individual = await repository.createIndividual({
+      ...createEmptyDraft(),
+      species: 'ピカチュウ',
+      nickname: 'あさ',
+    })
+    await repository.saveParty(createParty('本編成', [individual.id, null, null, null, null], 'party-main'))
+
+    const originalGetAll = IDBObjectStore.prototype.getAll
+    let releaseIndividuals: (() => void) | undefined
+    const individualsRead = new Promise<void>((resolve) => {
+      releaseIndividuals = resolve
+    })
+    let holdNextIndividualRead = true
+
+    IDBObjectStore.prototype.getAll = function getAllAndHold(...args) {
+      const request = originalGetAll.apply(this, args)
+      if (this.name !== INDIVIDUAL_STORE || !holdNextIndividualRead) {
+        return request
+      }
+      holdNextIndividualRead = false
+
+      const delayed = {
+        result: undefined as unknown,
+        error: null as DOMException | null,
+        onsuccess: null as ((event: Event) => void) | null,
+        onerror: null as ((event: Event) => void) | null,
+      }
+      request.onsuccess = () => {
+        void individualsRead.then(() => {
+          delayed.result = request.result
+          delayed.onsuccess?.(new Event('success'))
+        })
+      }
+      request.onerror = () => {
+        delayed.error = request.error
+        delayed.onerror?.(new Event('error'))
+      }
+      return delayed as unknown as IDBRequest
+    }
+
+    try {
+      const exportPromise = repository.exportBackup()
+      await Promise.resolve()
+      const deletePromise = repository.deleteIndividual(individual.id)
+      releaseIndividuals?.()
+
+      const exported = await exportPromise
+      await deletePromise
+
+      const exportedIndividual = exported.individuals.find((entry) => entry.id === individual.id)
+      const exportedParty = exported.parties.find((entry) => entry.id === 'party-main')
+      const referenced = exportedParty?.slots.includes(individual.id) ?? false
+
+      if (exportedIndividual) {
+        expect(referenced).toBe(true)
+      } else {
+        expect(referenced).toBe(false)
+      }
+    } finally {
+      IDBObjectStore.prototype.getAll = originalGetAll
+    }
   })
 })

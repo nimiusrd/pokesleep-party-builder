@@ -305,7 +305,8 @@ a {
 .editor-block,
 .compare-block,
 .picker-block,
-.summary-block {
+.summary-block,
+.backup-block {
   margin-top: 16px;
   padding-top: 12px;
   border-top: 1px solid #eadfcd;
