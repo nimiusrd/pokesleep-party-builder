@@ -1,0 +1,102 @@
+import { describe, expect, it } from 'vitest'
+import observations from '../data/main-skill-observations.json'
+import { MAIN_SKILL_MASTER, MAIN_SKILLS } from './dictionaries.ts'
+import { extractDetail } from './extractDetail.ts'
+import { correctMainSkill, identifyMainSkill } from './mainSkill.ts'
+import type { OcrBox } from './types.ts'
+
+function box(text: string, x: number, y: number, width = 80, height = 24, score = 0.95): OcrBox {
+  return { text, score, x, y, width, height }
+}
+
+describe('main skill identification', () => {
+  it('keeps a master skill name when the input already matches', () => {
+    expect(identifyMainSkill('食材セレクトS')).toBe('食材セレクトS')
+    expect(identifyMainSkill('プラス')).toBe('プラス')
+    expect(identifyMainSkill('マイナス')).toBe('マイナス')
+    expect(identifyMainSkill('エナジーチャージS(ゆめのかけら)')).toBe('エナジーチャージS(ゆめのかけら)')
+    expect(identifyMainSkill('エナジーチャージS(ゆめのかけら)')).toContain('(')
+    expect(identifyMainSkill('エナジーチャージS(ゆめのかけら)')).not.toContain('（')
+  })
+
+  it('uses the halfwidth parenthetical master skill when the full name is unmatched', () => {
+    expect(identifyMainSkill('かいりきバサミ(食材セレクトS)')).toBe('食材セレクトS')
+    expect(identifyMainSkill('ものまね(スキルコピー)')).toBe('スキルコピー')
+    expect(identifyMainSkill('へんしん(スキルコピー)')).toBe('スキルコピー')
+    expect(identifyMainSkill('きょううん(食材セレクトS)')).toBe('食材セレクトS')
+    expect(identifyMainSkill('ビルドアップ(料理アシストS)')).toBe('料理アシストS')
+    expect(identifyMainSkill('プレゼント(食材ゲットS)')).toBe('食材ゲットS')
+    expect(identifyMainSkill('プラス(食材ゲットS)')).toBe('食材ゲットS')
+    expect(identifyMainSkill('マイナス(料理パワーアップS)')).toBe('料理パワーアップS')
+    expect(identifyMainSkill('たくわえる(エナジーチャージS)')).toBe('エナジーチャージS')
+    expect(identifyMainSkill('みかづきのいのり(げんきオールS)')).toBe('げんきオールS')
+    expect(identifyMainSkill('ナイトメア(エナジーチャージM)')).toBe('エナジーチャージM')
+    expect(identifyMainSkill('ばけのかわ(きのみバースト)')).toBe('きのみバースト')
+  })
+
+  it('does not treat a unique skill name without parentheses as the parenthetical skill', () => {
+    expect(identifyMainSkill('かいりきバサミ')).toBe('かいりきバサミ')
+    expect(identifyMainSkill('かいりきバサミ')).not.toBe('食材セレクトS')
+    expect(identifyMainSkill('きょううん')).toBe('きょううん')
+    expect(identifyMainSkill('プラス')).not.toBe('食材ゲットS')
+    expect(identifyMainSkill('マイナス')).not.toBe('料理パワーアップS')
+  })
+
+  it('does not convert a non-skill parenthetical into that inner text', () => {
+    expect(identifyMainSkill('おてつだいブースト(でんき)')).toBe('おてつだいブースト')
+    expect(identifyMainSkill('おてつだいブースト(でんき)')).not.toBe('でんき')
+    expect(identifyMainSkill('おてつだいブースト(ほのお)')).toBe('おてつだいブースト')
+    expect(identifyMainSkill('おてつだいブースト(みず)')).toBe('おてつだいブースト')
+  })
+
+  it('leaves unmatched names unchanged and keeps halfwidth parentheses', () => {
+    expect(identifyMainSkill('未知スキル(未確認)')).toBe('未知スキル(未確認)')
+    expect(identifyMainSkill('かいりきバサミ(食材セレクトS)')).not.toMatch(/[（）]/)
+    expect(MAIN_SKILL_MASTER).not.toContain('かいりきバサミ')
+    expect(MAIN_SKILL_MASTER).not.toContain('きょううん')
+    expect(MAIN_SKILLS).toContain('かいりきバサミ')
+  })
+
+  it('does not rewrite observation screen labels', () => {
+    expect(observations.some((row) => row.mainSkill === 'かいりきバサミ(食材セレクトS)')).toBe(true)
+    expect(observations.some((row) => row.mainSkill === 'おてつだいブースト(でんき)')).toBe(true)
+    expect(observations.every((row) => !/[（）]/.test(row.mainSkill))).toBe(true)
+  })
+})
+
+describe('main skill OCR correction', () => {
+  it('corrects a parenthetical unique name to the master skill', () => {
+    expect(correctMainSkill('かいりきバサミ(食材セレクトS)')).toEqual({
+      raw: 'かいりきバサミ(食材セレクトS)',
+      value: '食材セレクトS',
+      corrected: true,
+    })
+    expect(correctMainSkill('エナジーチャージS(ゆめのかけら)')).toEqual({
+      raw: 'エナジーチャージS(ゆめのかけら)',
+      value: 'エナジーチャージS(ゆめのかけら)',
+      corrected: false,
+    })
+  })
+
+  it('reads a parenthetical unique skill as the master skill on the detail screen', () => {
+    const size = { width: 1206, height: 2622 }
+    const uniqueWithClass = extractDetail(
+      [box('メインスキル', 160, 1200, 140), box('かいりきバサミ(食材セレクトS)', 320, 1200, 280)],
+      size,
+    )
+    const uniqueOnly = extractDetail(
+      [box('メインスキル', 160, 1200, 140), box('かいりきバサミ', 320, 1200, 180)],
+      size,
+    )
+    const boost = extractDetail(
+      [box('メインスキル', 160, 1200, 140), box('おてつだいブースト(でんき)', 320, 1200, 260)],
+      size,
+    )
+
+    expect(uniqueWithClass.mainSkill.raw).toBe('かいりきバサミ(食材セレクトS)')
+    expect(uniqueWithClass.mainSkill.value).toBe('食材セレクトS')
+    expect(uniqueOnly.mainSkill.value).toBe('かいりきバサミ')
+    expect(boost.mainSkill.value).toBe('おてつだいブースト')
+    expect(boost.mainSkill.value).not.toBe('でんき')
+  })
+})

@@ -1,5 +1,6 @@
 import { MAIN_SKILLS, NATURES, SPECIES, SUBSKILLS } from './dictionaries.ts'
 import { correctAgainstDictionary, suggestSpecies } from './correct.ts'
+import { correctMainSkill, isIdentifiedMainSkill } from './mainSkill.ts'
 import {
   numberField,
   reviewIfLowScore,
@@ -76,6 +77,41 @@ function findByDictionary(boxes: OcrBox[], dictionary: readonly string[]): OcrBo
     }
   }
   return null
+}
+
+function findMainSkillBox(boxes: OcrBox[]): OcrBox | null {
+  const labeled = findLabeledValue(boxes, ['メインスキル'])
+  if (labeled) {
+    return labeled
+  }
+
+  const ordered = sortReadingOrder(boxes)
+  for (const box of ordered) {
+    if (isIdentifiedMainSkill(box.text)) {
+      return box
+    }
+    const correction = correctMainSkill(box.text, { allowExtraChar: true })
+    if (correction.corrected || isIdentifiedMainSkill(correction.value)) {
+      return box
+    }
+  }
+  return findByDictionary(boxes, MAIN_SKILLS)
+}
+
+function correctedMainSkill(box: OcrBox | null): ExtractedText {
+  if (!box) {
+    return unreadText()
+  }
+  if (looksLikeIconOnly(box.text)) {
+    return textField(box.text, null, 'needs-review', box.score)
+  }
+  const correction = correctMainSkill(box.text, { allowExtraChar: true })
+  const status = correction.corrected
+    ? 'corrected'
+    : isIdentifiedMainSkill(correction.value)
+      ? reviewIfLowScore(box.score, 'ok')
+      : 'needs-review'
+  return textField(box.text, correction.value, status, box.score)
 }
 
 function findName(boxes: OcrBox[], size: ImageSize): OcrBox | null {
@@ -309,7 +345,7 @@ export function extractDetail(boxes: OcrBox[], size: ImageSize): DetailExtractio
   const levelBox = findLevel(boxes)
   const spBox = findSp(boxes)
   const natureBox = findLabeledValue(boxes, ['性格']) ?? findByDictionary(boxes, NATURES)
-  const skillBox = findLabeledValue(boxes, ['メインスキル']) ?? findByDictionary(boxes, MAIN_SKILLS)
+  const skillBox = findMainSkillBox(boxes)
   const quantities = findIngredientQuantityBoxes(boxes, size)
 
   const levelValue = parseLevel(levelBox?.text ?? null)
@@ -338,7 +374,7 @@ export function extractDetail(boxes: OcrBox[], size: ImageSize): DetailExtractio
         )
       : unreadNumber(),
     nature: correctedText(natureBox, NATURES, { ignoreDakuten: true }),
-    mainSkill: correctedText(skillBox, MAIN_SKILLS, { allowExtraChar: true }),
+    mainSkill: correctedMainSkill(skillBox),
     mainSkillLevel: findMainSkillLevel(boxes, skillBox),
     ingredients: [
       extractIngredient(quantities[0]),
