@@ -1,3 +1,9 @@
+import {
+  BackupError,
+  createBackupDocument,
+  parseBackupValue,
+  type BackupDocument,
+} from '../domain/backup.ts'
 import { createIndividual, normalizeIndividual } from '../domain/individual.ts'
 import {
   clearIndividualFromParties,
@@ -28,6 +34,8 @@ export type AppRepository = {
   saveParty: (party: Party) => Promise<Party>
   saveImportedParty: (input: ImportedPartyInput) => Promise<Party>
   deleteParty: (id: string) => Promise<void>
+  exportBackup: () => Promise<BackupDocument>
+  replaceAll: (document: BackupDocument) => Promise<void>
 }
 
 export type ImportedPartySlot =
@@ -294,6 +302,60 @@ export function createIndexedDbRepository(): AppRepository {
         await transactionDone(transaction)
       } catch (error) {
         throw toStorageError(error, '編成を削除できませんでした。')
+      }
+    },
+
+    async exportBackup() {
+      try {
+        const db = await openAppDatabase()
+        const individuals = await readAllIndividuals(db)
+        const parties = await readAllParties(db)
+        return createBackupDocument(
+          individuals.sort((left, right) => left.id.localeCompare(right.id)),
+          parties.sort((left, right) => left.id.localeCompare(right.id)),
+        )
+      } catch (error) {
+        if (error instanceof BackupError) {
+          throw new StorageError(error.message, error)
+        }
+        throw toStorageError(error, 'バックアップを書き出せませんでした。')
+      }
+    },
+
+    async replaceAll(document) {
+      let parsed: BackupDocument
+      try {
+        parsed = parseBackupValue(document)
+      } catch (error) {
+        if (error instanceof BackupError) {
+          throw new StorageError(error.message, error)
+        }
+        throw toStorageError(error, 'バックアップを復元できませんでした。')
+      }
+
+      try {
+        const db = await openAppDatabase()
+        const transaction = db.transaction([INDIVIDUAL_STORE, PARTY_STORE], 'readwrite')
+        const individualStore = transaction.objectStore(INDIVIDUAL_STORE)
+        const partyStore = transaction.objectStore(PARTY_STORE)
+
+        try {
+          individualStore.clear()
+          partyStore.clear()
+          for (const individual of parsed.individuals) {
+            individualStore.put(individual)
+          }
+          for (const party of parsed.parties) {
+            partyStore.put(party)
+          }
+        } catch (error) {
+          transaction.abort()
+          throw error
+        }
+
+        await transactionDone(transaction)
+      } catch (error) {
+        throw toStorageError(error, 'バックアップを復元できませんでした。')
       }
     },
   }

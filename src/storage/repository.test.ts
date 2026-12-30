@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
+import { parseBackupText, serializeBackup } from '../domain/backup.ts'
 import { createEmptyDraft } from '../domain/individual.ts'
 import { createParty } from '../domain/party.ts'
 import { SCHEMA_VERSION } from '../domain/types.ts'
@@ -193,5 +194,115 @@ describe('IndexedDB repository', () => {
     ).rejects.toThrow('同じ個体は複数の枠に置けません。')
 
     expect(await repository.listParties()).toEqual([])
+  })
+
+  it('exports and restores Japanese names, same-species individuals, empty slots, and shared references', async () => {
+    const source = createIndexedDbRepository()
+    const first = await source.createIndividual({
+      ...createEmptyDraft(),
+      species: 'ピカチュウ',
+      nickname: 'あさ',
+      level: 12,
+    })
+    const second = await source.createIndividual({
+      ...createEmptyDraft(),
+      species: 'ピカチュウ',
+      nickname: 'よる',
+      level: 18,
+    })
+    await source.saveParty(createParty('本編成', [first.id, second.id, null, null, null], 'party-main'))
+    await source.saveParty(createParty('別案', [first.id, null, second.id, null, null], 'party-alt'))
+
+    const exported = serializeBackup(await source.exportBackup())
+    expect(exported).toContain('ピカチュウ')
+    expect(exported).not.toMatch(/ocrRawText|rawText|imageData|screenshot/i)
+
+    await deleteAppDatabase()
+    const target = createIndexedDbRepository()
+    await target.replaceAll(parseBackupText(exported))
+
+    const individuals = await target.listIndividuals()
+    expect(individuals).toHaveLength(2)
+    expect(individuals.map((individual) => individual.nickname).sort()).toEqual(['あさ', 'よる'])
+    expect(individuals.every((individual) => individual.species === 'ピカチュウ')).toBe(true)
+    expect(new Set(individuals.map((individual) => individual.id)).size).toBe(2)
+
+    const parties = await target.listParties()
+    expect(parties.find((party) => party.id === 'party-main')?.slots).toEqual([
+      first.id,
+      second.id,
+      null,
+      null,
+      null,
+    ])
+    expect(parties.find((party) => party.id === 'party-alt')?.slots).toEqual([
+      first.id,
+      null,
+      second.id,
+      null,
+      null,
+    ])
+  })
+
+  it('keeps existing data when replaceAll receives invalid backup data', async () => {
+    const repository = createIndexedDbRepository()
+    const existing = await repository.createIndividual({
+      ...createEmptyDraft(),
+      species: 'カビゴン',
+      nickname: 'のこす',
+    })
+    const exported = await repository.exportBackup()
+
+    await expect(
+      repository.replaceAll({
+        ...exported,
+        individuals: [
+          ...exported.individuals,
+          { ...exported.individuals[0]!, id: exported.individuals[0]!.id },
+        ],
+      }),
+    ).rejects.toThrow('個体IDが重複しています。')
+
+    expect(await repository.getIndividual(existing.id)).toMatchObject({ nickname: 'のこす' })
+    expect(await repository.listIndividuals()).toHaveLength(1)
+  })
+
+  it('rolls back replaceAll when a write fails mid-transaction', async () => {
+    const repository = createIndexedDbRepository()
+    const existing = await repository.createIndividual({
+      ...createEmptyDraft(),
+      species: 'ゼニガメ',
+      nickname: 'のこす',
+    })
+    await repository.saveParty(createParty('残す編成', [existing.id, null, null, null, null], 'keep-party'))
+    const incoming = await repository.exportBackup()
+    const replacement = {
+      ...incoming,
+      individuals: incoming.individuals.map((individual) => ({
+        ...individual,
+        nickname: 'おきかえ',
+      })),
+    }
+
+    const originalPut = IDBObjectStore.prototype.put
+    let puts = 0
+    IDBObjectStore.prototype.put = function putWithFailure(...args) {
+      puts += 1
+      if (puts > 1) {
+        throw new Error('disk full')
+      }
+      return originalPut.apply(this, args)
+    }
+
+    try {
+      await expect(repository.replaceAll(replacement)).rejects.toThrow(
+        'バックアップを復元できませんでした。',
+      )
+    } finally {
+      IDBObjectStore.prototype.put = originalPut
+    }
+
+    expect(await repository.getIndividual(existing.id)).toMatchObject({ nickname: 'のこす' })
+    expect((await repository.getParty('keep-party'))?.name).toBe('残す編成')
   })
 })
