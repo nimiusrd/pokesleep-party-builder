@@ -9,6 +9,7 @@ import {
   mergeIngredientDictionaries,
   planIngredientCrops,
 } from './ingredientIcon.ts'
+import { replaceBandBoxes } from './geometry.ts'
 import { cropCanvas, discardCanvas, discardLoadedImage, loadImageFile, type LoadedImage } from './imageIo.ts'
 import { recognizeImage } from './engine.ts'
 import type {
@@ -142,10 +143,13 @@ export async function recognizeScreenshot(
       const bandOcr = await recognizeImage(ingredientBand, options)
       elapsedMs += bandOcr.elapsedMs
       const offsetY = Math.floor(loaded.canvas.height * 0.28)
-      detailBoxes = [
-        ...ocr.boxes,
-        ...bandOcr.boxes.map((box) => ({ ...box, y: box.y + offsetY })),
-      ]
+      const bandBottom = offsetY + ingredientBand.height
+      detailBoxes = replaceBandBoxes(
+        ocr.boxes,
+        bandOcr.boxes.map((box) => ({ ...box, y: box.y + offsetY })),
+        offsetY,
+        bandBottom,
+      )
     } finally {
       discardCanvas(ingredientBand)
     }

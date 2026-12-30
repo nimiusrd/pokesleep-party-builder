@@ -18,7 +18,7 @@ export type OcrEngineResult = {
   elapsedMs: number
 }
 
-type PaddleOcrLike = {
+export type PaddleOcrLike = {
   predict: (input: unknown) => Promise<
     Array<{
       image: ImageSize
@@ -32,6 +32,7 @@ type PaddleOcrLike = {
 
 let enginePromise: Promise<PaddleOcrLike> | null = null
 let engineBackend: 'auto' | 'wasm' = 'auto'
+let engineFactory: (backend: 'auto' | 'wasm') => Promise<PaddleOcrLike> = createEngine
 
 async function createEngine(backend: 'auto' | 'wasm'): Promise<PaddleOcrLike> {
   const { PaddleOCR } = await import('@paddleocr/paddleocr-js')
@@ -55,6 +56,12 @@ async function createEngine(backend: 'auto' | 'wasm'): Promise<PaddleOcrLike> {
   return engine as PaddleOcrLike
 }
 
+export function setOcrEngineFactoryForTests(
+  factory: ((backend: 'auto' | 'wasm') => Promise<PaddleOcrLike>) | null,
+): void {
+  engineFactory = factory ?? createEngine
+}
+
 export async function getOcrEngine(backend: 'auto' | 'wasm' = 'auto'): Promise<PaddleOcrLike> {
   if (!enginePromise || engineBackend !== backend) {
     if (enginePromise) {
@@ -62,13 +69,29 @@ export async function getOcrEngine(backend: 'auto' | 'wasm' = 'auto'): Promise<P
       await previous?.dispose()
     }
     engineBackend = backend
-    enginePromise = createEngine(backend)
+    const pending = engineFactory(backend)
+    enginePromise = pending
+    try {
+      return await pending
+    } catch (error) {
+      if (enginePromise === pending) {
+        enginePromise = null
+      }
+      throw error
+    }
   }
-  return enginePromise
+
+  try {
+    return await enginePromise
+  } catch (error) {
+    enginePromise = null
+    throw error
+  }
 }
 
 export async function resetOcrEngine(): Promise<void> {
   if (!enginePromise) {
+    engineFactory = createEngine
     return
   }
   const current = enginePromise

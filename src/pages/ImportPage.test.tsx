@@ -111,4 +111,23 @@ describe('Import page', () => {
       expect(individuals[0]?.nickname).toBe('て入力')
     })
   })
+
+  it('does not leave created individuals when a later party slot fails validation', async () => {
+    const user = userEvent.setup()
+    recognizeScreenshot.mockResolvedValue(partyResult())
+    const repository = createIndexedDbRepository()
+    renderImport()
+
+    const file = new File(['synthetic'], 'party.png', { type: 'image/png' })
+    await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), file)
+    expect(await screen.findByDisplayValue('ピカチュウ')).toBeInTheDocument()
+
+    const saveMethods = screen.getAllByLabelText('保存方法')
+    await user.selectOptions(saveMethods[2], 'link')
+    await user.click(screen.getByRole('button', { name: '保存' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('3枠で紐付ける個体を選んでください。')
+    expect(await repository.listIndividuals()).toHaveLength(0)
+    expect(await repository.listParties()).toHaveLength(0)
+  })
 })

@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createEmptyDraft, displayName, displaySpecies, shortId } from '../domain/individual.ts'
 import { blankToNull, parseOptionalNumber } from '../domain/text.ts'
-import type { Individual, IndividualDraft, PartySlots } from '../domain/types.ts'
+import type { Individual, IndividualDraft } from '../domain/types.ts'
+import type { ImportedPartySlot } from '../storage/repository.ts'
 import { rememberIngredientFeature } from '../ocr/featureStore.ts'
 import { recognizeScreenshot, type RecognitionOutput } from '../ocr/pipeline.ts'
 import type { DetailExtraction, FieldStatus, PartyExtraction, ScreenKind } from '../ocr/types.ts'
@@ -308,30 +309,30 @@ export function ImportPage() {
     setSaving(true)
     setSaveError(null)
     try {
-      const slotIds: PartySlots = [null, null, null, null, null]
-      for (const [index, slot] of partySlots.entries()) {
+      const slots = partySlots.map((slot, index) => {
         if (slot.action === 'empty') {
-          slotIds[index] = null
-          continue
+          return { type: 'empty' } satisfies ImportedPartySlot
         }
         if (slot.action === 'link') {
           if (!slot.linkedId) {
             throw new Error(`${index + 1}枠で紐付ける個体を選んでください。`)
           }
-          slotIds[index] = slot.linkedId
-          continue
+          return { type: 'link', id: slot.linkedId } satisfies ImportedPartySlot
         }
-        const created = await storage.createIndividual({
-          ...createEmptyDraft(),
-          nickname: blankToNull(slot.displayName),
-          level: parseOptionalNumber(slot.level),
-        })
-        slotIds[index] = created.id
-      }
-      await storage.saveParty({
+        return {
+          type: 'create',
+          draft: {
+            ...createEmptyDraft(),
+            nickname: blankToNull(slot.displayName),
+            level: parseOptionalNumber(slot.level),
+          },
+        } satisfies ImportedPartySlot
+      }) as [ImportedPartySlot, ImportedPartySlot, ImportedPartySlot, ImportedPartySlot, ImportedPartySlot]
+
+      await storage.saveImportedParty({
         id: crypto.randomUUID(),
         name: partyName,
-        slots: slotIds,
+        slots,
       })
       onCancel()
       setMessage('編成を保存しました。')

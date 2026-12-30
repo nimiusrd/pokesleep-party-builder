@@ -136,4 +136,28 @@ describe('IndexedDB repository', () => {
 
     expect(results.some((result) => result.status === 'fulfilled')).toBe(true)
   })
+
+  it('does not persist imported individuals when a later party slot is invalid', async () => {
+    const repository = createIndexedDbRepository()
+
+    await expect(
+      repository.saveImportedParty({
+        id: 'party-import',
+        name: '取り込み',
+        slots: [
+          {
+            type: 'create',
+            draft: { ...createEmptyDraft(), nickname: 'さき', level: 10 },
+          },
+          { type: 'link', id: 'missing-id' },
+          { type: 'empty' },
+          { type: 'empty' },
+          { type: 'empty' },
+        ],
+      }),
+    ).rejects.toThrow('紐付ける個体が見つかりません。')
+
+    expect(await repository.listIndividuals()).toEqual([])
+    expect(await repository.listParties()).toEqual([])
+  })
 })

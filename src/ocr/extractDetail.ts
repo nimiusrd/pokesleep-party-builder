@@ -7,7 +7,7 @@ import {
   unreadNumber,
   unreadText,
 } from './fields.ts'
-import { boxCenter, sameRow, sortReadingOrder } from './geometry.ts'
+import { boxCenter, clusterBoxesBySharedY, dedupeOverlappingBoxes, sameRow, sortReadingOrder } from './geometry.ts'
 import { isLevelToken, isSpToken, parseIngredientCount, parseLevel, parseSkillLevel, parseSp } from './numbers.ts'
 import { looksLikeIconOnly, normalizeOcrText } from './normalize.ts'
 import type { DetailExtraction, ExtractedNumber, ExtractedText, ImageSize, IngredientDraft, OcrBox } from './types.ts'
@@ -119,7 +119,7 @@ function findMainSkillLevel(boxes: OcrBox[], skillBox: OcrBox | null): Extracted
 }
 
 export function findIngredientQuantityBoxes(boxes: OcrBox[], size: ImageSize): Array<OcrBox | null> {
-  const quantityBoxes = boxes.filter((box) => {
+  const quantityBoxes = dedupeOverlappingBoxes(boxes).filter((box) => {
     const count = parseIngredientCount(box.text)
     const text = box.text.normalize('NFKC').replace(/\s+/g, '')
     const looksLikeQuantity = /^[x×]?[\dlL]{1,2}$/.test(text)
@@ -130,15 +130,8 @@ export function findIngredientQuantityBoxes(boxes: OcrBox[], size: ImageSize): A
     return [null, null, null]
   }
 
-  const rows = new Map<number, OcrBox[]>()
-  for (const box of quantityBoxes) {
-    const key = Math.round(boxCenter(box).y / Math.max(box.height, 1))
-    const row = rows.get(key) ?? []
-    row.push(box)
-    rows.set(key, row)
-  }
-
-  const bestRow = [...rows.values()].sort((left, right) => right.length - left.length)[0] ?? []
+  const rows = clusterBoxesBySharedY(quantityBoxes)
+  const bestRow = [...rows].sort((left, right) => right.length - left.length)[0] ?? []
   const ordered = [...bestRow].sort((left, right) => left.x - right.x).slice(0, 3)
   return [ordered[0] ?? null, ordered[1] ?? null, ordered[2] ?? null]
 }

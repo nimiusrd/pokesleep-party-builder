@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { extractDetail } from './extractDetail.ts'
+import { extractDetail, findIngredientQuantityBoxes } from './extractDetail.ts'
+import { replaceBandBoxes } from './geometry.ts'
 import { extractParty } from './extractParty.ts'
 import { extractIngredientFeature, matchIngredientFeature } from './ingredientIcon.ts'
 import { parseIngredientCount } from './numbers.ts'
@@ -92,6 +93,36 @@ describe('synthetic detail extraction', () => {
     expect(result.subskills[0].value).toBe('ゆめのかけらボーナス')
     expect(result.subskills[0].status).toBe('corrected')
     expect(result.subskills[1].value).toBe('きのみの数S')
+  })
+
+  it('keeps three quantity slots when box heights differ slightly', () => {
+    const size = { width: 1206, height: 2622 }
+    const boxes = [
+      box('x2', 560, 980, 40, 24),
+      box('x1', 760, 980, 40, 25),
+      box('x4', 960, 980, 40, 26),
+    ]
+    expect(findIngredientQuantityBoxes(boxes, size).map((item) => item?.text ?? null)).toEqual([
+      'x2',
+      'x1',
+      'x4',
+    ])
+    expect(extractDetail(boxes, size).ingredients.map((slot) => slot.count.value)).toEqual([2, 1, 4])
+  })
+
+  it('does not shift quantity slots when the same detections appear twice', () => {
+    const size = { width: 1206, height: 2622 }
+    const boxes = [
+      box('x2', 560, 980, 40, 24),
+      box('x1', 760, 980, 40, 24),
+      box('x4', 960, 980, 40, 24),
+      box('x2', 561, 981, 40, 24, 0.9),
+      box('x1', 761, 981, 40, 24, 0.9),
+      box('x4', 961, 981, 40, 24, 0.9),
+    ]
+    const merged = replaceBandBoxes(boxes.slice(0, 3), boxes.slice(3), 900, 1100)
+    expect(extractDetail(merged, size).ingredients.map((slot) => slot.count.value)).toEqual([2, 1, 4])
+    expect(extractDetail(boxes, size).ingredients.map((slot) => slot.count.value)).toEqual([2, 1, 4])
   })
 
   it('does not replace a free nickname with a species name', () => {
