@@ -421,6 +421,14 @@ export function ImportPage() {
 
   const canRetry = state === 'error' && fileRef.current != null
 
+  async function refreshIndividualsAfterSave() {
+    try {
+      setIndividuals(await storage.listIndividuals())
+    } catch {
+      // 書き込みは完了済み。再読込の失敗で保存済みフォームを残さない。
+    }
+  }
+
   async function processFile(file: File, screenKind: ScreenKind) {
     if (savingRef.current) {
       return
@@ -548,11 +556,11 @@ export function ImportPage() {
         name: partyName,
         slots,
       })
+      await refreshIndividualsAfterSave()
       if (generation === generationRef.current) {
         onCancel()
         setMessage('編成を保存しました。')
       }
-      setIndividuals(await storage.listIndividuals())
     } catch (error) {
       setSaveError(error instanceof Error ? error.message : '編成を保存できませんでした。')
     } finally {
@@ -597,11 +605,11 @@ export function ImportPage() {
         // 個体保存は完了済み。特徴量学習の失敗で再作成させない。
       }
 
+      await refreshIndividualsAfterSave()
       if (generation === generationRef.current) {
         onCancel()
         setMessage('個体を保存しました。')
       }
-      setIndividuals(await storage.listIndividuals())
     } catch (error) {
       setSaveError(error instanceof Error ? error.message : '個体を保存できませんでした。')
     } finally {
