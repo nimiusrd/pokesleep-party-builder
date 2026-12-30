@@ -1,211 +1,38 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { createEmptyDraft, displayName, displaySpecies, shortId } from '../domain/individual.ts'
-import { blankToNull, numberToInput, parseOptionalNumber, textToInput } from '../domain/text.ts'
-import type { Individual, IndividualDraft } from '../domain/types.ts'
-import type { ImportedPartySlot } from '../storage/repository.ts'
-import { rememberIngredientFeature } from '../ocr/featureStore.ts'
-import { recognizeScreenshot, type RecognitionOutput } from '../ocr/pipeline.ts'
+import type { Individual } from '../domain/types.ts'
 import { matchMainSkillAgainstMaster } from '../ocr/matchMainSkill.ts'
-import type { DetailExtraction, FieldStatus, PartyExtraction, ScreenKind } from '../ocr/types.ts'
+import { recognizeScreenshot } from '../ocr/pipeline.ts'
+import type { ScreenKind } from '../ocr/types.ts'
 import { useStorage } from '../storage/StorageContext.tsx'
+import {
+  applyLinkedIndividual,
+  clearLinkedAutofill,
+  individualOptionLabel,
+  similarIndividuals,
+  statusLabel,
+  type DetailForm,
+  type PartySlotForm,
+} from './importForms.ts'
+import {
+  applyManualReview,
+  clearQueueFiles,
+  confirmItem,
+  createQueueItems,
+  findIndividualUpdateConflicts,
+  itemStatusLabel,
+  processQueueSequentially,
+  progressSummary,
+  releaseSettledFiles,
+  requeueItem,
+  saveQueueItem,
+  savableItems,
+  screenKindLabel,
+  skipItem,
+  unconfirmItem,
+  type ImportQueueItem,
+} from './importQueue.ts'
 
 type ProcessState = 'idle' | 'running' | 'review' | 'error'
-
-type PartySlotForm = {
-  occupancy: 'filled' | 'empty' | 'unread'
-  displayName: string
-  level: string
-  action: 'create' | 'link' | 'empty'
-  linkedId: string
-  rawName: string | null
-  nameStatus: FieldStatus
-  rawLevel: string | null
-  levelStatus: FieldStatus
-}
-
-type DetailForm = {
-  species: string
-  form: string
-  nickname: string
-  level: string
-  sp: string
-  type: string
-  specialty: string
-  nature: string
-  ingredientNames: [string, string, string]
-  ingredientCounts: [string, string, string]
-  ingredientCandidates: [string | null, string | null, string | null]
-  mainSkill: string
-  mainSkillLevel: string
-  ocrMainSkillRaw: string | null
-  ocrMainSkillValue: string | null
-  subskills: string[]
-  action: 'create' | 'link'
-  linkedId: string
-  notes: string[]
-}
-
-function statusLabel(status: FieldStatus): string {
-  if (status === 'corrected') {
-    return '補正候補'
-  }
-  if (status === 'needs-review') {
-    return '要確認'
-  }
-  if (status === 'unread') {
-    return '未検出'
-  }
-  if (status === 'empty') {
-    return '空き'
-  }
-  return '読取'
-}
-
-function partyFormsFromExtraction(extraction: PartyExtraction): PartySlotForm[] {
-  return extraction.slots.map((slot) => ({
-    occupancy: slot.occupancy,
-    displayName: slot.displayName.value ?? '',
-    level: slot.level.value == null ? '' : String(slot.level.value),
-    action: slot.occupancy === 'empty' ? 'empty' : 'create',
-    linkedId: '',
-    rawName: slot.displayName.raw,
-    nameStatus: slot.displayName.status,
-    rawLevel: slot.level.raw,
-    levelStatus: slot.level.status,
-  }))
-}
-
-function detailFormFromExtraction(extraction: DetailExtraction): DetailForm {
-  const notes: string[] = []
-  if (extraction.nature.status === 'corrected' && extraction.nature.raw) {
-    notes.push(`性格の読取「${extraction.nature.raw}」を「${extraction.nature.value}」の候補にしました。`)
-  }
-  extraction.subskills.forEach((slot, index) => {
-    if (slot.status === 'corrected' && slot.raw) {
-      notes.push(`サブスキル${index + 1}の読取「${slot.raw}」を「${slot.value}」の候補にしました。`)
-    }
-  })
-  extraction.ingredients.forEach((slot, index) => {
-    if (slot.candidate) {
-      notes.push(`食材${index + 1}の候補は「${slot.candidate}」です。確定前に確認してください。`)
-    } else {
-      notes.push(`食材${index + 1}はアイコンのみのため、種類は手入力してください。`)
-    }
-  })
-  if (extraction.speciesHint.value) {
-    notes.push(
-      `表示名が種族名と一致しています。ニックネームはそのまま残し、種族は必要なら手入力してください。`,
-    )
-  }
-
-  return {
-    species: '',
-    form: '',
-    nickname: extraction.nickname.value ?? '',
-    level: extraction.level.value == null ? '' : String(extraction.level.value),
-    sp: extraction.sp.value == null ? '' : String(extraction.sp.value),
-    type: '',
-    specialty: '',
-    nature: extraction.nature.value ?? '',
-    ingredientNames: ['', '', ''],
-    ingredientCounts: [
-      extraction.ingredients[0].count.value == null ? '' : String(extraction.ingredients[0].count.value),
-      extraction.ingredients[1].count.value == null ? '' : String(extraction.ingredients[1].count.value),
-      extraction.ingredients[2].count.value == null ? '' : String(extraction.ingredients[2].count.value),
-    ],
-    ingredientCandidates: [
-      extraction.ingredients[0].candidate,
-      extraction.ingredients[1].candidate,
-      extraction.ingredients[2].candidate,
-    ],
-    mainSkill: extraction.mainSkill.value ?? '',
-    mainSkillLevel: extraction.mainSkillLevel.value == null ? '' : String(extraction.mainSkillLevel.value),
-    ocrMainSkillRaw: extraction.mainSkill.raw,
-    ocrMainSkillValue: extraction.mainSkill.value,
-    subskills: extraction.subskills.map((slot) => slot.value ?? ''),
-    action: 'create',
-    linkedId: '',
-    notes,
-  }
-}
-
-function emptyDetailForm(): DetailForm {
-  return {
-    species: '',
-    form: '',
-    nickname: '',
-    level: '',
-    sp: '',
-    type: '',
-    specialty: '',
-    nature: '',
-    ingredientNames: ['', '', ''],
-    ingredientCounts: ['', '', ''],
-    ingredientCandidates: [null, null, null],
-    mainSkill: '',
-    mainSkillLevel: '',
-    ocrMainSkillRaw: null,
-    ocrMainSkillValue: null,
-    subskills: ['', '', '', '', ''],
-    action: 'create',
-    linkedId: '',
-    notes: ['読み取りに失敗したため、手入力で続けられます。'],
-  }
-}
-
-function emptyPartyForms(): PartySlotForm[] {
-  return [0, 1, 2, 3, 4].map(() => ({
-    occupancy: 'unread',
-    displayName: '',
-    level: '',
-    action: 'create',
-    linkedId: '',
-    rawName: null,
-    nameStatus: 'unread',
-    rawLevel: null,
-    levelStatus: 'unread',
-  }))
-}
-
-function toDraft(form: DetailForm): IndividualDraft {
-  return {
-    ...createEmptyDraft(),
-    species: blankToNull(form.species),
-    form: blankToNull(form.form),
-    nickname: blankToNull(form.nickname),
-    level: parseOptionalNumber(form.level),
-    sp: parseOptionalNumber(form.sp),
-    type: blankToNull(form.type),
-    specialty: blankToNull(form.specialty),
-    nature: blankToNull(form.nature),
-    ingredients: [
-      { name: blankToNull(form.ingredientNames[0]), count: parseOptionalNumber(form.ingredientCounts[0]) },
-      { name: blankToNull(form.ingredientNames[1]), count: parseOptionalNumber(form.ingredientCounts[1]) },
-      { name: blankToNull(form.ingredientNames[2]), count: parseOptionalNumber(form.ingredientCounts[2]) },
-    ],
-    mainSkill: blankToNull(form.mainSkill),
-    mainSkillLevel: parseOptionalNumber(form.mainSkillLevel),
-    subskills: createEmptyDraft().subskills.map((slot, index) => ({
-      unlockLevel: slot.unlockLevel,
-      name: blankToNull(form.subskills[index] ?? ''),
-    })),
-  }
-}
-
-function similarIndividuals(individuals: Individual[], name: string, level: string): Individual[] {
-  const normalized = name.trim()
-  const parsedLevel = level.trim() === '' ? null : Number(level)
-  return individuals.filter((individual) => {
-    const names = [individual.nickname, individual.species].filter(Boolean)
-    const nameMatch = normalized !== '' && names.includes(normalized)
-    const levelMatch = parsedLevel != null && individual.level === parsedLevel
-    return nameMatch || (normalized !== '' && levelMatch)
-  })
-}
-
-function individualOptionLabel(individual: Individual): string {
-  return `${displayName(individual)} / ${displaySpecies(individual)} / ${shortId(individual.id)}`
-}
 
 function IndividualSelectOptions({
   individuals,
@@ -251,167 +78,31 @@ function IndividualSelectOptions({
   )
 }
 
-function pickLinkedText(
-  current: string,
-  baseline: string,
-  previousExisting: string | null | undefined,
-  nextExisting: string | null | undefined,
-): string {
-  if (baseline.trim() !== '') {
-    return current
-  }
-  if (current.trim() !== '' && current !== (previousExisting ?? '')) {
-    return current
-  }
-  return textToInput(nextExisting ?? null)
-}
-
-function applyLinkedIndividual(
-  form: DetailForm,
-  baseline: DetailForm,
-  existing: Individual,
-  previous: Individual | null,
-): DetailForm {
-  return {
-    ...form,
-    action: 'link',
-    linkedId: existing.id,
-    species: pickLinkedText(form.species, baseline.species, previous?.species, existing.species),
-    form: pickLinkedText(form.form, baseline.form, previous?.form, existing.form),
-    nickname: pickLinkedText(form.nickname, baseline.nickname, previous?.nickname, existing.nickname),
-    level: pickLinkedText(form.level, baseline.level, numberToInput(previous?.level ?? null), numberToInput(existing.level)),
-    sp: pickLinkedText(form.sp, baseline.sp, numberToInput(previous?.sp ?? null), numberToInput(existing.sp)),
-    type: pickLinkedText(form.type, baseline.type, previous?.type, existing.type),
-    specialty: pickLinkedText(form.specialty, baseline.specialty, previous?.specialty, existing.specialty),
-    nature: pickLinkedText(form.nature, baseline.nature, previous?.nature, existing.nature),
-    ingredientNames: form.ingredientNames.map((name, index) =>
-      pickLinkedText(
-        name,
-        baseline.ingredientNames[index],
-        previous?.ingredients[index]?.name,
-        existing.ingredients[index]?.name,
-      ),
-    ) as DetailForm['ingredientNames'],
-    ingredientCounts: form.ingredientCounts.map((count, index) =>
-      pickLinkedText(
-        count,
-        baseline.ingredientCounts[index],
-        numberToInput(previous?.ingredients[index]?.count ?? null),
-        numberToInput(existing.ingredients[index]?.count ?? null),
-      ),
-    ) as DetailForm['ingredientCounts'],
-    mainSkill: pickLinkedText(form.mainSkill, baseline.mainSkill, previous?.mainSkill, existing.mainSkill),
-    mainSkillLevel: pickLinkedText(
-      form.mainSkillLevel,
-      baseline.mainSkillLevel,
-      numberToInput(previous?.mainSkillLevel ?? null),
-      numberToInput(existing.mainSkillLevel),
-    ),
-    subskills: form.subskills.map((name, index) =>
-      pickLinkedText(name, baseline.subskills[index] ?? '', previous?.subskills[index]?.name, existing.subskills[index]?.name),
-    ),
-  }
-}
-
-function restoreLinkedText(current: string, baseline: string, previousExisting: string | null | undefined): string {
-  if (baseline.trim() !== '') {
-    return current
-  }
-  if (current === (previousExisting ?? '')) {
-    return baseline
-  }
-  return current
-}
-
-function clearLinkedAutofill(form: DetailForm, baseline: DetailForm, previous: Individual | null): DetailForm {
-  if (!previous) {
-    return { ...form, linkedId: '' }
-  }
-
-  return {
-    ...form,
-    linkedId: '',
-    species: restoreLinkedText(form.species, baseline.species, previous.species),
-    form: restoreLinkedText(form.form, baseline.form, previous.form),
-    nickname: restoreLinkedText(form.nickname, baseline.nickname, previous.nickname),
-    level: restoreLinkedText(form.level, baseline.level, numberToInput(previous.level)),
-    sp: restoreLinkedText(form.sp, baseline.sp, numberToInput(previous.sp)),
-    type: restoreLinkedText(form.type, baseline.type, previous.type),
-    specialty: restoreLinkedText(form.specialty, baseline.specialty, previous.specialty),
-    nature: restoreLinkedText(form.nature, baseline.nature, previous.nature),
-    ingredientNames: form.ingredientNames.map((name, index) =>
-      restoreLinkedText(name, baseline.ingredientNames[index], previous.ingredients[index]?.name),
-    ) as DetailForm['ingredientNames'],
-    ingredientCounts: form.ingredientCounts.map((count, index) =>
-      restoreLinkedText(count, baseline.ingredientCounts[index], numberToInput(previous.ingredients[index]?.count ?? null)),
-    ) as DetailForm['ingredientCounts'],
-    mainSkill: restoreLinkedText(form.mainSkill, baseline.mainSkill, previous.mainSkill),
-    mainSkillLevel: restoreLinkedText(
-      form.mainSkillLevel,
-      baseline.mainSkillLevel,
-      numberToInput(previous.mainSkillLevel),
-    ),
-    subskills: form.subskills.map((name, index) =>
-      restoreLinkedText(name, baseline.subskills[index] ?? '', previous.subskills[index]?.name),
-    ),
-  }
-}
-
-function mergeLinkedDraft(existing: Individual, draft: IndividualDraft): IndividualDraft {
-  return {
-    species: draft.species ?? existing.species,
-    form: draft.form ?? existing.form,
-    nickname: draft.nickname ?? existing.nickname,
-    level: draft.level ?? existing.level,
-    sp: draft.sp ?? existing.sp,
-    type: draft.type ?? existing.type,
-    specialty: draft.specialty ?? existing.specialty,
-    nature: draft.nature ?? existing.nature,
-    ingredients: [
-      {
-        name: draft.ingredients[0].name ?? existing.ingredients[0].name,
-        count: draft.ingredients[0].count ?? existing.ingredients[0].count,
-      },
-      {
-        name: draft.ingredients[1].name ?? existing.ingredients[1].name,
-        count: draft.ingredients[1].count ?? existing.ingredients[1].count,
-      },
-      {
-        name: draft.ingredients[2].name ?? existing.ingredients[2].name,
-        count: draft.ingredients[2].count ?? existing.ingredients[2].count,
-      },
-    ],
-    mainSkill: draft.mainSkill ?? existing.mainSkill,
-    mainSkillLevel: draft.mainSkillLevel ?? existing.mainSkillLevel,
-    subskills: existing.subskills.map((slot, index) => ({
-      unlockLevel: slot.unlockLevel,
-      name: draft.subskills[index]?.name ?? slot.name,
-    })),
-  }
+function firstReviewableId(items: ImportQueueItem[]): string | null {
+  return items.find((item) => item.status === 'ready' || item.status === 'failed')?.id ?? items[0]?.id ?? null
 }
 
 export function ImportPage() {
   const storage = useStorage()
   const abortRef = useRef<AbortController | null>(null)
   const generationRef = useRef(0)
-  const fileRef = useRef<File | null>(null)
+  const filesRef = useRef<Map<string, File>>(new Map())
+  const itemsRef = useRef<ImportQueueItem[]>([])
+  const skippedRef = useRef<Set<string>>(new Set())
   const savingRef = useRef(false)
-  const detailBaselineRef = useRef<DetailForm | null>(null)
-  const lastLinkedRef = useRef<Individual | null>(null)
   const [kind, setKind] = useState<ScreenKind>('party')
-  const [fileName, setFileName] = useState('')
+  const [items, setItems] = useState<ImportQueueItem[]>([])
+  const [activeId, setActiveId] = useState<string | null>(null)
   const [state, setState] = useState<ProcessState>('idle')
-  const [message, setMessage] = useState('編成画面または個体詳細のPNG/JPEGを選んでください。画像は端末内で処理し、処理後に破棄します。')
+  const [message, setMessage] = useState(
+    '編成画面または個体詳細のPNG/JPEGを選んでください。複数枚も選べます。画像は端末内で処理し、処理後に破棄します。',
+  )
   const [individuals, setIndividuals] = useState<Individual[]>([])
-  const [partyName, setPartyName] = useState('取り込んだ編成')
-  const [partySlots, setPartySlots] = useState<PartySlotForm[] | null>(null)
-  const [detailForm, setDetailForm] = useState<DetailForm | null>(null)
-  const [features, setFeatures] = useState<Array<number[] | null>>([])
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
-  const [meta, setMeta] = useState<Pick<RecognitionOutput, 'backend' | 'elapsedMs' | 'width' | 'height'> | null>(
-    null,
-  )
+  const [conflictAcknowledged, setConflictAcknowledged] = useState(false)
+
+  itemsRef.current = items
 
   useEffect(() => {
     void storage.listIndividuals().then(setIndividuals).catch(() => {
@@ -419,7 +110,26 @@ export function ImportPage() {
     })
   }, [storage])
 
-  const canRetry = state === 'error' && fileRef.current != null
+  const activeItem = items.find((item) => item.id === activeId) ?? null
+  const fileName = items.length === 1 ? items[0]?.fileName ?? '' : activeItem?.fileName ?? ''
+  const partySlots = activeItem?.partySlots ?? null
+  const detailForm = activeItem?.detailForm ?? null
+  const meta = activeItem?.meta ?? null
+  const progress = progressSummary(items)
+  const failedCount = items.filter((item) => item.status === 'failed').length
+  const queuedCount = items.filter((item) => item.status === 'queued').length
+  const singleImage = items.length === 1
+  const conflicts = useMemo(() => findIndividualUpdateConflicts(items), [items])
+  const canRetry = state === 'error' && singleImage && activeItem != null && filesRef.current.has(activeItem.id)
+
+  function replaceItems(next: ImportQueueItem[]) {
+    itemsRef.current = next
+    setItems(next)
+  }
+
+  function updateItem(id: string, updater: (item: ImportQueueItem) => ImportQueueItem) {
+    replaceItems(itemsRef.current.map((item) => (item.id === id ? updater(item) : item)))
+  }
 
   async function refreshIndividualsAfterSave() {
     try {
@@ -429,7 +139,20 @@ export function ImportPage() {
     }
   }
 
-  async function processFile(file: File, screenKind: ScreenKind) {
+  function resetSession(nextMessage: string) {
+    abortRef.current?.abort()
+    generationRef.current += 1
+    clearQueueFiles(filesRef.current)
+    skippedRef.current = new Set()
+    replaceItems([])
+    setActiveId(null)
+    setSaveError(null)
+    setConflictAcknowledged(false)
+    setState('idle')
+    setMessage(nextMessage)
+  }
+
+  async function runQueue(mode: 'all-pending' | 'failed-only', sourceItems = itemsRef.current) {
     if (savingRef.current) {
       return
     }
@@ -438,180 +161,209 @@ export function ImportPage() {
     abortRef.current = controller
     const generation = generationRef.current + 1
     generationRef.current = generation
-    fileRef.current = file
-    setFileName(file.name)
     setState('running')
     setSaveError(null)
-    setPartySlots(null)
-    setDetailForm(null)
-    detailBaselineRef.current = null
-    lastLinkedRef.current = null
-    setFeatures([])
-    setMeta(null)
+    setConflictAcknowledged(false)
     setMessage('端末内で読み取っています…')
 
-    try {
-      const result = await recognizeScreenshot(file, screenKind, { signal: controller.signal })
-      if (generation !== generationRef.current) {
+    const processed = await processQueueSequentially({
+      items: sourceItems,
+      files: filesRef.current,
+      mode,
+      recognize: (file, screenKind, options) => recognizeScreenshot(file, screenKind, options),
+      signal: controller.signal,
+      isSkipped: (id) => skippedRef.current.has(id),
+      onItemStart: (item) => {
+        if (generation !== generationRef.current) {
+          return
+        }
+        updateItem(item.id, () => item)
+        setActiveId((current) => {
+          const currentItem = itemsRef.current.find((entry) => entry.id === current)
+          if (currentItem && (currentItem.status === 'ready' || currentItem.confirmed)) {
+            return current
+          }
+          return item.id
+        })
+        setMessage(
+          sourceItems.length > 1
+            ? `${item.order} / ${sourceItems.length} 枚目を端末内で読み取っています…`
+            : '端末内で読み取っています…',
+        )
+      },
+      onItemDone: (item) => {
+        if (generation !== generationRef.current) {
+          return
+        }
+        updateItem(item.id, () => item)
+      },
+    })
+
+    if (generation !== generationRef.current) {
+      return
+    }
+
+    replaceItems(processed)
+    releaseSettledFiles(filesRef.current, processed)
+
+    if (controller.signal.aborted) {
+      const kept = processed.some((item) => item.status === 'ready' || item.confirmed || item.status === 'saved')
+      if (!kept) {
+        resetSession(
+          sourceItems.length > 1
+            ? '読み取りを中止しました。保存データは変更していません。'
+            : '取り込みをキャンセルしました。保存データは変更していません。',
+        )
         return
-      }
-      setMeta({
-        backend: result.backend,
-        elapsedMs: result.elapsedMs,
-        width: result.width,
-        height: result.height,
-      })
-      setFeatures(result.features)
-      if (screenKind === 'party' && result.party) {
-        setPartySlots(partyFormsFromExtraction(result.party))
-      }
-      if (screenKind === 'detail' && result.detail) {
-        const nextForm = detailFormFromExtraction(result.detail)
-        detailBaselineRef.current = nextForm
-        lastLinkedRef.current = null
-        setDetailForm(nextForm)
       }
       setState('review')
-      setMessage('読み取り結果を確認し、必要な項目を直してから保存してください。')
-    } catch (error) {
-      if (generation !== generationRef.current) {
-        return
-      }
-      if (error instanceof DOMException && error.name === 'AbortError') {
-        setState('idle')
-        setMessage('読み取りを中止しました。')
-        return
-      }
-      setState('error')
-      setFeatures([])
-      setMessage(
-        error instanceof Error
-          ? `${error.message} 手入力で続けることもできます。`
-          : '読み取りに失敗しました。手入力で続けられます。',
-      )
+      setActiveId(firstReviewableId(processed))
+      setMessage('読み取りを中止しました。確認済みの編集は保持しています。保存データは変更していません。')
+      return
     }
+
+    const ready = processed.filter((item) => item.status === 'ready')
+    const failed = processed.filter((item) => item.status === 'failed')
+    setActiveId(firstReviewableId(processed))
+    if (ready.length === 0 && failed.length > 0 && processed.length === 1) {
+      setState('error')
+      setMessage(failed[0]?.error ?? '読み取りに失敗しました。手入力で続けられます。')
+      return
+    }
+    if (ready.length === 0 && failed.length > 0) {
+      setState('review')
+      setMessage('読み取りに失敗した画像があります。再試行するか、手入力やスキップで続けられます。')
+      return
+    }
+    setState(failed.length > 0 ? 'review' : 'review')
+    setMessage(
+      processed.length > 1
+        ? '画像ごとに結果を確認し、必要な項目を直してから確認済みにしてください。'
+        : '読み取り結果を確認し、必要な項目を直してから保存してください。',
+    )
+  }
+
+  function startBatch(files: File[]) {
+    if (savingRef.current || files.length === 0) {
+      return
+    }
+    const supported = files.filter((file) => file.type === 'image/png' || file.type === 'image/jpeg' || file.type === '')
+    if (supported.length === 0) {
+      setMessage('PNG または JPEG を選んでください。')
+      return
+    }
+    abortRef.current?.abort()
+    generationRef.current += 1
+    clearQueueFiles(filesRef.current)
+    skippedRef.current = new Set()
+    const nextItems = createQueueItems(supported, kind)
+    nextItems.forEach((item, index) => {
+      const file = supported[index]
+      if (file) {
+        filesRef.current.set(item.id, file)
+      }
+    })
+    replaceItems(nextItems)
+    setActiveId(nextItems[0]?.id ?? null)
+    void runQueue('all-pending', nextItems)
   }
 
   function onCancel() {
-    abortRef.current?.abort()
-    generationRef.current += 1
-    fileRef.current = null
-    setFileName('')
-    setPartySlots(null)
-    setDetailForm(null)
-    detailBaselineRef.current = null
-    lastLinkedRef.current = null
-    setFeatures([])
-    setMeta(null)
-    setSaveError(null)
-    setState('idle')
-    setMessage('取り込みをキャンセルしました。保存データは変更していません。')
+    resetSession('取り込みをキャンセルしました。保存データは変更していません。')
   }
 
-  function startManual() {
-    setFeatures([])
-    if (kind === 'party') {
-      setPartySlots(emptyPartyForms())
-    } else {
-      const nextForm = emptyDetailForm()
-      detailBaselineRef.current = nextForm
-      lastLinkedRef.current = null
-      setDetailForm(nextForm)
+  function onStop() {
+    abortRef.current?.abort()
+    generationRef.current += 1
+    const nextItems = itemsRef.current.map((item) =>
+      item.status === 'running' ? { ...item, status: item.error ? ('failed' as const) : ('queued' as const) } : item,
+    )
+    replaceItems(nextItems)
+    const kept = nextItems.some((item) => item.status === 'ready' || item.confirmed || item.status === 'saved')
+    if (!kept) {
+      resetSession(
+        nextItems.length > 1
+          ? '読み取りを中止しました。保存データは変更していません。'
+          : '取り込みをキャンセルしました。保存データは変更していません。',
+      )
+      return
     }
+    setState('review')
+    setActiveId(firstReviewableId(nextItems))
+    setMessage('読み取りを中止しました。確認済みの編集は保持しています。保存データは変更していません。')
+  }
+
+  function startManual(itemId?: string) {
+    const targetId = itemId ?? activeItem?.id
+    if (!targetId) {
+      return
+    }
+    updateItem(targetId, applyManualReview)
+    setActiveId(targetId)
     setState('review')
     setMessage('手入力で項目を埋めて保存できます。')
   }
 
-  async function saveParty() {
-    if (!partySlots || savingRef.current) {
+  async function saveCurrent() {
+    if (savingRef.current) {
       return
     }
+    const targets = savableItems(itemsRef.current, true)
+    if (targets.length === 0) {
+      setSaveError(
+        itemsRef.current.length > 1
+          ? '保存する画像を選び、確認済みにしてください。'
+          : '保存できる読み取り結果がありません。',
+      )
+      return
+    }
+    const currentConflicts = findIndividualUpdateConflicts(
+      itemsRef.current.map((item) =>
+        itemsRef.current.length === 1 && item.status === 'ready' ? { ...item, confirmed: true, selected: true } : item,
+      ),
+    )
+    if (currentConflicts.length > 0 && !conflictAcknowledged) {
+      setSaveError('同じ個体への更新が複数あります。内容を確認してから保存してください。')
+      return
+    }
+
     const generation = generationRef.current
     savingRef.current = true
     setSaving(true)
     setSaveError(null)
     try {
-      const slots = partySlots.map((slot, index) => {
-        if (slot.action === 'empty') {
-          return { type: 'empty' } satisfies ImportedPartySlot
+      let nextItems = itemsRef.current
+      for (const target of targets) {
+        const latest = nextItems.find((item) => item.id === target.id)
+        if (!latest || latest.status === 'saved') {
+          continue
         }
-        if (slot.action === 'link') {
-          if (!slot.linkedId) {
-            throw new Error(`${index + 1}枠で紐付ける個体を選んでください。`)
-          }
-          return { type: 'link', id: slot.linkedId } satisfies ImportedPartySlot
-        }
-        return {
-          type: 'create',
-          draft: {
-            ...createEmptyDraft(),
-            nickname: blankToNull(slot.displayName),
-            level: parseOptionalNumber(slot.level),
-          },
-        } satisfies ImportedPartySlot
-      }) as [ImportedPartySlot, ImportedPartySlot, ImportedPartySlot, ImportedPartySlot, ImportedPartySlot]
-
-      await storage.saveImportedParty({
-        id: crypto.randomUUID(),
-        name: partyName,
-        slots,
-      })
+        const saved = await saveQueueItem(storage, latest)
+        nextItems = nextItems.map((item) => (item.id === saved.id ? saved : item))
+        replaceItems(nextItems)
+      }
+      releaseSettledFiles(filesRef.current, nextItems)
       await refreshIndividualsAfterSave()
-      if (generation === generationRef.current) {
-        onCancel()
-        setMessage('編成を保存しました。')
+      if (generation !== generationRef.current) {
+        return
       }
-    } catch (error) {
-      setSaveError(error instanceof Error ? error.message : '編成を保存できませんでした。')
-    } finally {
-      savingRef.current = false
-      setSaving(false)
-    }
-  }
-
-  async function saveDetail() {
-    if (!detailForm || savingRef.current) {
-      return
-    }
-    const generation = generationRef.current
-    savingRef.current = true
-    setSaving(true)
-    setSaveError(null)
-    try {
-      const draft = toDraft(detailForm)
-      if (detailForm.action === 'link') {
-        if (!detailForm.linkedId) {
-          throw new Error('紐付ける個体を選んでください。')
-        }
-        const existing = await storage.getIndividual(detailForm.linkedId)
-        if (!existing) {
-          throw new Error('紐付ける個体が見つかりません。')
-        }
-        await storage.saveIndividual({ ...mergeLinkedDraft(existing, draft), id: existing.id })
-      } else {
-        await storage.createIndividual(draft)
-      }
-
-      try {
-        await Promise.all(
-          detailForm.ingredientNames.map(async (name, index) => {
-            const feature = features[index]
-            if (name.trim() && feature) {
-              await rememberIngredientFeature(name, feature)
-            }
-          }),
+      const remaining = nextItems.filter((item) => item.status !== 'saved' && item.status !== 'skipped')
+      if (remaining.length === 0) {
+        const savedKinds = new Set(nextItems.filter((item) => item.status === 'saved').map((item) => item.kind))
+        resetSession(
+          nextItems.length === 1
+            ? savedKinds.has('party')
+              ? '編成を保存しました。'
+              : '個体を保存しました。'
+            : '選択した内容を保存しました。',
         )
-      } catch {
-        // 個体保存は完了済み。特徴量学習の失敗で再作成させない。
+        return
       }
-
-      await refreshIndividualsAfterSave()
-      if (generation === generationRef.current) {
-        onCancel()
-        setMessage('個体を保存しました。')
-      }
+      setState('review')
+      setActiveId(firstReviewableId(remaining) ?? remaining[0]?.id ?? null)
+      setMessage('選択した内容を保存しました。残りの画像を確認できます。')
     } catch (error) {
-      setSaveError(error instanceof Error ? error.message : '個体を保存できませんでした。')
+      setSaveError(error instanceof Error ? error.message : '保存できませんでした。')
     } finally {
       savingRef.current = false
       setSaving(false)
@@ -623,11 +375,32 @@ export function ImportPage() {
     [detailForm, individuals],
   )
 
+  function setPartySlots(nextSlots: PartySlotForm[]) {
+    if (!activeItem) {
+      return
+    }
+    updateItem(activeItem.id, (item) => ({ ...unconfirmItem(item), partySlots: nextSlots }))
+  }
+
+  function setDetailForm(nextForm: DetailForm) {
+    if (!activeItem) {
+      return
+    }
+    updateItem(activeItem.id, (item) => ({ ...unconfirmItem(item), detailForm: nextForm }))
+  }
+
+  function setPartyName(nextName: string) {
+    if (!activeItem) {
+      return
+    }
+    updateItem(activeItem.id, (item) => ({ ...unconfirmItem(item), partyName: nextName }))
+  }
+
   return (
     <section className="panel">
       <h2>取り込み</h2>
       <p>
-        編成画面や個体詳細のスクリーンショットを端末内で読み取ります。画像は外部へ送らず、処理後に破棄します。ゲーム画像は画面に表示しません。
+        編成画面や個体詳細のスクリーンショットを端末内で読み取ります。複数枚をまとめて選び、画像ごとに確認できます。画像は外部へ送らず、処理後に破棄します。ゲーム画像は画面に表示しません。
       </p>
 
       <fieldset className="choice-set">
@@ -660,12 +433,13 @@ export function ImportPage() {
           className="visually-hidden"
           type="file"
           accept="image/png,image/jpeg"
+          multiple
           disabled={state === 'running' || saving}
           onChange={(event) => {
-            const file = event.target.files?.[0]
+            const files = Array.from(event.target.files ?? [])
             event.target.value = ''
-            if (file) {
-              void processFile(file, kind)
+            if (files.length > 0) {
+              startBatch(files)
             }
           }}
         />
@@ -674,6 +448,119 @@ export function ImportPage() {
         </label>
       </div>
       {fileName ? <p className="hint">選択中: {fileName}</p> : null}
+
+      {items.length > 0 ? (
+        <div className="import-queue">
+          <p className="hint">進捗 {progress.label}</p>
+          <ol className="import-queue-list">
+            {items.map((item) => (
+              <li key={item.id} className={item.id === activeId ? 'is-active' : undefined}>
+                <button
+                  type="button"
+                  className="import-queue-select"
+                  onClick={() => setActiveId(item.id)}
+                  disabled={saving}
+                >
+                  {item.order}. {item.fileName}
+                </button>
+                <p className="hint">
+                  順番 {item.order} / {screenKindLabel(item.kind)} / {itemStatusLabel(item.status)}
+                  {item.confirmed ? ' / 確認済み' : ''}
+                </p>
+                <label>
+                  画面種別
+                  <select
+                    aria-label={`画面種別 ${item.order}`}
+                    value={item.kind}
+                    disabled={state === 'running' || saving || item.status === 'saved'}
+                    onChange={(event) => {
+                      const nextKind = event.target.value as ScreenKind
+                      const file = filesRef.current.get(item.id)
+                      updateItem(item.id, (current) => requeueItem(current, nextKind))
+                      if (file && item.status !== 'running') {
+                        const nextItems = itemsRef.current.map((current) =>
+                          current.id === item.id ? requeueItem(current, nextKind) : current,
+                        )
+                        replaceItems(nextItems)
+                        void runQueue('all-pending', nextItems)
+                      }
+                    }}
+                  >
+                    <option value="party">編成画面</option>
+                    <option value="detail">個体詳細</option>
+                  </select>
+                </label>
+                {item.error ? <p className="hint">{item.error}</p> : null}
+                <div className="button-row compact">
+                  {item.status === 'ready' && items.length > 1 ? (
+                    <button
+                      type="button"
+                      className="secondary-button"
+                      disabled={saving}
+                      onClick={() => updateItem(item.id, item.confirmed ? unconfirmItem : confirmItem)}
+                    >
+                      {item.confirmed ? '確認を外す' : '確認済みにする'}
+                    </button>
+                  ) : null}
+                  {item.status === 'failed' && items.length > 1 ? (
+                    <button
+                      type="button"
+                      className="secondary-button"
+                      disabled={state === 'running' || saving || !filesRef.current.has(item.id)}
+                      onClick={() => {
+                        const nextItems = itemsRef.current.map((current) =>
+                          current.id === item.id ? { ...current, status: 'failed' as const } : current,
+                        )
+                        replaceItems(nextItems)
+                        void runQueue('failed-only', nextItems)
+                      }}
+                    >
+                      この画像を再試行
+                    </button>
+                  ) : null}
+                  {item.status !== 'saved' && item.status !== 'skipped' && item.status !== 'running' ? (
+                    <button
+                      type="button"
+                      className="secondary-button"
+                      disabled={saving}
+                      onClick={() => {
+                        skippedRef.current.add(item.id)
+                        updateItem(item.id, skipItem)
+                        filesRef.current.delete(item.id)
+                      }}
+                    >
+                      スキップ
+                    </button>
+                  ) : null}
+                  {item.status === 'failed' && items.length > 1 ? (
+                    <button
+                      type="button"
+                      className="secondary-button"
+                      disabled={saving}
+                      onClick={() => startManual(item.id)}
+                    >
+                      手入力で続ける
+                    </button>
+                  ) : null}
+                </div>
+                {items.length > 1 && item.status === 'ready' ? (
+                  <label className="checkbox-label">
+                    <input
+                      type="checkbox"
+                      checked={item.selected}
+                      disabled={saving}
+                      onChange={(event) =>
+                        updateItem(item.id, (current) => ({ ...current, selected: event.target.checked }))
+                      }
+                    />
+                    保存する
+                  </label>
+                ) : null}
+              </li>
+            ))}
+          </ol>
+        </div>
+      ) : null}
 
       <p className={`status status-${state === 'error' ? 'error' : state === 'review' ? 'ok' : 'idle'}`} role="status">
         {message}
@@ -685,7 +572,7 @@ export function ImportPage() {
       ) : null}
 
       {state === 'running' ? (
-        <button type="button" className="secondary-button" onClick={onCancel}>
+        <button type="button" className="secondary-button" onClick={onStop}>
           中止
         </button>
       ) : null}
@@ -697,25 +584,49 @@ export function ImportPage() {
               type="button"
               className="primary-button"
               onClick={() => {
-                if (fileRef.current) {
-                  void processFile(fileRef.current, kind)
-                }
+                void runQueue('failed-only')
               }}
             >
               再試行
             </button>
           ) : null}
-          <button type="button" className="secondary-button" onClick={startManual}>
+          <button type="button" className="secondary-button" onClick={() => startManual()}>
             手入力で続ける
           </button>
         </div>
       ) : null}
 
-      {partySlots ? (
+      {queuedCount > 0 && state !== 'running' ? (
+        <button
+          type="button"
+          className="secondary-button"
+          disabled={saving}
+          onClick={() => {
+            void runQueue('all-pending')
+          }}
+        >
+          残りの画像を読み取る
+        </button>
+      ) : null}
+
+      {failedCount > 0 && state !== 'running' && items.length > 1 ? (
+        <button
+          type="button"
+          className="secondary-button"
+          disabled={saving}
+          onClick={() => {
+            void runQueue('failed-only')
+          }}
+        >
+          失敗した画像だけ再試行
+        </button>
+      ) : null}
+
+      {partySlots && activeItem ? (
         <div className="stack-form">
           <label>
             編成名
-            <input value={partyName} onChange={(event) => setPartyName(event.target.value)} />
+            <input value={activeItem.partyName} onChange={(event) => setPartyName(event.target.value)} />
           </label>
           {partySlots.map((slot, index) => {
             const matches = similarIndividuals(individuals, slot.displayName, slot.level)
@@ -798,7 +709,7 @@ export function ImportPage() {
         </div>
       ) : null}
 
-      {detailForm ? (
+      {detailForm && activeItem ? (
         <div className="stack-form">
           {detailForm.notes.map((note) => (
             <p className="hint" key={note}>
@@ -998,10 +909,14 @@ export function ImportPage() {
                 value={detailForm.linkedId}
                 onChange={(event) => {
                   const linkedId = event.target.value
+                  const baseline = activeItem.detailBaseline ?? detailForm
+                  const previous = individuals.find((individual) => individual.id === activeItem.lastLinkedId) ?? null
                   if (!linkedId) {
-                    const baseline = detailBaselineRef.current ?? detailForm
-                    setDetailForm(clearLinkedAutofill(detailForm, baseline, lastLinkedRef.current))
-                    lastLinkedRef.current = null
+                    updateItem(activeItem.id, (item) => ({
+                      ...unconfirmItem(item),
+                      lastLinkedId: null,
+                      detailForm: clearLinkedAutofill(detailForm, baseline, previous),
+                    }))
                     return
                   }
                   const existing = individuals.find((individual) => individual.id === linkedId)
@@ -1009,9 +924,11 @@ export function ImportPage() {
                     setDetailForm({ ...detailForm, linkedId })
                     return
                   }
-                  const baseline = detailBaselineRef.current ?? detailForm
-                  setDetailForm(applyLinkedIndividual(detailForm, baseline, existing, lastLinkedRef.current))
-                  lastLinkedRef.current = existing
+                  updateItem(activeItem.id, (item) => ({
+                    ...unconfirmItem(item),
+                    lastLinkedId: existing.id,
+                    detailForm: applyLinkedIndividual(detailForm, baseline, existing, previous),
+                  }))
                 }}
               >
                 <option value="">選択してください</option>
@@ -1019,6 +936,27 @@ export function ImportPage() {
               </select>
             </label>
           ) : null}
+          {detailMatches.length > 0 ? (
+            <p className="hint">同名だけで上書きしません。紐付ける場合は個体IDを選んでください。</p>
+          ) : null}
+        </div>
+      ) : null}
+
+      {conflicts.length > 0 ? (
+        <div className="error-banner" role="alert">
+          <p>
+            同じ個体への更新が競合しています。
+            {conflicts.map((conflict) => conflict.fileNames.join('、')).join(' / ')}
+            の内容を確認してください。
+          </p>
+          <label className="checkbox-label">
+            <input
+              type="checkbox"
+              checked={conflictAcknowledged}
+              onChange={(event) => setConflictAcknowledged(event.target.checked)}
+            />
+            競合を確認した
+          </label>
         </div>
       ) : null}
 
@@ -1028,22 +966,17 @@ export function ImportPage() {
         </div>
       ) : null}
 
-      {partySlots || detailForm ? (
+      {partySlots || detailForm || items.some((item) => item.status === 'ready') ? (
         <div className="button-row">
-          <button
-            type="button"
-            className="primary-button"
-            disabled={saving}
-            onClick={() => {
-              if (partySlots) {
-                void saveParty()
-              } else {
-                void saveDetail()
-              }
-            }}
-          >
-            {saving ? '保存しています…' : '保存'}
+          <button type="button" className="primary-button" disabled={saving} onClick={() => void saveCurrent()}>
+            {saving ? '保存しています…' : items.length > 1 ? '選択した確認済みを保存' : '保存'}
           </button>
+          <button type="button" className="secondary-button" onClick={onCancel} disabled={saving}>
+            キャンセル
+          </button>
+        </div>
+      ) : items.length > 0 && state !== 'running' ? (
+        <div className="button-row">
           <button type="button" className="secondary-button" onClick={onCancel} disabled={saving}>
             キャンセル
           </button>

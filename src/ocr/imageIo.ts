@@ -7,7 +7,12 @@ export type LoadedImage = {
 }
 
 export async function loadImageFile(file: Blob): Promise<LoadedImage> {
-  const bitmap = await createImageBitmap(file)
+  let bitmap: ImageBitmap
+  try {
+    bitmap = await createImageBitmap(file)
+  } catch {
+    throw new Error('画像を展開できませんでした。')
+  }
   const canvas = document.createElement('canvas')
   canvas.width = bitmap.width
   canvas.height = bitmap.height
