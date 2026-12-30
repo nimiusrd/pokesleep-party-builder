@@ -119,19 +119,162 @@ a {
   border-top: 1px solid #eadfcd;
 }
 
-.primary-button {
-  width: 100%;
+.slot-list li span:last-child,
+.check-list li span:last-child {
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.primary-button,
+.secondary-button,
+.danger-button {
   min-height: 44px;
-  margin-bottom: 12px;
-  border: 0;
+  padding: 8px 12px;
   border-radius: 10px;
-  background: #1f4d3a;
-  color: #f4efe4;
   font-weight: 700;
 }
 
-.primary-button:disabled {
+.primary-button {
+  width: 100%;
+  margin-bottom: 12px;
+  border: 0;
+  background: #1f4d3a;
+  color: #f4efe4;
+}
+
+.secondary-button {
+  border: 1px solid #c9c1b2;
+  background: #fffaf1;
+  color: #1d241f;
+}
+
+.danger-button {
+  border: 0;
+  background: #8a2b2b;
+  color: #fffaf1;
+}
+
+.primary-button:disabled,
+.secondary-button:disabled,
+.danger-button:disabled {
   opacity: 0.7;
+}
+
+.stack-form,
+.field-grid,
+.roster-list,
+.impact-list {
+  display: grid;
+  gap: 12px;
+}
+
+.stack-form label,
+.field-grid label {
+  display: grid;
+  gap: 4px;
+  font-size: 0.92rem;
+}
+
+.stack-form input,
+.field-grid input {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid #c9c1b2;
+  border-radius: 10px;
+  background: #fff;
+  font: inherit;
+}
+
+.stack-form fieldset {
+  margin: 0;
+  padding: 12px;
+  border: 1px solid #eadfcd;
+  border-radius: 12px;
+}
+
+.ingredient-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 88px;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.hint,
+.roster-meta,
+.roster-id {
+  margin: 0;
+  color: #4d564f;
+  font-size: 0.88rem;
+}
+
+.roster-list,
+.impact-list {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.roster-list li,
+.party-card {
+  display: grid;
+  gap: 8px;
+  padding: 12px 0;
+  border-top: 1px solid #eadfcd;
+}
+
+.roster-name,
+.party-card h3,
+.panel h3 {
+  margin: 0;
+}
+
+.button-row {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+
+.button-row.compact {
+  grid-template-columns: 1fr 1fr;
+}
+
+.button-row .primary-button {
+  margin-bottom: 0;
+}
+
+.error-banner {
+  margin: 12px 0;
+  padding: 12px;
+  border: 1px solid #d7a3a3;
+  border-radius: 12px;
+  background: #fff1f1;
+}
+
+.error-banner p {
+  margin: 0 0 8px;
+}
+
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: end center;
+  padding: 12px;
+  background: rgb(29 36 31 / 45%);
+}
+
+.dialog {
+  width: min(720px, 100%);
+  padding: 16px;
+  border-radius: 16px;
+  background: #fffaf1;
+}
+
+.dialog h3,
+.dialog p {
+  margin: 0 0 8px;
 }
 
 .status {
@@ -150,6 +293,15 @@ a {
   .nav-link {
     padding: 6px 4px;
     font-size: 0.92rem;
+  }
+
+  .field-grid,
+  .button-row {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .dialog-backdrop {
+    place-items: center;
   }
 }
 

@@ -25,6 +25,7 @@ describe('App navigation', () => {
 
     await user.click(screen.getByRole('link', { name: '編成' }))
     expect(screen.getByRole('heading', { name: '編成' })).toBeInTheDocument()
+    expect(await screen.findByText('保存された編成はまだありません。')).toBeInTheDocument()
 
     await user.click(screen.getByRole('link', { name: '取り込み' }))
     expect(screen.getByRole('heading', { name: '取り込み' })).toBeInTheDocument()
