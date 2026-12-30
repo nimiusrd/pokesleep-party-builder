@@ -92,7 +92,15 @@ export function createIndexedDbRepository(): AppRepository {
       try {
         const db = await openAppDatabase()
         const transaction = db.transaction(INDIVIDUAL_STORE, 'readwrite')
-        transaction.objectStore(INDIVIDUAL_STORE).put(normalized)
+        const store = transaction.objectStore(INDIVIDUAL_STORE)
+        const existing = (await requestToPromise(store.get(normalized.id))) as Individual | undefined
+
+        if (!existing) {
+          transaction.abort()
+          throw new StorageError('保存する個体が見つかりません。')
+        }
+
+        store.put(normalized)
         await transactionDone(transaction)
         return normalized
       } catch (error) {
@@ -101,7 +109,16 @@ export function createIndexedDbRepository(): AppRepository {
     },
 
     async createIndividual(draft) {
-      return this.saveIndividual(createIndividual(draft))
+      const created = createIndividual(draft)
+      try {
+        const db = await openAppDatabase()
+        const transaction = db.transaction(INDIVIDUAL_STORE, 'readwrite')
+        transaction.objectStore(INDIVIDUAL_STORE).add(created)
+        await transactionDone(transaction)
+        return created
+      } catch (error) {
+        throw toStorageError(error, '個体を保存できませんでした。')
+      }
     },
 
     async findIndividualReferences(id) {
@@ -170,9 +187,18 @@ export function createIndexedDbRepository(): AppRepository {
       const normalized = normalizeParty(party)
       try {
         const db = await openAppDatabase()
-        const individuals = await readAllIndividuals(db)
-        assertPartyReferencesExist(normalized, individuals)
-        const transaction = db.transaction(PARTY_STORE, 'readwrite')
+        const transaction = db.transaction([INDIVIDUAL_STORE, PARTY_STORE], 'readwrite')
+        const individuals = (
+          (await requestToPromise(
+            transaction.objectStore(INDIVIDUAL_STORE).getAll(),
+          )) as Individual[]
+        ).map(normalizeIndividual)
+        try {
+          assertPartyReferencesExist(normalized, individuals)
+        } catch (error) {
+          transaction.abort()
+          throw error
+        }
         transaction.objectStore(PARTY_STORE).put(normalized)
         await transactionDone(transaction)
         return normalized

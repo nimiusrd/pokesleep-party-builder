@@ -101,4 +101,30 @@ describe('Roster page', () => {
     const parties = await repository.listParties()
     expect(parties[0]?.slots[0]).toBeNull()
   })
+
+  it('closes the editor when the edited individual is deleted', async () => {
+    const user = userEvent.setup()
+    const repository = createIndexedDbRepository()
+    const individual = await repository.createIndividual({
+      ...createEmptyDraft(),
+      species: 'ピッピ',
+      nickname: 'ぴっぴ',
+    })
+
+    renderApp(repository)
+
+    expect(await screen.findByText('ぴっぴ')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '編集' }))
+    expect(screen.getByRole('button', { name: '変更を保存' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: '削除' }))
+    await user.click(screen.getByRole('button', { name: '削除する' }))
+
+    await waitFor(() => {
+      expect(screen.queryByText('ぴっぴ')).not.toBeInTheDocument()
+    })
+    expect(screen.queryByRole('button', { name: '変更を保存' })).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('ニックネーム')).not.toBeInTheDocument()
+    expect(await repository.getIndividual(individual.id)).toBeUndefined()
+  })
 })

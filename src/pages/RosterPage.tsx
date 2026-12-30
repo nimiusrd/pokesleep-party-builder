@@ -79,8 +79,15 @@ export function RosterPage() {
     setDeleting(true)
     setDeleteError(null)
     try {
-      await storage.deleteIndividual(deleteState.individual.id)
+      const deletedId = deleteState.individual.id
+      await storage.deleteIndividual(deletedId)
       setDeleteState(null)
+      setEditor((current) =>
+        current.mode === 'edit' && current.individual.id === deletedId
+          ? { mode: 'closed' }
+          : current,
+      )
+      setSaveError(null)
       await reload()
     } catch (error) {
       setDeleteError(error instanceof Error ? error.message : '個体を削除できませんでした。')

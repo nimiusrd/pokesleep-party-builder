@@ -87,4 +87,53 @@ describe('IndexedDB repository', () => {
     const updated = await repository.getParty(party.id)
     expect(updated?.slots).toEqual([null, null, null, null, null])
   })
+
+  it('does not recreate a deleted individual when saving the same ID', async () => {
+    const repository = createIndexedDbRepository()
+    const individual = await repository.createIndividual({
+      ...createEmptyDraft(),
+      species: 'カビゴン',
+      nickname: 'かび',
+    })
+
+    await repository.deleteIndividual(individual.id)
+
+    await expect(
+      repository.saveIndividual({
+        ...individual,
+        nickname: 'もどす',
+      }),
+    ).rejects.toThrow('保存する個体が見つかりません。')
+    expect(await repository.getIndividual(individual.id)).toBeUndefined()
+    expect(await repository.listIndividuals()).toEqual([])
+  })
+
+  it('keeps party references valid when saveParty overlaps deleteIndividual', async () => {
+    const repository = createIndexedDbRepository()
+    const individual = await repository.createIndividual({
+      ...createEmptyDraft(),
+      species: 'ラプラス',
+      nickname: 'らぷ',
+    })
+    const party = createParty('並走の編成', [individual.id, null, null, null, null])
+
+    const results = await Promise.allSettled([
+      repository.saveParty(party),
+      repository.deleteIndividual(individual.id),
+    ])
+
+    const savedParty = await repository.getParty(party.id)
+    const remaining = await repository.getIndividual(individual.id)
+    const referencedIds = (savedParty?.slots ?? []).flatMap((slot) => (slot == null ? [] : [slot]))
+
+    for (const id of referencedIds) {
+      expect(await repository.getIndividual(id)).toBeDefined()
+    }
+
+    if (!remaining) {
+      expect(referencedIds).not.toContain(individual.id)
+    }
+
+    expect(results.some((result) => result.status === 'fulfilled')).toBe(true)
+  })
 })
