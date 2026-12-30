@@ -88,7 +88,7 @@ if (shellFiles.some((item) => isOcrRuntimePath(item.relativePath))) {
 
 const shellVersion = hashFiles(shellFiles)
 const ocrVersion = hashFiles(ocrFiles)
-const shellCache = `pokesleep-shell-${shellVersion}`
+const shellCache = `pokesleep-shell-${shellVersion}-${ocrVersion}`
 const ocrCache = `pokesleep-ocr-${ocrVersion}`
 const indexUrl = `${scopePath}index.html`
 const ocrUrls = ocrFiles.map((item) => toUrl(item.relativePath))

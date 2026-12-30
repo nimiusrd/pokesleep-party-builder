@@ -151,7 +151,7 @@ export async function prepareOcrAssets(): Promise<{ ok: boolean; quotaExceeded: 
     const cache =
       manifest?.ocrCache && 'caches' in globalThis ? await caches.open(manifest.ocrCache) : null
     for (const url of urls) {
-      const response = await fetch(url)
+      const response = await fetch(url, { cache: 'reload' })
       if (!response.ok) {
         return {
           ok: false,

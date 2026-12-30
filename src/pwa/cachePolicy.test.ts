@@ -8,6 +8,7 @@ import {
   ocrCacheName,
   relativePathFromScope,
   serviceWorkerUrls,
+  shellCacheIdentity,
   shellCacheName,
   shouldCacheDistributedAsset,
   cacheRequestPathname,
@@ -56,6 +57,8 @@ describe('cachePolicy', () => {
     expect(shouldCacheDistributedAsset('backup-2026.json')).toBe(false)
     expect(shouldCacheDistributedAsset('uploads/screenshot.png')).toBe(false)
     expect(shouldCacheDistributedAsset('assets/index-abc.js')).toBe(true)
+    expect(shellCacheName(shellCacheIdentity('abc', 'ocr1'))).toBe('pokesleep-shell-abc-ocr1')
+    expect(shellCacheIdentity('abc', 'ocr1')).not.toBe(shellCacheIdentity('abc', 'ocr2'))
     expect(isAppCacheName(shellCacheName('abc'))).toBe(true)
     expect(isAppCacheName(ocrCacheName('def'))).toBe(true)
     expect(isAppCacheName('other-app-cache')).toBe(false)

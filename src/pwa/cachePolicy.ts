@@ -158,6 +158,10 @@ export function isShellPrecachePath(relativePath: string): boolean {
   return true
 }
 
+export function shellCacheIdentity(shellVersion: string, ocrVersion: string): string {
+  return `${shellVersion}-${ocrVersion}`
+}
+
 export function shellCacheName(version: string): string {
   return `${SHELL_CACHE_PREFIX}${version}`
 }
