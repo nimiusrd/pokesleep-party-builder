@@ -215,7 +215,75 @@ describe('field conditions', () => {
       typeBerryMappings: [{ type: '', berryName: '無視' }],
     })
     expect(conditions.fieldName).toBe('未知の島')
-    expect(conditions.favoriteBerries).toHaveLength(1)
+    expect(conditions.favoriteBerries).toHaveLength(3)
+    expect(conditions.favoriteBerries[0]).toEqual({
+      role: 'main',
+      berryName: 'なにかのきのみ',
+      mappedType: null,
+    })
+    expect(conditions.favoriteBerries[1]).toEqual({ role: 'sub', berryName: null, mappedType: null })
+    expect(conditions.favoriteBerries[2]).toEqual({ role: 'sub', berryName: null, mappedType: null })
     expect(conditions.typeBerryMappings).toEqual([])
+  })
+
+  it('keeps unspecified EX sub favorites unknown instead of mismatching or claiming full coverage', () => {
+    const water = member({ id: 'water', species: 'シャワーズ', nickname: 'みず', type: 'みず' })
+    const fire = member({ id: 'fire', species: 'ブースター', nickname: 'ほのお', type: 'ほのお' })
+    const party = normalizeParty({
+      ...createParty('メインのみ', [water.id, fire.id, null, null, null], 'party-partial-ex'),
+      fieldConditions: {
+        fieldName: 'ワカクサ本島',
+        mode: 'ex',
+        favoriteBerries: [
+          { role: 'main', berryName: null, mappedType: 'みず' },
+          { role: 'sub', berryName: null, mappedType: null },
+          { role: 'sub', berryName: null, mappedType: null },
+        ],
+        typeBerryMappings: [],
+      },
+    })
+    const match = matchPartyFieldConditions(
+      party,
+      new Map([water, fire].map((individual) => [individual.id, individual])),
+    )
+
+    expect(match.slots[0]?.status).toBe('match')
+    expect(match.slots[1]?.status).toBe('unknown')
+    expect(match.slots[1]?.text).toContain('不明')
+    expect(match.slots[1]?.status).not.toBe('mismatch')
+    expect(match.summaryLines).not.toContain('カバーできていない条件: なし')
+    expect(match.uncovered.filter((item) => item.role === 'sub').every((item) => item.status === 'unknown')).toBe(
+      true,
+    )
+    expect(match.summaryLines.some((line) => line.includes('サブ: 未入力') && line.includes('不明'))).toBe(true)
+  })
+
+  it('keeps unspecified normal favorites unknown when only some favorites are entered', () => {
+    const water = member({ id: 'water', species: 'シャワーズ', nickname: 'みず', type: 'みず' })
+    const fire = member({ id: 'fire', species: 'ブースター', nickname: 'ほのお', type: 'ほのお' })
+    const party = normalizeParty({
+      ...createParty('一部だけ', [water.id, fire.id, null, null, null], 'party-partial-normal'),
+      fieldConditions: {
+        fieldName: 'ワカクサ本島',
+        mode: 'normal',
+        favoriteBerries: [
+          { role: 'favorite', berryName: null, mappedType: 'みず' },
+          { role: 'favorite', berryName: null, mappedType: null },
+          { role: 'favorite', berryName: null, mappedType: null },
+        ],
+        typeBerryMappings: [],
+      },
+    })
+    const match = matchPartyFieldConditions(
+      party,
+      new Map([water, fire].map((individual) => [individual.id, individual])),
+    )
+
+    expect(match.slots[0]?.status).toBe('match')
+    expect(match.slots[1]?.status).toBe('unknown')
+    expect(match.summaryLines).not.toContain('カバーできていない条件: なし')
+    expect(
+      match.uncovered.filter((item) => !item.mappedType && !item.berryName).every((item) => item.status === 'unknown'),
+    ).toBe(true)
   })
 })

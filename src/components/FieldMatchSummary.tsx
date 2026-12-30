@@ -20,8 +20,8 @@ export function FieldMatchSummary({
     <section className="field-match" aria-label={title}>
       <h4>{title}</h4>
       <p>{formatFieldConditionsSummary(party)}</p>
-      {match.summaryLines.map((line) => (
-        <p key={line}>{line}</p>
+      {match.summaryLines.map((line, index) => (
+        <p key={`${party.id}-summary-${index}`}>{line}</p>
       ))}
       {match.configured
         ? match.slots.map((slot) => <p key={`${party.id}-match-${slot.slotIndex}`}>{slot.text}</p>)

@@ -156,13 +156,21 @@ export function normalizeFieldConditions(value: unknown): PartyFieldConditions {
   const record = value as Record<string, unknown>
   const mode = isFieldMode(record.mode) ? record.mode : null
   const rawFavorites = Array.isArray(record.favoriteBerries) ? record.favoriteBerries : []
-  const fallbackRoles = favoriteSlotsForMode(mode).map((slot) => slot.role)
-  const favoriteBerries =
+  const templates = favoriteSlotsForMode(mode)
+  const fallbackRoles = templates.map((slot) => slot.role)
+  const parsedFavorites =
     rawFavorites.length > 0
       ? rawFavorites.map((slot, index) =>
           normalizeFavoriteSlot(slot, fallbackRoles[index] ?? (mode === 'ex' ? 'sub' : 'favorite')),
         )
-      : favoriteSlotsForMode(mode)
+      : templates
+  const favoriteBerries =
+    templates.length === 0
+      ? parsedFavorites
+      : templates.map((template, index) => {
+          const current = parsedFavorites[index]
+          return current ? { ...current, role: template.role } : template
+        })
 
   const mappings: TypeBerryMapping[] = []
   const seenTypes = new Set<string>()
@@ -225,6 +233,17 @@ function favoriteIsSpecified(slot: FavoriteBerrySlot): boolean {
 
 function specifiedFavorites(conditions: PartyFieldConditions): FavoriteBerrySlot[] {
   return conditions.favoriteBerries.filter(favoriteIsSpecified)
+}
+
+function favoritesForEvaluation(conditions: PartyFieldConditions): FavoriteBerrySlot[] {
+  const templates = favoriteSlotsForMode(conditions.mode)
+  if (templates.length === 0) {
+    return conditions.favoriteBerries
+  }
+  return templates.map((template, index) => {
+    const current = conditions.favoriteBerries[index]
+    return current ? { ...current, role: template.role } : template
+  })
 }
 
 function mappingBerryForType(type: string, mappings: TypeBerryMapping[]): string | null {
@@ -300,6 +319,9 @@ function coverageText(coverage: Omit<FavoriteCoverage, 'text'>): string {
     return `${label} は編成でカバーしています`
   }
   if (coverage.status === 'unknown') {
+    if (!coverage.berryName && !coverage.mappedType) {
+      return `${label} は未入力のため、カバー可否が不明です`
+    }
     return `${label} は判定できない枠があるため、カバー可否が不明です`
   }
   return `${label} をカバーできていません`
@@ -340,7 +362,9 @@ export function matchPartyFieldConditions(
 ): PartyFieldMatch {
   const conditions = party.fieldConditions
   const configured = conditionsAreConfigured(conditions)
-  const favorites = specifiedFavorites(conditions)
+  const favorites = favoritesForEvaluation(conditions)
+  const specified = specifiedFavorites({ ...conditions, favoriteBerries: favorites })
+  const hasUnknownFavorites = favorites.some((slot) => !favoriteIsSpecified(slot))
   const slots: SlotFieldMatch[] = party.slots.map((slot, slotIndex) => {
     if (!slot) {
       const emptyMatch = {
@@ -370,7 +394,7 @@ export function matchPartyFieldConditions(
     const type = individual.type
     const berryName = type ? mappingBerryForType(type, conditions.typeBerryMappings) : null
 
-    if (!configured || favorites.length === 0) {
+    if (!configured || specified.length === 0) {
       const unset = {
         slotIndex,
         individualId: slot,
@@ -395,7 +419,7 @@ export function matchPartyFieldConditions(
     let status: SlotMatchStatus = 'mismatch'
     if (matchedRoles.length > 0) {
       status = 'match'
-    } else if (kinds.some((item) => item.kind === 'unknown')) {
+    } else if (kinds.some((item) => item.kind === 'unknown') || hasUnknownFavorites) {
       status = 'unknown'
     }
 
@@ -412,6 +436,16 @@ export function matchPartyFieldConditions(
 
   const filledMatches = slots.filter((slot) => slot.status !== 'empty')
   const uncovered: FavoriteCoverage[] = favorites.map((favorite) => {
+    if (!favoriteIsSpecified(favorite)) {
+      const coverage = {
+        role: favorite.role,
+        berryName: favorite.berryName,
+        mappedType: favorite.mappedType,
+        status: 'unknown' as const,
+      }
+      return { ...coverage, text: coverageText(coverage) }
+    }
+
     const kinds = filledMatches.map((slot) => {
       if (slot.status === 'unknown' && !slot.individualId) {
         return 'unknown' as const
@@ -457,14 +491,14 @@ export function matchPartyFieldConditions(
     if (conditions.mode === 'ex') {
       summaryLines.push(`メイン該当: ${mainMatchCount}`)
       summaryLines.push(`サブ該当: ${subMatchCount}`)
-    } else if (favorites.length > 0) {
+    } else if (specified.length > 0) {
       summaryLines.push(`好物該当: ${favoriteMatchCount}`)
     }
     if (unknownSlotCount > 0) {
       summaryLines.push(`不明の枠: ${unknownSlotCount}`)
     }
     const uncoveredItems = uncovered.filter((item) => item.status !== 'covered')
-    if (uncoveredItems.length === 0 && favorites.length > 0) {
+    if (uncoveredItems.length === 0 && specified.length > 0 && !hasUnknownFavorites) {
       summaryLines.push('カバーできていない条件: なし')
     } else {
       for (const item of uncoveredItems) {
