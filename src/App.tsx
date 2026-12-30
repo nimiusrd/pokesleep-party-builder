@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import { AppLayout } from './components/AppLayout.tsx'
 import { EvaluationProvider } from './evaluation/EvaluationContext.tsx'
 import { BackupPage } from './pages/BackupPage.tsx'
+import { ComparePage } from './pages/ComparePage.tsx'
 import { EvaluatePage } from './pages/EvaluatePage.tsx'
 import { ImportPage } from './pages/ImportPage.tsx'
 import { PartyPage } from './pages/PartyPage.tsx'
@@ -25,6 +26,7 @@ export default function App({
             <Route index element={<Navigate to="/roster" replace />} />
             <Route path="roster" element={<RosterPage />} />
             <Route path="evaluate" element={<EvaluatePage />} />
+            <Route path="compare" element={<ComparePage />} />
             <Route path="party" element={<PartyPage />} />
             <Route path="import" element={<ImportPage />} />
             <Route path="backup" element={<BackupPage />} />

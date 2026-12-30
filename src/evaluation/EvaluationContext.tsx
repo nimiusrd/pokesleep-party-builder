@@ -13,6 +13,7 @@ type EvaluationContextValue = {
   setMode: (mode: EvaluationMode) => void
   setTargetLevel: (level: number) => void
   setEvolution: (individualId: string, masterId: string | null) => void
+  setEvolutionForMany: (individualIds: string[], masterId: string | null) => void
   setRankRole: (role: RankRoleMode) => void
   setRankEmphasis: (emphasis: RankEmphasis) => void
   setTargetIngredient: (ingredient: string | null) => void
@@ -54,6 +55,17 @@ export function EvaluationProvider({
         }
         persist({ ...settings, evolutionByIndividualId })
       },
+      setEvolutionForMany(individualIds, masterId) {
+        const evolutionByIndividualId = { ...settings.evolutionByIndividualId }
+        for (const individualId of individualIds) {
+          if (masterId) {
+            evolutionByIndividualId[individualId] = masterId
+          } else {
+            delete evolutionByIndividualId[individualId]
+          }
+        }
+        persist({ ...settings, evolutionByIndividualId })
+      },
       setRankRole(rankRole) {
         persist({ ...settings, rankRole })
       },
@@ -77,6 +89,7 @@ export function useEvaluation(): EvaluationContextValue {
       setMode: () => undefined,
       setTargetLevel: () => undefined,
       setEvolution: () => undefined,
+      setEvolutionForMany: () => undefined,
       setRankRole: () => undefined,
       setRankEmphasis: () => undefined,
       setTargetIngredient: () => undefined,

@@ -1,0 +1,180 @@
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
+import { describe, expect, it } from 'vitest'
+import App from '../App.tsx'
+import { createEmptyDraft } from '../domain/individual.ts'
+import type { IndividualDraft } from '../domain/types.ts'
+import { createIndexedDbRepository } from '../storage/repository.ts'
+
+function quaxlyDraft(
+  nickname: string,
+  overrides: Partial<IndividualDraft> = {},
+): IndividualDraft {
+  return {
+    ...createEmptyDraft(),
+    species: 'クワッス',
+    nickname,
+    specialty: '食材',
+    type: 'みず',
+    ingredients: [
+      { name: 'ワカクサ大豆', count: 2 },
+      { name: 'ふといながねぎ', count: 2 },
+      { name: 'ピュアなオイル', count: 6 },
+    ],
+    ...overrides,
+  }
+}
+
+describe('Compare page', () => {
+  it('compares six Quaxly from individual detail and keeps stored data unchanged', async () => {
+    const user = userEvent.setup()
+    const repository = createIndexedDbRepository()
+    const created = []
+    for (const [index, nickname] of ['いち', 'に', 'さん', 'よん', 'ご', 'ろく'].entries()) {
+      created.push(
+        await repository.createIndividual(
+          quaxlyDraft(nickname, {
+            level: 12,
+            nature: index === 4 ? null : 'れいせい',
+            ingredients: (index === 5
+              ? [
+                  { name: 'ワカクサ大豆', count: 2 },
+                  { name: 'ワカクサ大豆', count: 2 },
+                  { name: 'ワカクサ大豆', count: 6 },
+                ]
+              : [
+                  { name: 'ワカクサ大豆', count: 2 },
+                  { name: 'ふといながねぎ', count: 2 },
+                  { name: 'ピュアなオイル', count: 6 },
+                ]) as IndividualDraft['ingredients'],
+            subskills:
+              index === 5
+                ? [
+                    { unlockLevel: 10, name: '食材確率アップM' },
+                    { unlockLevel: 25, name: 'おてつだいスピードM' },
+                    { unlockLevel: 50, name: 'おてつだいボーナス' },
+                    { unlockLevel: 70, name: null },
+                    { unlockLevel: 80, name: null },
+                  ]
+                : createEmptyDraft().subskills,
+          }),
+        ),
+      )
+    }
+
+    render(
+      <MemoryRouter initialEntries={[`/compare?from=${created[0]!.id}`]}>
+        <App repository={repository} />
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByRole('heading', { name: '同種比較' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: '個体詳細' })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: '育成後' })).toBeChecked()
+    expect(await screen.findByText('共通の進化先: ウェーニバル')).toBeInTheDocument()
+    expect(screen.getByLabelText('比較中の個体')).toHaveTextContent('いち')
+    expect(screen.getByLabelText('比較中の個体')).toHaveTextContent('ろく')
+    expect(screen.getAllByText(/記録Lv12/).length).toBeGreaterThan(1)
+    expect(screen.getByRole('heading', { name: '判定保留' })).toBeInTheDocument()
+    expect(screen.getByText('判定保留は順位を付けず、最下位としても扱いません。')).toBeInTheDocument()
+    expect(screen.getAllByText(/食材配列と個数/).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/チームへの貢献/).length).toBeGreaterThan(0)
+
+    await user.click(screen.getByLabelText('差がある項目だけ見る'))
+    expect(screen.queryByText('仮定した姿とLv')).not.toBeInTheDocument()
+    expect(screen.getAllByText('食材配列と個数').length).toBeGreaterThan(0)
+
+    await user.click(screen.getByRole('radio', { name: '表示名' }))
+    await user.click(screen.getByRole('button', { name: 'ろくを編成案で試す' }))
+    expect(screen.getByRole('heading', { name: '編成案での試し' })).toBeInTheDocument()
+    expect(screen.getByText('ろく / ウェーニバル')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('radio', { name: '現在' }))
+    expect(await screen.findByText(/現在の姿とLvで比較しています/)).toBeInTheDocument()
+
+    const saved = await repository.listIndividuals()
+    expect(saved).toHaveLength(6)
+    expect(saved.map((individual) => individual.nickname).sort()).toEqual(
+      ['いち', 'さん', 'に', 'ろく', 'よん', 'ご'].sort(),
+    )
+    expect(saved.every((individual) => individual.species === 'クワッス')).toBe(true)
+    expect(saved.every((individual) => individual.level === 12)).toBe(true)
+  })
+
+  it('opens comparison from roster detail and shows form differences', async () => {
+    const user = userEvent.setup()
+    const repository = createIndexedDbRepository()
+    await repository.createIndividual({
+      ...createEmptyDraft(),
+      species: 'ウパー',
+      nickname: '通常',
+      level: 14,
+      specialty: '食材',
+      nature: 'れいせい',
+      ingredients: [
+        { name: 'あじわいキノコ', count: 2 },
+        { name: 'あじわいキノコ', count: 5 },
+        { name: 'あじわいキノコ', count: 7 },
+      ],
+    })
+    await repository.createIndividual({
+      ...createEmptyDraft(),
+      species: 'ウパー',
+      form: 'パルデア',
+      nickname: 'パルデア',
+      level: 14,
+      specialty: '食材',
+      nature: 'れいせい',
+      ingredients: [
+        { name: 'リラックスカカオ', count: 2 },
+        { name: 'リラックスカカオ', count: 5 },
+        { name: 'リラックスカカオ', count: 7 },
+      ],
+    })
+
+    render(
+      <MemoryRouter initialEntries={['/roster']}>
+        <App repository={repository} />
+      </MemoryRouter>,
+    )
+
+    await user.click(await screen.findByRole('link', { name: '通常の同種を比較' }))
+    expect(await screen.findByRole('heading', { name: '同種比較' })).toBeInTheDocument()
+    expect(screen.getAllByText(/ウパー（パルデア）/).length).toBeGreaterThan(0)
+    expect(await screen.findByRole('heading', { name: '条件が揃わない個体' })).toBeInTheDocument()
+    expect(screen.getByText('すがたがウパー（パルデア）で、比較の起点ウパーと違います。')).toBeInTheDocument()
+    expect(screen.getByText('同条件で順位を付けられる個体はまだありません。')).toBeInTheDocument()
+  })
+
+  it('matches single evaluation ranks after changing shared conditions', async () => {
+    const user = userEvent.setup()
+    const repository = createIndexedDbRepository()
+    const first = await repository.createIndividual(
+      quaxlyDraft('ひだり', { level: 16, nature: 'れいせい' }),
+    )
+    await repository.createIndividual(quaxlyDraft('みぎ', { level: 16, nature: 'れいせい' }))
+
+    render(
+      <MemoryRouter initialEntries={[`/evaluate?individual=${first.id}`]}>
+        <App repository={repository} />
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText('ひだり（詳細）')).toBeInTheDocument()
+    const singleRank = await screen.findByRole('region', { name: 'ひだりの役割ランク' })
+    const rankText = within(singleRank).getByText(/ランク:/).textContent
+
+    await user.click(screen.getByRole('link', { name: 'ひだりの同種を比較' }))
+    expect(await screen.findByRole('heading', { name: '同種比較' })).toBeInTheDocument()
+    const compareRank = await screen.findByRole('region', { name: /ひだり \/ クワッス \/ 記録Lv16 .*の役割ランク/ })
+    expect(compareRank).toHaveTextContent(rankText ?? '')
+    expect(screen.getAllByText(/1位/).length).toBeGreaterThan(0)
+
+    const target = screen.getByLabelText('目標Lv')
+    await user.clear(target)
+    await user.type(target, '30')
+    await user.tab()
+    expect(await screen.findAllByText(/育成後の仮定: ウェーニバル \/ Lv30/)).not.toHaveLength(0)
+  })
+})

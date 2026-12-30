@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { EvaluationSettingsPanel } from '../components/EvaluationSettingsPanel.tsx'
 import { RankDetail } from '../components/RankDetail.tsx'
 import {
@@ -24,6 +25,8 @@ import { useStorage } from '../storage/StorageContext.tsx'
 export function EvaluatePage() {
   const storage = useStorage()
   const { settings, setEvolution } = useEvaluation()
+  const [searchParams] = useSearchParams()
+  const focusId = searchParams.get('individual')
   const [individuals, setIndividuals] = useState<Individual[]>([])
   const [parties, setParties] = useState<Party[]>([])
   const [loading, setLoading] = useState(true)
@@ -140,9 +143,12 @@ export function EvaluatePage() {
               evaluated.evolution.currentMasterId ??
               ''
             return (
-              <li key={individual.id}>
+              <li key={individual.id} id={`individual-${individual.id}`}>
                 <div>
-                  <p className="roster-name">{displayName(individual)}</p>
+                  <p className="roster-name">
+                    {displayName(individual)}
+                    {focusId === individual.id ? '（詳細）' : ''}
+                  </p>
                   <p className="roster-meta">
                     記録: {displaySpecies(individual)}
                     {individual.level != null ? ` / Lv${individual.level}` : ' / Lv未入力'}
@@ -189,6 +195,11 @@ export function EvaluatePage() {
                     <RankDetail ranked={ranked} heading={`${displayName(individual)}の役割ランク`} />
                   ) : null}
                   <p className="roster-id">ID: {shortId(individual.id)}</p>
+                  <p>
+                    <Link to={`/compare?from=${individual.id}`}>
+                      {displayName(individual)}の同種を比較
+                    </Link>
+                  </p>
                 </div>
               </li>
             )
@@ -199,7 +210,9 @@ export function EvaluatePage() {
       {!loading && individuals.length > 0 ? (
         <section className="compare-block" aria-labelledby="same-species-title">
           <h3 id="same-species-title">同種比較</h3>
-          <p>同じ計算で、同種の個体を並べて見ます。</p>
+          <p>
+            同じ種族の育成候補を、共通の目標Lvと進化先で並べます。5匹の編成比較とは別です。個体詳細から同種の候補を複数選べます。
+          </p>
           <label className="stack-label">
             比較する種族
             <select value={compareSpecies} onChange={(event) => setCompareSpecies(event.target.value)}>
@@ -212,19 +225,11 @@ export function EvaluatePage() {
             </select>
           </label>
           {compared.length > 0 ? (
-            <div className="compare-grid">
-              {compared.map((individual) => {
-                const evaluated = evaluatedById.get(individual.id)
-                const ranked = rankedById.get(individual.id)
-                return (
-                  <section key={individual.id} className="summary-block" aria-label={`${displayName(individual)}の同種比較`}>
-                    <h4>{displayName(individual)}</h4>
-                    {ranked ? <p>{formatRankLine(ranked)}</p> : null}
-                    {evaluated ? <p>{evaluatedCandidateSummary(evaluated)}</p> : null}
-                  </section>
-                )
-              })}
-            </div>
+            <p>
+              <Link to={`/compare?from=${compared[0]!.id}`}>
+                {displaySpecies(compared[0]!)}の同種を比較
+              </Link>
+            </p>
           ) : null}
         </section>
       ) : null}
