@@ -5,10 +5,9 @@ export function AppLayout() {
   return (
     <div className="app-shell">
       <header className="app-header">
-        <p className="eyebrow">非公式ツール</p>
         <h1>パーティビルダー</h1>
         <p className="lede">
-          手持ちと編成をこの端末のブラウザ内だけで扱います。株式会社ポケモンおよび関連企業とは関係ありません。
+          手持ちと編成をこの端末のブラウザ内だけで扱います。
         </p>
       </header>
 
