@@ -197,22 +197,90 @@ function isKnownSubskill(value: string | null): boolean {
   return SUBSKILLS.some((entry) => entry === value)
 }
 
-function extractSubskills(boxes: OcrBox[]): DetailExtraction['subskills'] {
-  const matches = sortReadingOrder(boxes)
-    .map((box) => ({
-      box,
-      field: correctedText(box, SUBSKILLS, { allowExtraChar: true }),
-    }))
-    .filter((entry) => isKnownSubskill(entry.field.value))
+const SUBSKILL_SLOT_CENTERS_Y = [1512, 1592, 1672, 1752, 1832]
+const REFERENCE_DETAIL_HEIGHT = 2622
+const SUBSKILL_BAND_TOP_RATIO = 0.52
+const SUBSKILL_BAND_BOTTOM_RATIO = 0.8
 
-  const unique: ExtractedText[] = []
-  for (const match of matches) {
-    if (!unique.some((field) => field.value === match.field.value)) {
-      unique.push(match.field)
+function isSubskillLabel(text: string): boolean {
+  const normalized = normalizeOcrText(text)
+  return (
+    normalized === 'サブスキル' ||
+    normalized.startsWith('サブスキル') ||
+    normalized === 'メインスキル' ||
+    normalized.startsWith('メインスキル') ||
+    normalized === '性格' ||
+    normalized.startsWith('性格')
+  )
+}
+
+function isSubskillCandidate(box: OcrBox, size: ImageSize): boolean {
+  const field = correctedText(box, SUBSKILLS, { allowExtraChar: true })
+  if (isKnownSubskill(field.value) || field.status === 'corrected') {
+    return true
+  }
+
+  const centerY = boxCenter(box).y
+  if (centerY < size.height * SUBSKILL_BAND_TOP_RATIO || centerY > size.height * SUBSKILL_BAND_BOTTOM_RATIO) {
+    return false
+  }
+  if (looksLikeIconOnly(box.text) || isSubskillLabel(box.text) || isLevelToken(box.text) || isSpToken(box.text)) {
+    return false
+  }
+  if (parseIngredientCount(box.text) != null && /^[x×]?[\dlL]{1,2}$/.test(box.text.normalize('NFKC').replace(/\s+/g, ''))) {
+    return false
+  }
+  return normalizeOcrText(box.text).length >= 2
+}
+
+export function assignSubskillBoxesToSlots(
+  boxes: OcrBox[],
+  size: ImageSize,
+): [OcrBox | null, OcrBox | null, OcrBox | null, OcrBox | null, OcrBox | null] {
+  const slots: [OcrBox | null, OcrBox | null, OcrBox | null, OcrBox | null, OcrBox | null] = [
+    null,
+    null,
+    null,
+    null,
+    null,
+  ]
+  const scaleY = size.height / REFERENCE_DETAIL_HEIGHT
+
+  for (const box of boxes) {
+    const centerY = boxCenter(box).y
+    let bestSlot = 0
+    let bestDistance = Number.POSITIVE_INFINITY
+    for (let slotIndex = 0; slotIndex < 5; slotIndex += 1) {
+      const distance = Math.abs(centerY - SUBSKILL_SLOT_CENTERS_Y[slotIndex] * scaleY)
+      if (distance < bestDistance) {
+        bestDistance = distance
+        bestSlot = slotIndex
+      }
+    }
+
+    const current = slots[bestSlot]
+    if (current == null || box.score > current.score) {
+      slots[bestSlot] = box
     }
   }
 
-  return [0, 1, 2, 3, 4].map((index) => unique[index] ?? unreadText()) as DetailExtraction['subskills']
+  return slots
+}
+
+function extractSubskills(boxes: OcrBox[], size: ImageSize): DetailExtraction['subskills'] {
+  const candidates = dedupeOverlappingBoxes(boxes).filter((box) => isSubskillCandidate(box, size))
+  const assigned = assignSubskillBoxesToSlots(candidates, size)
+
+  return assigned.map((box) => {
+    if (!box) {
+      return unreadText()
+    }
+    const field = correctedText(box, SUBSKILLS, { allowExtraChar: true })
+    if (isKnownSubskill(field.value) || field.status === 'corrected') {
+      return field
+    }
+    return textField(box.text, field.value, 'needs-review', box.score)
+  }) as DetailExtraction['subskills']
 }
 
 export function extractDetail(boxes: OcrBox[], size: ImageSize): DetailExtraction {
@@ -266,6 +334,6 @@ export function extractDetail(boxes: OcrBox[], size: ImageSize): DetailExtractio
       extractIngredient(quantities[1]),
       extractIngredient(quantities[2]),
     ],
-    subskills: extractSubskills(boxes),
+    subskills: extractSubskills(boxes, size),
   }
 }

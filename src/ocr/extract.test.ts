@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { extractDetail, findIngredientQuantityBoxes } from './extractDetail.ts'
+import { assignSubskillBoxesToSlots, extractDetail, findIngredientQuantityBoxes } from './extractDetail.ts'
 import { replaceBandBoxes } from './geometry.ts'
 import { planIngredientCrops } from './ingredientIcon.ts'
 import { extractParty } from './extractParty.ts'
@@ -139,6 +139,33 @@ describe('synthetic detail extraction', () => {
     expect(result.subskills[0].status).toBe('needs-review')
     expect(result.subskills[1].value).toBe('おてつだいボーナス')
     expect(result.subskills[2].value).toBeNull()
+  })
+
+  it('keeps later subskills in their spatial slots when an earlier name is unmatched', () => {
+    const size = { width: 1206, height: 2622 }
+    const boxes = [
+      box('きのみの数5', 180, 1500, 160, 24, 0.92),
+      box('おてつだいボーナス', 180, 1580, 200, 24, 0.95),
+    ]
+    expect(assignSubskillBoxesToSlots(boxes, size).map((item) => item?.text ?? null)).toEqual([
+      'きのみの数5',
+      'おてつだいボーナス',
+      null,
+      null,
+      null,
+    ])
+    const result = extractDetail(boxes, size)
+    expect(result.subskills[0].raw).toBe('きのみの数5')
+    expect(result.subskills[0].status).toBe('needs-review')
+    expect(result.subskills[1].value).toBe('おてつだいボーナス')
+    expect(result.subskills[2].value).toBeNull()
+  })
+
+  it('does not pack a later subskill into the first slot when the first box is missing', () => {
+    const size = { width: 1206, height: 2622 }
+    const result = extractDetail([box('おてつだいボーナス', 180, 1580, 200, 24, 0.95)], size)
+    expect(result.subskills[0].value).toBeNull()
+    expect(result.subskills[1].value).toBe('おてつだいボーナス')
   })
 
   it('keeps later ingredient quantities in their spatial slots when an earlier count is missing', () => {

@@ -333,6 +333,85 @@ describe('Import page', () => {
     expect(await repository.listIndividuals()).toHaveLength(1)
   })
 
+  it('reloads the next individual after clearing a linked selection', async () => {
+    const user = userEvent.setup()
+    const first = await seedIndividual({
+      species: 'ピカチュウ',
+      nickname: 'いち',
+      level: 20,
+      type: 'でんき',
+      specialty: 'きのみ',
+      ingredients: [
+        { name: 'とくせんリンゴ', count: 1 },
+        { name: 'とくせんエッグ', count: 1 },
+        { name: null, count: null },
+      ],
+    })
+    const second = await seedIndividual({
+      species: 'イーブイ',
+      nickname: 'に',
+      level: 18,
+      type: 'ノーマル',
+      specialty: 'スキル',
+      ingredients: [
+        { name: 'モーモーミルク', count: 2 },
+        { name: 'あじわいキノコ', count: 1 },
+        { name: null, count: null },
+      ],
+    })
+    recognizeScreenshot.mockResolvedValue(detailResult())
+    renderImport()
+
+    await user.click(screen.getByRole('radio', { name: '個体詳細' }))
+    await user.upload(
+      screen.getByLabelText('PNG / JPEG を選ぶ'),
+      new File(['synthetic'], 'detail.png', { type: 'image/png' }),
+    )
+    expect(await screen.findByDisplayValue('すず')).toBeInTheDocument()
+
+    await user.selectOptions(screen.getByLabelText('保存方法'), 'link')
+    const select = await screen.findByLabelText('既存個体')
+    await waitFor(() => {
+      expect(within(select).getByRole('option', { name: /いち/ })).toBeInTheDocument()
+    })
+    await user.selectOptions(select, first.id)
+    expect(screen.getByLabelText('種族')).toHaveValue('ピカチュウ')
+    expect(screen.getByLabelText('食材1')).toHaveValue('とくせんリンゴ')
+
+    await user.selectOptions(select, '')
+    expect(screen.getByLabelText('種族')).toHaveValue('')
+    expect(screen.getByLabelText('タイプ')).toHaveValue('')
+    expect(screen.getByLabelText('食材1')).toHaveValue('')
+
+    await user.selectOptions(select, second.id)
+    expect(screen.getByLabelText('種族')).toHaveValue('イーブイ')
+    expect(screen.getByLabelText('タイプ')).toHaveValue('ノーマル')
+    expect(screen.getByLabelText('得意')).toHaveValue('スキル')
+    expect(screen.getByLabelText('食材1')).toHaveValue('モーモーミルク')
+    expect(screen.getByLabelText('食材2')).toHaveValue('あじわいキノコ')
+
+    await user.click(screen.getByRole('button', { name: '保存' }))
+    expect(await screen.findByText('個体を保存しました。')).toBeInTheDocument()
+
+    const repository = createIndexedDbRepository()
+    expect(await repository.getIndividual(first.id)).toMatchObject({
+      species: 'ピカチュウ',
+      type: 'でんき',
+    })
+    expect(await repository.getIndividual(second.id)).toMatchObject({
+      species: 'イーブイ',
+      nickname: 'すず',
+      type: 'ノーマル',
+      specialty: 'スキル',
+      level: 32,
+    })
+    expect((await repository.getIndividual(second.id))?.ingredients.map((slot) => slot.name)).toEqual([
+      'モーモーミルク',
+      'あじわいキノコ',
+      null,
+    ])
+  })
+
   it('lets the user pick any individual even when similar candidates exist', async () => {
     const user = userEvent.setup()
     const renamed = await seedIndividual({

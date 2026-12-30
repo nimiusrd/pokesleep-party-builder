@@ -306,6 +306,50 @@ function applyLinkedIndividual(
   }
 }
 
+function restoreLinkedText(current: string, baseline: string, previousExisting: string | null | undefined): string {
+  if (baseline.trim() !== '') {
+    return current
+  }
+  if (current === (previousExisting ?? '')) {
+    return baseline
+  }
+  return current
+}
+
+function clearLinkedAutofill(form: DetailForm, baseline: DetailForm, previous: Individual | null): DetailForm {
+  if (!previous) {
+    return { ...form, linkedId: '' }
+  }
+
+  return {
+    ...form,
+    linkedId: '',
+    species: restoreLinkedText(form.species, baseline.species, previous.species),
+    form: restoreLinkedText(form.form, baseline.form, previous.form),
+    nickname: restoreLinkedText(form.nickname, baseline.nickname, previous.nickname),
+    level: restoreLinkedText(form.level, baseline.level, numberToInput(previous.level)),
+    sp: restoreLinkedText(form.sp, baseline.sp, numberToInput(previous.sp)),
+    type: restoreLinkedText(form.type, baseline.type, previous.type),
+    specialty: restoreLinkedText(form.specialty, baseline.specialty, previous.specialty),
+    nature: restoreLinkedText(form.nature, baseline.nature, previous.nature),
+    ingredientNames: form.ingredientNames.map((name, index) =>
+      restoreLinkedText(name, baseline.ingredientNames[index], previous.ingredients[index]?.name),
+    ) as DetailForm['ingredientNames'],
+    ingredientCounts: form.ingredientCounts.map((count, index) =>
+      restoreLinkedText(count, baseline.ingredientCounts[index], numberToInput(previous.ingredients[index]?.count ?? null)),
+    ) as DetailForm['ingredientCounts'],
+    mainSkill: restoreLinkedText(form.mainSkill, baseline.mainSkill, previous.mainSkill),
+    mainSkillLevel: restoreLinkedText(
+      form.mainSkillLevel,
+      baseline.mainSkillLevel,
+      numberToInput(previous.mainSkillLevel),
+    ),
+    subskills: form.subskills.map((name, index) =>
+      restoreLinkedText(name, baseline.subskills[index] ?? '', previous.subskills[index]?.name),
+    ),
+  }
+}
+
 function mergeLinkedDraft(existing: Individual, draft: IndividualDraft): IndividualDraft {
   return {
     species: draft.species ?? existing.species,
@@ -895,8 +939,9 @@ export function ImportPage() {
                 onChange={(event) => {
                   const linkedId = event.target.value
                   if (!linkedId) {
+                    const baseline = detailBaselineRef.current ?? detailForm
+                    setDetailForm(clearLinkedAutofill(detailForm, baseline, lastLinkedRef.current))
                     lastLinkedRef.current = null
-                    setDetailForm({ ...detailForm, linkedId: '' })
                     return
                   }
                   const existing = individuals.find((individual) => individual.id === linkedId)
