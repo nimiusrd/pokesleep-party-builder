@@ -39,21 +39,38 @@ export function watchForWaitingWorker(
     onWaiting(registration.waiting)
   }
 
-  const onUpdateFound = () => {
-    const worker = registration.installing
-    if (!worker) {
-      return
+  const watched = new Set<ServiceWorker>()
+
+  const notifyIfWaiting = (worker: ServiceWorker) => {
+    if (worker.state === 'installed' && navigator.serviceWorker.controller) {
+      onWaiting(worker)
     }
-    worker.addEventListener('statechange', () => {
-      if (worker.state === 'installed' && navigator.serviceWorker.controller) {
-        onWaiting(worker)
-      }
-    })
   }
 
+  const onStateChange = (event: Event) => {
+    notifyIfWaiting(event.target as ServiceWorker)
+  }
+
+  const watchWorker = (worker: ServiceWorker | null) => {
+    if (!worker || watched.has(worker)) {
+      return
+    }
+    watched.add(worker)
+    notifyIfWaiting(worker)
+    worker.addEventListener('statechange', onStateChange)
+  }
+
+  const onUpdateFound = () => {
+    watchWorker(registration.installing)
+  }
+
+  watchWorker(registration.installing)
   registration.addEventListener('updatefound', onUpdateFound)
   return () => {
     registration.removeEventListener('updatefound', onUpdateFound)
+    for (const worker of watched) {
+      worker.removeEventListener('statechange', onStateChange)
+    }
   }
 }
 
