@@ -143,6 +143,11 @@ async function notifyClientsOfUpdate() {
   }
 }
 
+function hasPendingWorkerInstall() {
+  const registration = self.registration
+  return Boolean(registration && (registration.installing || registration.waiting))
+}
+
 async function reclaimObsoleteCaches() {
   const living = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
   const livingIds = new Set(living.map((client) => client.id))
@@ -153,7 +158,7 @@ async function reclaimObsoleteCaches() {
   }
 
   const livingClientsReported = living.every((client) => clientCaches.has(client.id))
-  if (!livingClientsReported) {
+  if (!livingClientsReported || hasPendingWorkerInstall()) {
     return
   }
 
@@ -168,6 +173,9 @@ async function reclaimObsoleteCaches() {
   }
 
   const keys = await caches.keys()
+  if (hasPendingWorkerInstall()) {
+    return
+  }
   await Promise.all(
     keys.map((key) => {
       if ((key.startsWith('pokesleep-shell-') || key.startsWith('pokesleep-ocr-')) && !needed.has(key)) {

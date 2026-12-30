@@ -39,4 +39,18 @@ describe('service worker template', () => {
     expect(source).toContain("event.data.type === 'CLIENT_CACHE'")
     expect(source).toContain('return caches.delete(key)')
   })
+
+  it('does not reclaim caches while an installing or waiting worker exists', async () => {
+    const source = await readFile(resolve('src/pwa/sw.template.js'), 'utf8')
+    expect(source).toContain('function hasPendingWorkerInstall()')
+    expect(source).toContain('registration.installing || registration.waiting')
+    const reclaimAt = source.indexOf('async function reclaimObsoleteCaches()')
+    const pendingAt = source.indexOf('if (!livingClientsReported || hasPendingWorkerInstall())', reclaimAt)
+    const recheckAt = source.indexOf('if (hasPendingWorkerInstall())', reclaimAt)
+    const deleteAt = source.indexOf('return caches.delete(key)', reclaimAt)
+    expect(reclaimAt).toBeGreaterThan(-1)
+    expect(pendingAt).toBeGreaterThan(reclaimAt)
+    expect(recheckAt).toBeGreaterThan(pendingAt)
+    expect(deleteAt).toBeGreaterThan(recheckAt)
+  })
 })

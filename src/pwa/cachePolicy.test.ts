@@ -20,6 +20,7 @@ import {
   isContentHashedAssetPath,
   isShellReadyFromCache,
   canPrepareOcrAssets,
+  hasPendingWorkerInstall,
   obsoleteAppCaches,
 } from './cachePolicy.ts'
 
@@ -114,5 +115,23 @@ describe('cachePolicy', () => {
     expect(
       obsoleteAppCaches(names, ['pokesleep-shell-new', 'pokesleep-ocr-new', 'pokesleep-shell-old'], true),
     ).toEqual(['pokesleep-ocr-old'])
+  })
+
+  it('keeps installing and waiting worker caches until that install is replaced or activated', () => {
+    const names = [
+      'pokesleep-shell-current',
+      'pokesleep-ocr-current',
+      'pokesleep-shell-waiting',
+      'pokesleep-ocr-waiting',
+    ]
+    expect(hasPendingWorkerInstall({ waiting: {} })).toBe(true)
+    expect(hasPendingWorkerInstall({ installing: {} })).toBe(true)
+    expect(hasPendingWorkerInstall({ installing: null, waiting: null })).toBe(false)
+    expect(
+      obsoleteAppCaches(names, ['pokesleep-shell-current', 'pokesleep-ocr-current'], true, true),
+    ).toEqual([])
+    expect(
+      obsoleteAppCaches(names, ['pokesleep-shell-current', 'pokesleep-ocr-current'], true, false),
+    ).toEqual(['pokesleep-shell-waiting', 'pokesleep-ocr-waiting'])
   })
 })

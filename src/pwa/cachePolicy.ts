@@ -119,12 +119,20 @@ export function canPrepareOcrAssets(options: {
   return options.supported && options.online && !options.ocrReady && options.controlled
 }
 
+export function hasPendingWorkerInstall(registration: {
+  installing?: unknown
+  waiting?: unknown
+} | null | undefined): boolean {
+  return Boolean(registration?.installing || registration?.waiting)
+}
+
 export function obsoleteAppCaches(
   cacheNames: string[],
   neededCaches: Iterable<string>,
   livingClientsReported: boolean,
+  pendingInstall = false,
 ): string[] {
-  if (!livingClientsReported) {
+  if (!livingClientsReported || pendingInstall) {
     return []
   }
 
