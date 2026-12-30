@@ -132,7 +132,41 @@ describe('roster filter and party summary', () => {
     ])
     expect(summary.helpingBonusCount).toBe(2)
     expect(summary.helpingBonusUnknownCount).toBe(0)
+    expect(summary.ingredientsUnknown).toEqual([])
     expect(summary.emptyCount).toBe(3)
+  })
+
+  it('keeps unknown ingredient quantities out of confirmed totals', () => {
+    const known = sample({
+      species: 'ピカチュウ',
+      ingredients: [
+        { name: 'とくせんリンゴ', count: 1 },
+        { name: null, count: null },
+        { name: null, count: null },
+      ],
+    })
+    const unknown = sample({
+      species: 'フシギダネ',
+      ingredients: [
+        { name: 'とくせんリンゴ', count: null },
+        { name: 'あじわいキノコ', count: null },
+        { name: null, count: null },
+      ],
+    })
+
+    const summary = summarizeParty(
+      createParty('数量不明', [known.id, unknown.id, null, null, null]),
+      new Map([
+        [known.id, known],
+        [unknown.id, unknown],
+      ]),
+    )
+
+    expect(summary.ingredients).toEqual([{ name: 'とくせんリンゴ', count: 1 }])
+    expect(summary.ingredientsUnknown).toEqual([
+      { name: 'あじわいキノコ', count: 1 },
+      { name: 'とくせんリンゴ', count: 1 },
+    ])
   })
 
   it('excludes unknown-level helping bonus from the confirmed unlocked count', () => {

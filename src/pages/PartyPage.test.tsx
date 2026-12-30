@@ -311,6 +311,39 @@ describe('Party page', () => {
     expect(within(summary).getByText('解放不明のおてつだいボーナス: 2')).toBeInTheDocument()
   })
 
+  it('shows unknown ingredient quantities separately from confirmed totals', async () => {
+    const user = userEvent.setup()
+    const repository = createIndexedDbRepository()
+    const known = await repository.createIndividual({
+      ...createEmptyDraft(),
+      species: 'ピカチュウ',
+      nickname: 'かくてい',
+      ingredients: [
+        { name: 'とくせんリンゴ', count: 1 },
+        { name: null, count: null },
+        { name: null, count: null },
+      ],
+    })
+    const unknown = await repository.createIndividual({
+      ...createEmptyDraft(),
+      species: 'フシギダネ',
+      nickname: 'ふめい',
+      ingredients: [
+        { name: 'とくせんリンゴ', count: null },
+        { name: null, count: null },
+        { name: null, count: null },
+      ],
+    })
+    await repository.saveParty(createParty('数量比較', [known.id, unknown.id, null, null, null]))
+    renderParty(repository)
+
+    await user.click(await screen.findByRole('button', { name: '編集' }))
+    const summary = screen.getByRole('region', { name: '編集中の編成の確認' })
+    expect(within(summary).getByText('食材: とくせんリンゴ 1')).toBeInTheDocument()
+    expect(within(summary).getByText('数量不明の食材: とくせんリンゴ 1枠')).toBeInTheDocument()
+    expect(within(summary).queryByText('食材: とくせんリンゴ 2')).not.toBeInTheDocument()
+  })
+
   it('locks editor mutations and party switching while a save is pending', async () => {
     const user = userEvent.setup()
     const base = createIndexedDbRepository()

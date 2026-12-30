@@ -13,6 +13,7 @@ export type PartySummary = {
   emptyCount: number
   types: CountEntry[]
   ingredients: CountEntry[]
+  ingredientsUnknown: CountEntry[]
   helpingBonusCount: number
   helpingBonusUnknownCount: number
 }
@@ -92,6 +93,7 @@ export function summarizeParty(
 ): PartySummary {
   const types = new Map<string, number>()
   const ingredients = new Map<string, number>()
+  const ingredientsUnknown = new Map<string, number>()
   let filledCount = 0
   let helpingBonusCount = 0
   let helpingBonusUnknownCount = 0
@@ -114,7 +116,11 @@ export function summarizeParty(
       if (!ingredient.name) {
         continue
       }
-      increment(ingredients, ingredient.name, ingredient.count ?? 1)
+      if (ingredient.count == null) {
+        increment(ingredientsUnknown, ingredient.name)
+        continue
+      }
+      increment(ingredients, ingredient.name, ingredient.count)
     }
 
     helpingBonusCount += unlockedSubskills(individual).filter(
@@ -130,6 +136,7 @@ export function summarizeParty(
     emptyCount: party.slots.length - filledCount,
     types: toEntries(types),
     ingredients: toEntries(ingredients),
+    ingredientsUnknown: toEntries(ingredientsUnknown),
     helpingBonusCount,
     helpingBonusUnknownCount,
   }
@@ -140,6 +147,10 @@ export function formatCountEntries(entries: CountEntry[], emptyLabel: string): s
     return emptyLabel
   }
   return entries.map((entry) => `${entry.name} ${entry.count}`).join('、')
+}
+
+export function formatUnknownIngredientEntries(entries: CountEntry[]): string {
+  return entries.map((entry) => `${entry.name} ${entry.count}枠`).join('、')
 }
 
 export function formatMemberLine(individual: Individual | undefined, slot: string | null): string {

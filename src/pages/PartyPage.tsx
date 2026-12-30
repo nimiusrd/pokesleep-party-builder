@@ -16,6 +16,7 @@ import {
   candidateSummary,
   formatCountEntries,
   formatMemberLine,
+  formatUnknownIngredientEntries,
   summarizeParty,
 } from '../domain/partySummary.ts'
 import { EMPTY_ROSTER_FILTER, filterRoster, type RosterFilter } from '../domain/rosterFilter.ts'
@@ -79,6 +80,9 @@ function SummaryBlock({
       </p>
       <p>タイプ構成: {formatCountEntries(summary.types, 'なし')}</p>
       <p>食材: {formatCountEntries(summary.ingredients, 'なし')}</p>
+      {summary.ingredientsUnknown.length > 0 ? (
+        <p>数量不明の食材: {formatUnknownIngredientEntries(summary.ingredientsUnknown)}</p>
+      ) : null}
       <p>解放済みおてつだいボーナス: {summary.helpingBonusCount}</p>
       {summary.helpingBonusUnknownCount > 0 ? (
         <p>解放不明のおてつだいボーナス: {summary.helpingBonusUnknownCount}</p>
