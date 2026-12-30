@@ -3,8 +3,13 @@ import assert from 'node:assert/strict'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-const [, , dir, date, flag] = process.argv
-assert(dir && flag === '--verified', '入力ディレクトリと照合日を指定し、全入力の目視確認後に --verified を付けてください')
+const args = process.argv.slice(2)
+const flags = new Set(args.filter((arg) => arg.startsWith('--')))
+const positional = args.filter((arg) => !arg.startsWith('--'))
+const [dir, date] = positional
+const outDir = [...flags].find((flag) => flag.startsWith('--out='))?.slice('--out='.length)
+const observationsPath = [...flags].find((flag) => flag.startsWith('--observations='))?.slice('--observations='.length)
+assert(dir && flags.has('--verified'), '入力ディレクトリと照合日を指定し、全入力の目視確認後に --verified を付けてください')
 assert(/^\d{4}-\d{2}-\d{2}$/.test(date) && new Date(date).toISOString().startsWith(date))
 function read(file) {
   const rows = JSON.parse(readFileSync(join(dir, file), 'utf8'))
@@ -101,7 +106,7 @@ for (const id of parent.keys()) {
 
 // 種族が未収録でも目視記録を残す。別のすがたや進化先には転用しない。
 const observations = JSON.parse(readFileSync(
-  new URL('../src/data/main-skill-observations.json', import.meta.url), 'utf8',
+  observationsPath ?? new URL('../src/data/main-skill-observations.json', import.meta.url), 'utf8',
 ))
 const skillSources = {}
 const seen = new Set()
@@ -139,7 +144,7 @@ function save(name, data) {
       ',\n      "ingredientSlots": [\n' + slots + '\n      ]\n    }'
   })
   const json = header + ',\n  "' + field + '": [\n' + lines.join(',\n') + '\n  ]\n}'
-  writeFileSync(new URL('../src/data/' + name, import.meta.url), json + '\n')
+  writeFileSync(outDir ? join(outDir, name) : new URL('../src/data/' + name, import.meta.url), json + '\n')
 }
 save('pokemon-master.json', { pokemon })
 save('pokemon-evolutions.json', { evolutions })

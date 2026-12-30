@@ -5,6 +5,7 @@ import type { Individual, IndividualDraft } from '../domain/types.ts'
 import type { ImportedPartySlot } from '../storage/repository.ts'
 import { rememberIngredientFeature } from '../ocr/featureStore.ts'
 import { recognizeScreenshot, type RecognitionOutput } from '../ocr/pipeline.ts'
+import { matchMainSkillAgainstMaster } from '../ocr/matchMainSkill.ts'
 import type { DetailExtraction, FieldStatus, PartyExtraction, ScreenKind } from '../ocr/types.ts'
 import { useStorage } from '../storage/StorageContext.tsx'
 
@@ -36,6 +37,8 @@ type DetailForm = {
   ingredientCandidates: [string | null, string | null, string | null]
   mainSkill: string
   mainSkillLevel: string
+  ocrMainSkillRaw: string | null
+  ocrMainSkillValue: string | null
   subskills: string[]
   action: 'create' | 'link'
   linkedId: string
@@ -117,6 +120,8 @@ function detailFormFromExtraction(extraction: DetailExtraction): DetailForm {
     ],
     mainSkill: extraction.mainSkill.value ?? '',
     mainSkillLevel: extraction.mainSkillLevel.value == null ? '' : String(extraction.mainSkillLevel.value),
+    ocrMainSkillRaw: extraction.mainSkill.raw,
+    ocrMainSkillValue: extraction.mainSkill.value,
     subskills: extraction.subskills.map((slot) => slot.value ?? ''),
     action: 'create',
     linkedId: '',
@@ -139,6 +144,8 @@ function emptyDetailForm(): DetailForm {
     ingredientCandidates: [null, null, null],
     mainSkill: '',
     mainSkillLevel: '',
+    ocrMainSkillRaw: null,
+    ocrMainSkillValue: null,
     subskills: ['', '', '', '', ''],
     action: 'create',
     linkedId: '',
@@ -790,6 +797,17 @@ export function ImportPage() {
               {note}
             </p>
           ))}
+          {matchMainSkillAgainstMaster({
+            ocrRaw: detailForm.ocrMainSkillRaw,
+            ocrValue: detailForm.ocrMainSkillValue ?? (detailForm.mainSkill || null),
+            species: detailForm.species,
+            form: detailForm.form,
+            nickname: detailForm.nickname,
+          }).notes.map((note) => (
+            <p className="hint" key={`skill-match-${note}`}>
+              {note}
+            </p>
+          ))}
           <div className="field-grid">
             <label>
               種族
@@ -903,6 +921,28 @@ export function ImportPage() {
                 onChange={(event) => setDetailForm({ ...detailForm, mainSkill: event.target.value })}
               />
             </label>
+            {(() => {
+              const match = matchMainSkillAgainstMaster({
+                ocrRaw: detailForm.ocrMainSkillRaw,
+                ocrValue: detailForm.ocrMainSkillValue ?? (detailForm.mainSkill || null),
+                species: detailForm.species,
+                form: detailForm.form,
+                nickname: detailForm.nickname,
+              })
+              const candidate = match.candidates[0]
+              if (!candidate || candidate === detailForm.mainSkill) {
+                return <p className="hint">要確認</p>
+              }
+              return (
+                <button
+                  type="button"
+                  className="secondary-button"
+                  onClick={() => setDetailForm({ ...detailForm, mainSkill: candidate })}
+                >
+                  候補「{candidate}」を使う
+                </button>
+              )
+            })()}
             <label>
               メインスキルLv
               <input
