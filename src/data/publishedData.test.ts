@@ -23,6 +23,56 @@ function expectIssues(documents: PublishedDataDocuments, file: string, pathPart:
   return formatted
 }
 
+function firstSourceId(document: unknown): string {
+  const sources = (document as { verification: { sources: Record<string, unknown> } }).verification.sources
+  const sourceId = Object.keys(sources)[0]
+  if (!sourceId) {
+    throw new Error('出典がありません')
+  }
+  return sourceId
+}
+
+function firstCandidateSlot(documents: PublishedDataDocuments): {
+  pokemonIndex: number
+  slotIndex: number
+  candidateIndex: number
+} {
+  const master = documents.master as {
+    pokemon: Array<{ ingredientSlots: Array<{ candidates: unknown[] }> }>
+  }
+  for (const [pokemonIndex, pokemon] of master.pokemon.entries()) {
+    for (const [slotIndex, slot] of pokemon.ingredientSlots.entries()) {
+      if (slot.candidates.length > 0) {
+        return { pokemonIndex, slotIndex, candidateIndex: 0 }
+      }
+    }
+  }
+  throw new Error('候補のある食材枠がありません')
+}
+
+function canReach(edges: Array<{ from: string; to: string }>, start: string, goal: string): boolean {
+  const children = new Map<string, string[]>()
+  for (const edge of edges) {
+    const next = children.get(edge.from) ?? []
+    next.push(edge.to)
+    children.set(edge.from, next)
+  }
+  const stack = [start]
+  const seen = new Set<string>()
+  while (stack.length > 0) {
+    const node = stack.pop()
+    if (!node || seen.has(node)) {
+      continue
+    }
+    if (node === goal) {
+      return true
+    }
+    seen.add(node)
+    stack.push(...(children.get(node) ?? []))
+  }
+  return false
+}
+
 describe('published data schemas', () => {
   it('loads schema files and accepts each schema document', () => {
     const schemas = loadSchemaDocuments()
@@ -53,47 +103,58 @@ describe('published data schemas', () => {
 })
 
 describe('published data allowed gaps', () => {
-  it('accepts unverified main skills, empty ingredient slots, pending observations, and dictionary-only ingredients', () => {
+  it('accepts constructed unverified skills, empty slots, pending observations, dictionary-only ingredients, and branching', () => {
     const documents = cloneDocuments()
     const master = documents.master as {
       pokemon: Array<{
+        id: string
         mainSkill: string | null
+        verifiedBy: { mainSkill?: string[] }
         ingredientSlots: Array<{ candidates: unknown[] }>
       }>
     }
-    const observations = documents.observations as Array<{ species: string; form: string | null }>
+    const observations = documents.observations as Array<{
+      species: string
+      form: string | null
+      mainSkill: string
+      checkedOn: string
+    }>
     const features = documents.features as { ingredients: Record<string, number[][]> }
-    const evolutions = documents.evolutions as { evolutions: Array<{ from: string; to: string }> }
-
-    expect(master.pokemon.some((row) => row.mainSkill === null)).toBe(true)
-    expect(master.pokemon.some((row) => row.ingredientSlots.some((slot) => slot.candidates.length === 0))).toBe(
-      true,
-    )
-    expect(
-      observations.some(
-        (row) =>
-          !(documents.master as { pokemon: Array<{ species: string; form: string | null }> }).pokemon.some(
-            (pokemon) => pokemon.species === row.species && pokemon.form === row.form,
-          ),
-      ),
-    ).toBe(true)
-    const masterIngredientNames = new Set(
-      (
-        documents.master as {
-          pokemon: Array<{ ingredientSlots: Array<{ candidates: Array<{ name: string }> }> }>
-        }
-      ).pokemon.flatMap((row) => row.ingredientSlots.flatMap((slot) => slot.candidates.map((candidate) => candidate.name))),
-    )
-    expect(Object.keys(features.ingredients).some((name) => !masterIngredientNames.has(name))).toBe(true)
-    const fromCounts = new Map<string, number>()
-    for (const row of evolutions.evolutions) {
-      fromCounts.set(row.from, (fromCounts.get(row.from) ?? 0) + 1)
+    const evolutions = documents.evolutions as {
+      evolutions: Array<{ from: string; to: string; verifiedBy: string[] }>
     }
-    expect([...fromCounts.values()].some((count) => count > 1)).toBe(true)
 
-    const extra = cloneDocuments()
-    const extraIssues = validatePublishedData(extra)
-    expect(extraIssues, formatValidationIssues(extraIssues)).toEqual([])
+    expect(master.pokemon.length).toBeGreaterThan(2)
+    const first = master.pokemon[0]
+    first.mainSkill = null
+    delete first.verifiedBy.mainSkill
+    first.ingredientSlots = first.ingredientSlots.map((slot) => ({ ...slot, candidates: [] }))
+
+    observations.push({
+      species: 'テスト未登録種',
+      form: null,
+      mainSkill: '食材ゲットS',
+      checkedOn: '2026-12-30',
+    })
+
+    const sampleVectors = Object.values(features.ingredients)[0]
+    features.ingredients['テスト辞書食材'] = sampleVectors.map((vector) => vector.slice())
+
+    const fromId = master.pokemon[0].id
+    const branchTargets = master.pokemon
+      .slice(1)
+      .map((row) => row.id)
+      .filter((toId) => toId !== fromId && !canReach(evolutions.evolutions, toId, fromId))
+    expect(branchTargets.length).toBeGreaterThan(1)
+    const evoSourceId = firstSourceId(documents.evolutions)
+    for (const toId of branchTargets.slice(0, 2)) {
+      if (!evolutions.evolutions.some((row) => row.from === fromId && row.to === toId)) {
+        evolutions.evolutions.push({ from: fromId, to: toId, verifiedBy: [evoSourceId] })
+      }
+    }
+
+    const issues = validatePublishedData(documents)
+    expect(issues, formatValidationIssues(issues)).toEqual([])
   })
 })
 
@@ -118,11 +179,17 @@ describe('published data synthetic failures', () => {
 
   it('rejects a zero ingredient count', () => {
     const documents = cloneDocuments()
+    const location = firstCandidateSlot(documents)
     const master = documents.master as {
       pokemon: Array<{ ingredientSlots: Array<{ candidates: Array<{ count: number }> }> }>
     }
-    master.pokemon[0].ingredientSlots[0].candidates[0].count = 0
-    expectIssues(documents, PUBLISHED_DATA_FILES.master, '/pokemon/0/ingredientSlots/0/candidates/0/count')
+    master.pokemon[location.pokemonIndex].ingredientSlots[location.slotIndex].candidates[location.candidateIndex].count =
+      0
+    expectIssues(
+      documents,
+      PUBLISHED_DATA_FILES.master,
+      `/pokemon/${location.pokemonIndex}/ingredientSlots/${location.slotIndex}/candidates/${location.candidateIndex}/count`,
+    )
   })
 
   it('rejects swapped ingredient slot order', () => {
@@ -185,11 +252,19 @@ describe('published data synthetic failures', () => {
     const evolutions = documents.evolutions as {
       evolutions: Array<{ from: string; to: string; verifiedBy: string[] }>
     }
-    evolutions.evolutions.push({
-      from: '0003',
-      to: '0001',
-      verifiedBy: ['manual-2026-12-30'],
-    })
+    const master = documents.master as { pokemon: Array<{ id: string }> }
+    evolutions.evolutions.push(
+      {
+        from: master.pokemon[0].id,
+        to: master.pokemon[1].id,
+        verifiedBy: [firstSourceId(documents.evolutions)],
+      },
+      {
+        from: master.pokemon[1].id,
+        to: master.pokemon[0].id,
+        verifiedBy: [firstSourceId(documents.evolutions)],
+      },
+    )
     expectIssues(documents, PUBLISHED_DATA_FILES.evolutions, '/evolutions')
   })
 
@@ -205,9 +280,14 @@ describe('published data synthetic failures', () => {
     const master = documents.master as {
       pokemon: Array<{ ingredientSlots: Array<{ candidates: Array<{ name: string }> }> }>
     }
-    const slot = master.pokemon[0].ingredientSlots[1]
-    slot.candidates.push({ ...slot.candidates[0] })
-    expectIssues(documents, PUBLISHED_DATA_FILES.master, '/pokemon/0/ingredientSlots/1/candidates')
+    const location = firstCandidateSlot(documents)
+    const slot = master.pokemon[location.pokemonIndex].ingredientSlots[location.slotIndex]
+    slot.candidates.push({ ...slot.candidates[location.candidateIndex] })
+    expectIssues(
+      documents,
+      PUBLISHED_DATA_FILES.master,
+      `/pokemon/${location.pokemonIndex}/ingredientSlots/${location.slotIndex}/candidates`,
+    )
   })
 
   it('rejects duplicate skill observations', () => {
