@@ -9,6 +9,11 @@
         "kind": "in_game",
         "checkedOn": "2026-12-30",
         "description": "目視記録の取込・照合"
+      },
+      "screen-2026-12-30": {
+        "kind": "in_game",
+        "checkedOn": "2026-12-30",
+        "description": "個体詳細画面のメインスキル名を目視確認"
       }
     }
   },
@@ -95,8 +100,8 @@
       "form": null,
       "type": "ほのお",
       "specialty": "食材",
-      "mainSkill": null,
-      "verifiedBy": {"species":["manual-2026-12-30"],"type":["manual-2026-12-30"],"specialty":["manual-2026-12-30"],"form":["manual-2026-12-30"]},
+      "mainSkill": "食材ゲットS",
+      "verifiedBy": {"species":["manual-2026-12-30"],"type":["manual-2026-12-30"],"specialty":["manual-2026-12-30"],"form":["manual-2026-12-30"],"mainSkill":["screen-2026-12-30"]},
       "ingredientSlots": [
         {"unlockLevel":1,"candidates":[{"name":"マメミート","count":2,"verifiedBy":["manual-2026-12-30"]}]},
         {"unlockLevel":30,"candidates":[{"name":"マメミート","count":5,"verifiedBy":["manual-2026-12-30"]},{"name":"あったかジンジャー","count":4,"verifiedBy":["manual-2026-12-30"]}]},
@@ -140,8 +145,8 @@
       "form": null,
       "type": "みず",
       "specialty": "食材",
-      "mainSkill": null,
-      "verifiedBy": {"species":["manual-2026-12-30"],"type":["manual-2026-12-30"],"specialty":["manual-2026-12-30"],"form":["manual-2026-12-30"]},
+      "mainSkill": "食材ゲットS",
+      "verifiedBy": {"species":["manual-2026-12-30"],"type":["manual-2026-12-30"],"specialty":["manual-2026-12-30"],"form":["manual-2026-12-30"],"mainSkill":["screen-2026-12-30"]},
       "ingredientSlots": [
         {"unlockLevel":1,"candidates":[{"name":"モーモーミルク","count":2,"verifiedBy":["manual-2026-12-30"]}]},
         {"unlockLevel":30,"candidates":[{"name":"モーモーミルク","count":5,"verifiedBy":["manual-2026-12-30"]},{"name":"リラックスカカオ","count":3,"verifiedBy":["manual-2026-12-30"]}]},
@@ -695,8 +700,8 @@
       "form": null,
       "type": "みず",
       "specialty": "スキル",
-      "mainSkill": null,
-      "verifiedBy": {"species":["manual-2026-12-30"],"type":["manual-2026-12-30"],"specialty":["manual-2026-12-30"],"form":["manual-2026-12-30"]},
+      "mainSkill": "げんきエールS",
+      "verifiedBy": {"species":["manual-2026-12-30"],"type":["manual-2026-12-30"],"specialty":["manual-2026-12-30"],"form":["manual-2026-12-30"],"mainSkill":["screen-2026-12-30"]},
       "ingredientSlots": [
         {"unlockLevel":1,"candidates":[{"name":"リラックスカカオ","count":1,"verifiedBy":["manual-2026-12-30"]}]},
         {"unlockLevel":30,"candidates":[{"name":"リラックスカカオ","count":2,"verifiedBy":["manual-2026-12-30"]},{"name":"おいしいシッポ","count":1,"verifiedBy":["manual-2026-12-30"]}]},
@@ -1085,8 +1090,8 @@
       "form": null,
       "type": "くさ",
       "specialty": "きのみ",
-      "mainSkill": null,
-      "verifiedBy": {"species":["manual-2026-12-30"],"type":["manual-2026-12-30"],"specialty":["manual-2026-12-30"],"form":["manual-2026-12-30"]},
+      "mainSkill": "エナジーチャージS",
+      "verifiedBy": {"species":["manual-2026-12-30"],"type":["manual-2026-12-30"],"specialty":["manual-2026-12-30"],"form":["manual-2026-12-30"],"mainSkill":["screen-2026-12-30"]},
       "ingredientSlots": [
         {"unlockLevel":1,"candidates":[{"name":"リラックスカカオ","count":1,"verifiedBy":["manual-2026-12-30"]}]},
         {"unlockLevel":30,"candidates":[{"name":"リラックスカカオ","count":2,"verifiedBy":["manual-2026-12-30"]},{"name":"あまいミツ","count":3,"verifiedBy":["manual-2026-12-30"]}]},
@@ -1115,8 +1120,8 @@
       "form": null,
       "type": "くさ",
       "specialty": "きのみ",
-      "mainSkill": null,
-      "verifiedBy": {"species":["manual-2026-12-30"],"type":["manual-2026-12-30"],"specialty":["manual-2026-12-30"],"form":["manual-2026-12-30"]},
+      "mainSkill": "エナジーチャージS",
+      "verifiedBy": {"species":["manual-2026-12-30"],"type":["manual-2026-12-30"],"specialty":["manual-2026-12-30"],"form":["manual-2026-12-30"],"mainSkill":["screen-2026-12-30"]},
       "ingredientSlots": [
         {"unlockLevel":1,"candidates":[{"name":"リラックスカカオ","count":1,"verifiedBy":["manual-2026-12-30"]}]},
         {"unlockLevel":30,"candidates":[{"name":"リラックスカカオ","count":2,"verifiedBy":["manual-2026-12-30"]},{"name":"あまいミツ","count":3,"verifiedBy":["manual-2026-12-30"]}]},
@@ -1175,8 +1180,8 @@
       "form": null,
       "type": "みず",
       "specialty": "きのみ",
-      "mainSkill": null,
-      "verifiedBy": {"species":["manual-2026-12-30"],"type":["manual-2026-12-30"],"specialty":["manual-2026-12-30"],"form":["manual-2026-12-30"]},
+      "mainSkill": "エナジーチャージS",
+      "verifiedBy": {"species":["manual-2026-12-30"],"type":["manual-2026-12-30"],"specialty":["manual-2026-12-30"],"form":["manual-2026-12-30"],"mainSkill":["screen-2026-12-30"]},
       "ingredientSlots": [
         {"unlockLevel":1,"candidates":[{"name":"マメミート","count":1,"verifiedBy":["manual-2026-12-30"]}]},
         {"unlockLevel":30,"candidates":[{"name":"マメミート","count":2,"verifiedBy":["manual-2026-12-30"]},{"name":"ピュアなオイル","count":2,"verifiedBy":["manual-2026-12-30"]}]},
@@ -1400,8 +1405,8 @@
       "form": "パルデア",
       "type": "どく",
       "specialty": "食材",
-      "mainSkill": null,
-      "verifiedBy": {"species":["manual-2026-12-30"],"type":["manual-2026-12-30"],"specialty":["manual-2026-12-30"],"form":["manual-2026-12-30"]},
+      "mainSkill": "げんきチャージS",
+      "verifiedBy": {"species":["manual-2026-12-30"],"type":["manual-2026-12-30"],"specialty":["manual-2026-12-30"],"form":["manual-2026-12-30"],"mainSkill":["screen-2026-12-30"]},
       "ingredientSlots": [
         {"unlockLevel":1,"candidates":[{"name":"リラックスカカオ","count":2,"verifiedBy":["manual-2026-12-30"]}]},
         {"unlockLevel":30,"candidates":[{"name":"リラックスカカオ","count":5,"verifiedBy":["manual-2026-12-30"]},{"name":"めざましコーヒー","count":4,"verifiedBy":["manual-2026-12-30"]}]},
@@ -1415,8 +1420,8 @@
       "form": null,
       "type": "みず",
       "specialty": "食材",
-      "mainSkill": null,
-      "verifiedBy": {"species":["manual-2026-12-30"],"type":["manual-2026-12-30"],"specialty":["manual-2026-12-30"],"form":["manual-2026-12-30"]},
+      "mainSkill": "げんきチャージS",
+      "verifiedBy": {"species":["manual-2026-12-30"],"type":["manual-2026-12-30"],"specialty":["manual-2026-12-30"],"form":["manual-2026-12-30"],"mainSkill":["screen-2026-12-30"]},
       "ingredientSlots": [
         {"unlockLevel":1,"candidates":[{"name":"あじわいキノコ","count":2,"verifiedBy":["manual-2026-12-30"]}]},
         {"unlockLevel":30,"candidates":[{"name":"あじわいキノコ","count":5,"verifiedBy":["manual-2026-12-30"]},{"name":"ほっこりポテト","count":6,"verifiedBy":["manual-2026-12-30"]}]},
@@ -1565,8 +1570,8 @@
       "form": null,
       "type": "あく",
       "specialty": "きのみ",
-      "mainSkill": null,
-      "verifiedBy": {"species":["manual-2026-12-30"],"type":["manual-2026-12-30"],"specialty":["manual-2026-12-30"],"form":["manual-2026-12-30"]},
+      "mainSkill": "エナジーチャージM",
+      "verifiedBy": {"species":["manual-2026-12-30"],"type":["manual-2026-12-30"],"specialty":["manual-2026-12-30"],"form":["manual-2026-12-30"],"mainSkill":["screen-2026-12-30"]},
       "ingredientSlots": [
         {"unlockLevel":1,"candidates":[{"name":"げきからハーブ","count":1,"verifiedBy":["manual-2026-12-30"]}]},
         {"unlockLevel":30,"candidates":[{"name":"げきからハーブ","count":2,"verifiedBy":["manual-2026-12-30"]},{"name":"あったかジンジャー","count":3,"verifiedBy":["manual-2026-12-30"]}]},
@@ -1580,8 +1585,8 @@
       "form": null,
       "type": "あく",
       "specialty": "きのみ",
-      "mainSkill": null,
-      "verifiedBy": {"species":["manual-2026-12-30"],"type":["manual-2026-12-30"],"specialty":["manual-2026-12-30"],"form":["manual-2026-12-30"]},
+      "mainSkill": "エナジーチャージM",
+      "verifiedBy": {"species":["manual-2026-12-30"],"type":["manual-2026-12-30"],"specialty":["manual-2026-12-30"],"form":["manual-2026-12-30"],"mainSkill":["screen-2026-12-30"]},
       "ingredientSlots": [
         {"unlockLevel":1,"candidates":[{"name":"げきからハーブ","count":1,"verifiedBy":["manual-2026-12-30"]}]},
         {"unlockLevel":30,"candidates":[{"name":"げきからハーブ","count":2,"verifiedBy":["manual-2026-12-30"]},{"name":"あったかジンジャー","count":3,"verifiedBy":["manual-2026-12-30"]}]},
@@ -1655,8 +1660,8 @@
       "form": null,
       "type": "いわ",
       "specialty": "食材",
-      "mainSkill": null,
-      "verifiedBy": {"species":["manual-2026-12-30"],"type":["manual-2026-12-30"],"specialty":["manual-2026-12-30"],"form":["manual-2026-12-30"]},
+      "mainSkill": "げんきチャージS",
+      "verifiedBy": {"species":["manual-2026-12-30"],"type":["manual-2026-12-30"],"specialty":["manual-2026-12-30"],"form":["manual-2026-12-30"],"mainSkill":["screen-2026-12-30"]},
       "ingredientSlots": [
         {"unlockLevel":1,"candidates":[{"name":"あったかジンジャー","count":2,"verifiedBy":["manual-2026-12-30"]}]},
         {"unlockLevel":30,"candidates":[{"name":"あったかジンジャー","count":5,"verifiedBy":["manual-2026-12-30"]},{"name":"ワカクサ大豆","count":5,"verifiedBy":["manual-2026-12-30"]}]},
@@ -1790,8 +1795,8 @@
       "form": null,
       "type": "みず",
       "specialty": "きのみ",
-      "mainSkill": null,
-      "verifiedBy": {"species":["manual-2026-12-30"],"type":["manual-2026-12-30"],"specialty":["manual-2026-12-30"],"form":["manual-2026-12-30"]},
+      "mainSkill": "料理チャンスS",
+      "verifiedBy": {"species":["manual-2026-12-30"],"type":["manual-2026-12-30"],"specialty":["manual-2026-12-30"],"form":["manual-2026-12-30"],"mainSkill":["screen-2026-12-30"]},
       "ingredientSlots": [
         {"unlockLevel":1,"candidates":[{"name":"ワカクサコーン","count":1,"verifiedBy":["manual-2026-12-30"]}]},
         {"unlockLevel":30,"candidates":[{"name":"ワカクサコーン","count":2,"verifiedBy":["manual-2026-12-30"]},{"name":"モーモーミルク","count":3,"verifiedBy":["manual-2026-12-30"]}]},
@@ -1985,8 +1990,8 @@
       "form": null,
       "type": "はがね",
       "specialty": "食材",
-      "mainSkill": null,
-      "verifiedBy": {"species":["manual-2026-12-30"],"type":["manual-2026-12-30"],"specialty":["manual-2026-12-30"],"form":["manual-2026-12-30"]},
+      "mainSkill": "げんきチャージS",
+      "verifiedBy": {"species":["manual-2026-12-30"],"type":["manual-2026-12-30"],"specialty":["manual-2026-12-30"],"form":["manual-2026-12-30"],"mainSkill":["screen-2026-12-30"]},
       "ingredientSlots": [
         {"unlockLevel":1,"candidates":[{"name":"マメミート","count":2,"verifiedBy":["manual-2026-12-30"]}]},
         {"unlockLevel":30,"candidates":[{"name":"マメミート","count":5,"verifiedBy":["manual-2026-12-30"]},{"name":"めざましコーヒー","count":3,"verifiedBy":["manual-2026-12-30"]}]},
@@ -2120,8 +2125,8 @@
       "form": null,
       "type": "あく",
       "specialty": "食材",
-      "mainSkill": null,
-      "verifiedBy": {"species":["manual-2026-12-30"],"type":["manual-2026-12-30"],"specialty":["manual-2026-12-30"],"form":["manual-2026-12-30"]},
+      "mainSkill": "エナジーチャージM",
+      "verifiedBy": {"species":["manual-2026-12-30"],"type":["manual-2026-12-30"],"specialty":["manual-2026-12-30"],"form":["manual-2026-12-30"],"mainSkill":["screen-2026-12-30"]},
       "ingredientSlots": [
         {"unlockLevel":1,"candidates":[{"name":"リラックスカカオ","count":2,"verifiedBy":["manual-2026-12-30"]}]},
         {"unlockLevel":30,"candidates":[{"name":"リラックスカカオ","count":5,"verifiedBy":["manual-2026-12-30"]},{"name":"とくせんリンゴ","count":8,"verifiedBy":["manual-2026-12-30"]}]},
@@ -2420,8 +2425,8 @@
       "form": null,
       "type": "あく",
       "specialty": "きのみ",
-      "mainSkill": null,
-      "verifiedBy": {"species":["manual-2026-12-30"],"type":["manual-2026-12-30"],"specialty":["manual-2026-12-30"],"form":["manual-2026-12-30"]},
+      "mainSkill": "料理チャンスS",
+      "verifiedBy": {"species":["manual-2026-12-30"],"type":["manual-2026-12-30"],"specialty":["manual-2026-12-30"],"form":["manual-2026-12-30"],"mainSkill":["screen-2026-12-30"]},
       "ingredientSlots": [
         {"unlockLevel":1,"candidates":[{"name":"マメミート","count":1,"verifiedBy":["manual-2026-12-30"]}]},
         {"unlockLevel":30,"candidates":[{"name":"マメミート","count":2,"verifiedBy":["manual-2026-12-30"]},{"name":"とくせんエッグ","count":2,"verifiedBy":["manual-2026-12-30"]}]},
@@ -2645,8 +2650,8 @@
       "form": null,
       "type": "ゴースト",
       "specialty": "食材",
-      "mainSkill": null,
-      "verifiedBy": {"species":["manual-2026-12-30"],"type":["manual-2026-12-30"],"specialty":["manual-2026-12-30"]},
+      "mainSkill": "エナジーチャージS",
+      "verifiedBy": {"species":["manual-2026-12-30"],"type":["manual-2026-12-30"],"specialty":["manual-2026-12-30"],"mainSkill":["screen-2026-12-30"]},
       "ingredientSlots": [
         {"unlockLevel":1,"candidates":[{"name":"ずっしりカボチャ","count":2,"verifiedBy":["manual-2026-12-30"]}]},
         {"unlockLevel":30,"candidates":[{"name":"ずっしりカボチャ","count":5,"verifiedBy":["manual-2026-12-30"]},{"name":"ワカクサ大豆","count":11,"verifiedBy":["manual-2026-12-30"]}]},
@@ -2855,8 +2860,8 @@
       "form": null,
       "type": "あく",
       "specialty": "食材",
-      "mainSkill": null,
-      "verifiedBy": {"species":["manual-2026-12-30"],"type":["manual-2026-12-30"],"specialty":["manual-2026-12-30"],"form":["manual-2026-12-30"]},
+      "mainSkill": "料理パワーアップS",
+      "verifiedBy": {"species":["manual-2026-12-30"],"type":["manual-2026-12-30"],"specialty":["manual-2026-12-30"],"form":["manual-2026-12-30"],"mainSkill":["screen-2026-12-30"]},
       "ingredientSlots": [
         {"unlockLevel":1,"candidates":[{"name":"ほっこりポテト","count":2,"verifiedBy":["manual-2026-12-30"]}]},
         {"unlockLevel":30,"candidates":[{"name":"ほっこりポテト","count":5,"verifiedBy":["manual-2026-12-30"]},{"name":"モーモーミルク","count":6,"verifiedBy":["manual-2026-12-30"]}]},
@@ -2900,8 +2905,8 @@
       "form": null,
       "type": "ゴースト",
       "specialty": "食材",
-      "mainSkill": null,
-      "verifiedBy": {"species":["manual-2026-12-30"],"type":["manual-2026-12-30"],"specialty":["manual-2026-12-30"],"form":["manual-2026-12-30"]},
+      "mainSkill": "げんきチャージS",
+      "verifiedBy": {"species":["manual-2026-12-30"],"type":["manual-2026-12-30"],"specialty":["manual-2026-12-30"],"form":["manual-2026-12-30"],"mainSkill":["screen-2026-12-30"]},
       "ingredientSlots": [
         {"unlockLevel":1,"candidates":[{"name":"とくせんリンゴ","count":2,"verifiedBy":["manual-2026-12-30"]}]},
         {"unlockLevel":30,"candidates":[{"name":"とくせんリンゴ","count":5,"verifiedBy":["manual-2026-12-30"]},{"name":"マメミート","count":4,"verifiedBy":["manual-2026-12-30"]}]},
@@ -2915,8 +2920,8 @@
       "form": null,
       "type": "みず",
       "specialty": "食材",
-      "mainSkill": null,
-      "verifiedBy": {"species":["manual-2026-12-30"],"type":["manual-2026-12-30"],"specialty":["manual-2026-12-30"],"form":["manual-2026-12-30"]},
+      "mainSkill": "エナジーチャージM",
+      "verifiedBy": {"species":["manual-2026-12-30"],"type":["manual-2026-12-30"],"specialty":["manual-2026-12-30"],"form":["manual-2026-12-30"],"mainSkill":["screen-2026-12-30"]},
       "ingredientSlots": [
         {"unlockLevel":1,"candidates":[{"name":"ワカクサ大豆","count":2,"verifiedBy":["manual-2026-12-30"]}]},
         {"unlockLevel":30,"candidates":[{"name":"ワカクサ大豆","count":5,"verifiedBy":["manual-2026-12-30"]},{"name":"ふといながねぎ","count":2,"verifiedBy":["manual-2026-12-30"]}]},
@@ -2930,8 +2935,8 @@
       "form": null,
       "type": "みず",
       "specialty": "食材",
-      "mainSkill": null,
-      "verifiedBy": {"species":["manual-2026-12-30"],"type":["manual-2026-12-30"],"specialty":["manual-2026-12-30"],"form":["manual-2026-12-30"]},
+      "mainSkill": "エナジーチャージM",
+      "verifiedBy": {"species":["manual-2026-12-30"],"type":["manual-2026-12-30"],"specialty":["manual-2026-12-30"],"form":["manual-2026-12-30"],"mainSkill":["screen-2026-12-30"]},
       "ingredientSlots": [
         {"unlockLevel":1,"candidates":[{"name":"ワカクサ大豆","count":2,"verifiedBy":["manual-2026-12-30"]}]},
         {"unlockLevel":30,"candidates":[{"name":"ワカクサ大豆","count":5,"verifiedBy":["manual-2026-12-30"]},{"name":"ふといながねぎ","count":2,"verifiedBy":["manual-2026-12-30"]}]},

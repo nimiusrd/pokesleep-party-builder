@@ -1,4 +1,4 @@
-// 目視確認済みの4表だけをローカルで読み込む。ネットワーク接続は不要。
+// 目視確認済みの4表とメインスキル記録をローカルで読み込む。ネットワーク接続は不要。
 import assert from 'node:assert/strict'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -99,10 +99,37 @@ for (const id of parent.keys()) {
   }
 }
 
+// 種族が未収録でも目視記録を残す。別のすがたや進化先には転用しない。
+const observations = JSON.parse(readFileSync(
+  new URL('../src/data/main-skill-observations.json', import.meta.url), 'utf8',
+))
+const skillSources = {}
+const seen = new Set()
+for (const { species, form, mainSkill, checkedOn } of observations) {
+  label(species)
+  if (form !== null) label(form)
+  label(mainSkill)
+  assert(/^\d{4}-\d{2}-\d{2}$/.test(checkedOn) && new Date(checkedOn).toISOString().startsWith(checkedOn))
+  const identity = JSON.stringify([species, form])
+  assert(!seen.has(identity), 'メインスキルの確認記録が重複しています')
+  seen.add(identity)
+  const matches = pokemon.filter(row => row.species === species && row.form === form)
+  if (!matches.length) continue
+  assert(matches.length === 1, '種族とすがたを一意に特定できません')
+  const [row] = matches
+  assert(!row.mainSkill || row.mainSkill === mainSkill, species + 'のメインスキルが目視記録と異なります')
+  const source = 'screen-' + checkedOn
+  skillSources[source] = { kind: 'in_game', checkedOn, description: '個体詳細画面のメインスキル名を目視確認' }
+  row.mainSkill = mainSkill
+  row.verifiedBy.mainSkill = [...(row.verifiedBy.mainSkill ?? []), source]
+}
+
 function save(name, data) {
   const rows = data.pokemon ?? data.evolutions
   const field = data.pokemon ? 'pokemon' : 'evolutions'
-  const header = JSON.stringify(metadata, null, 2).slice(0, -2)
+  const info = structuredClone(metadata)
+  if (data.pokemon) Object.assign(info.verification.sources, skillSources)
+  const header = JSON.stringify(info, null, 2).slice(0, -2)
   const lines = rows.map(row => {
     if (!data.pokemon) return '    ' + JSON.stringify(row)
     const { ingredientSlots, verifiedBy, ...fields } = row

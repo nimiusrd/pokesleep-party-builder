@@ -20,6 +20,8 @@
 | pokemon-specialties.json | pokemonId, slot（1〜3）, unlockLevel（1, 30, 60）, ingredientId, quantity |
 | pokemon-evolutions.json | fromPokemonId, toPokemonId |
 
+メインスキルの補足には[個体詳細画面から目視した記録](src/data/main-skill-observations.json)を使用する。種族・すがた・スキル名・照合日だけを記録し、個体のレベルや画像を含めない。スキルを確認し直したら同じ種族・すがたの行を更新する。サイズ未区別のパンプジンは種族単位の記録とし、サイズ別の行には適用しない。
+
 3. 各ファイルはJSON配列とし、入力全体が実機確認済みであることを確かめる。次の例のパスと照合日を置き換えてNode.js 22で実行する。入力にはゲーム上の事実だけを含める。コマンドは各行の目視確認を代行しない。
 
 ```sh
@@ -27,7 +29,7 @@ node scripts/convert-master.mjs /path/to/data 2026-12-30 --verified
 git diff -- src/data/pokemon-master.json src/data/pokemon-evolutions.json
 ```
 
-4. 生成差分の種族、すがた、分岐、食材名と個数、欠落、公開可能な値だけが含まれることを確認する。出典の照合日は今回の入力一式を照合した日であり、撮影日や個別の再観測日を意味しない。以前の版はGit履歴で参照する。
+4. 変換時に種族名とすがたが一致した行だけにメインスキルを反映する。種族未登録の場合は記録を保留し、入力4表とスキルが矛盾する場合は生成を止めて再確認する。`screen-` で始まる出典の照合日は補足記録の `checkedOn` を保持する。生成差分の種族、すがた、分岐、食材名と個数、欠落、公開可能な値だけが含まれることを確認する。`manual-` で始まる出典の照合日は今回の入力一式を照合した日であり、撮影日や個別の再観測日を意味しない。以前の版はGit履歴で参照する。
 5. PRには確認範囲と未収録項目を記し、[マージ条件](AGENTS.md)を満たしてから反映する。非公開の入力や認証情報はCIやブラウザに渡さない。
 
 ## データの読み方（schemaVersion 2）
