@@ -95,6 +95,15 @@ describe('cachePolicy', () => {
     expect(canUsePreviousCacheFallback('/pokesleep-party-builder/index.html')).toBe(false)
   })
 
+  it('treats previous hashed OCR chunks as OCR runtime assets that can use retained caches', () => {
+    expect(isOcrRuntimePath('assets/dist-OLDHASH1.js')).toBe(true)
+    expect(isOcrRuntimePath('assets/worker-entry-OLDHASH1.js')).toBe(true)
+    expect(isOcrRuntimePath('assets/ort-wasm-simd-threaded.jsep-OLDHASH1.wasm')).toBe(true)
+    expect(isOcrRuntimePath('assets/ort.bundle.min-OLDHASH1.js')).toBe(true)
+    expect(canUsePreviousCacheFallback('assets/dist-OLDHASH1.js')).toBe(true)
+    expect(isOcrRuntimePath('assets/index-OLDHASH1.js')).toBe(false)
+  })
+
   it('does not treat service worker control as offline readiness', () => {
     expect(isShellReadyFromCache(true)).toBe(true)
     expect(isShellReadyFromCache(false)).toBe(false)

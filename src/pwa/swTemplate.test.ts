@@ -33,6 +33,22 @@ describe('service worker template', () => {
     expect(source).toContain('if (!isContentHashedAsset(request))')
   })
 
+  it('routes previous hashed OCR chunks through the OCR cache', async () => {
+    const source = await readFile(resolve('src/pwa/sw.template.js'), 'utf8')
+    expect(source).toContain("path.startsWith('assets/worker-entry-')")
+    expect(source).toContain("path.startsWith('assets/ort-wasm-')")
+    expect(source).toContain("path.startsWith('assets/ort.bundle')")
+    expect(source).toContain('/^assets\\/dist-[^/]+\\.js$/.test(path)')
+    const ocrRuntimeAt = source.indexOf('function isOcrRuntime(path, pathname)')
+    const distChunkAt = source.indexOf('/^assets\\/dist-[^/]+\\.js$/.test(path)', ocrRuntimeAt)
+    const ocrHandlerAt = source.indexOf('if (isOcrRuntime(path, url.pathname))')
+    const ocrMatchAt = source.indexOf('const cached = await matchFromCache(OCR_CACHE, request)', ocrHandlerAt)
+    expect(ocrRuntimeAt).toBeGreaterThan(-1)
+    expect(distChunkAt).toBeGreaterThan(ocrRuntimeAt)
+    expect(ocrHandlerAt).toBeGreaterThan(distChunkAt)
+    expect(ocrMatchAt).toBeGreaterThan(ocrHandlerAt)
+  })
+
   it('reclaims obsolete caches after living clients report their versions', async () => {
     const source = await readFile(resolve('src/pwa/sw.template.js'), 'utf8')
     expect(source).toContain('async function reclaimObsoleteCaches()')

@@ -44,7 +44,11 @@ function isOcrRuntime(path, pathname) {
     OCR_URLS.includes(pathname) ||
     path === 'ocr/paddleocr-worker.js' ||
     path.startsWith('ocr/models/') ||
-    path.startsWith('ocr/ort/')
+    path.startsWith('ocr/ort/') ||
+    path.startsWith('assets/worker-entry-') ||
+    path.startsWith('assets/ort-wasm-') ||
+    path.startsWith('assets/ort.bundle') ||
+    /^assets\/dist-[^/]+\.js$/.test(path)
   )
 }
 
