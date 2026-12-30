@@ -1,0 +1,191 @@
+/* Generated at build time. Do not edit dist/sw.js by hand. */
+const SHELL_CACHE = '__SHELL_CACHE__'
+const OCR_CACHE = '__OCR_CACHE__'
+const SCOPE_PATH = '__SCOPE_PATH__'
+const INDEX_URL = '__INDEX_URL__'
+const SHELL_URLS = __SHELL_URLS__
+const OCR_URLS = __OCR_URLS__
+
+const OFFLINE_HTML = `<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>パーティビルダー</title>
+  </head>
+  <body>
+    <p>オフラインで開く準備がまだです。一度オンラインで開いてから、ホーム画面や再起動を試してください。</p>
+    <p>手持ちと編成は、準備ができたあと同じ端末のブラウザ内に残ります。大事なデータはバックアップ画面から JSON で書き出してください。</p>
+  </body>
+</html>`
+
+function scopePrefix() {
+  return SCOPE_PATH.endsWith('/') ? SCOPE_PATH : `${SCOPE_PATH}/`
+}
+
+function isInsideScope(url) {
+  if (url.origin !== self.location.origin) {
+    return false
+  }
+  const scope = scopePrefix()
+  return url.pathname === scope.slice(0, -1) || url.pathname.startsWith(scope)
+}
+
+function relativePath(url) {
+  const scope = scopePrefix()
+  if (url.pathname === scope.slice(0, -1) || url.pathname === scope) {
+    return ''
+  }
+  return url.pathname.startsWith(scope) ? url.pathname.slice(scope.length) : null
+}
+
+function isOcrRuntime(path, pathname) {
+  return (
+    OCR_URLS.includes(pathname) ||
+    path === 'ocr/paddleocr-worker.js' ||
+    path.startsWith('ocr/models/') ||
+    path.startsWith('ocr/ort/')
+  )
+}
+
+function isNeverCache(path) {
+  const cleaned = path.toLowerCase()
+  return (
+    cleaned.includes('backup') ||
+    cleaned.startsWith('uploads/') ||
+    cleaned.startsWith('user/')
+  )
+}
+
+async function precacheShell() {
+  const cache = await caches.open(SHELL_CACHE)
+  await Promise.all(
+    SHELL_URLS.map(async (url) => {
+      const response = await fetch(url, { cache: 'reload' })
+      if (!response.ok) {
+        throw new Error(`shell precache failed: ${url}`)
+      }
+      await cache.put(url, response)
+    }),
+  )
+}
+
+async function matchFromCache(cacheName, request) {
+  const cache = await caches.open(cacheName)
+  const direct = await cache.match(request, { ignoreSearch: true })
+  if (direct) {
+    return direct
+  }
+  return cache.match(new URL(request.url).pathname, { ignoreSearch: true })
+}
+
+async function putIfOk(cacheName, request, response) {
+  if (!response || !response.ok) {
+    return
+  }
+  try {
+    const cache = await caches.open(cacheName)
+    await cache.put(request, response.clone())
+  } catch (error) {
+    if (!(error instanceof DOMException && error.name === 'QuotaExceededError')) {
+      throw error
+    }
+  }
+}
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(precacheShell())
+})
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    (async () => {
+      const keys = await caches.keys()
+      await Promise.all(
+        keys.map((key) => {
+          if (key === SHELL_CACHE || key === OCR_CACHE) {
+            return undefined
+          }
+          if (key.startsWith('pokesleep-shell-') || key.startsWith('pokesleep-ocr-')) {
+            return caches.delete(key)
+          }
+          return undefined
+        }),
+      )
+      await self.clients.claim()
+    })(),
+  )
+})
+
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting()
+  }
+})
+
+self.addEventListener('fetch', (event) => {
+  const request = event.request
+  if (request.method !== 'GET') {
+    return
+  }
+
+  const url = new URL(request.url)
+  if (!isInsideScope(url)) {
+    return
+  }
+
+  const path = relativePath(url) ?? ''
+  if (isNeverCache(path) || url.protocol === 'blob:' || url.protocol === 'data:') {
+    return
+  }
+
+  if (request.mode === 'navigate') {
+    event.respondWith(
+      (async () => {
+        const cached = await matchFromCache(SHELL_CACHE, INDEX_URL)
+        if (cached) {
+          return cached
+        }
+        try {
+          const response = await fetch(request)
+          await putIfOk(SHELL_CACHE, INDEX_URL, response)
+          return response
+        } catch {
+          return new Response(OFFLINE_HTML, {
+            headers: { 'Content-Type': 'text/html; charset=utf-8' },
+          })
+        }
+      })(),
+    )
+    return
+  }
+
+  if (isOcrRuntime(path, url.pathname)) {
+    event.respondWith(
+      (async () => {
+        const cached = await matchFromCache(OCR_CACHE, request)
+        if (cached) {
+          return cached
+        }
+        const response = await fetch(request)
+        await putIfOk(OCR_CACHE, request, response)
+        return response
+      })(),
+    )
+    return
+  }
+
+  event.respondWith(
+    (async () => {
+      const cached = await matchFromCache(SHELL_CACHE, request)
+      if (cached) {
+        return cached
+      }
+      const response = await fetch(request)
+      if (SHELL_URLS.includes(url.pathname) || SHELL_URLS.includes(request.url)) {
+        await putIfOk(SHELL_CACHE, request, response)
+      }
+      return response
+    })(),
+  )
+})

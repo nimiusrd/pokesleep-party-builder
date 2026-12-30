@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
@@ -40,7 +40,11 @@ describe('App navigation', () => {
     expect(screen.getByLabelText('PNG / JPEG を選ぶ')).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: '編成画面' })).toBeInTheDocument()
 
-    await user.click(screen.getByRole('link', { name: 'バックアップ' }))
+    await user.click(
+      within(screen.getByRole('navigation', { name: '主要画面' })).getByRole('link', {
+        name: 'バックアップ',
+      }),
+    )
     expect(screen.getByRole('heading', { name: 'バックアップ' })).toBeInTheDocument()
 
     await user.click(screen.getByRole('link', { name: '手持ち' }))

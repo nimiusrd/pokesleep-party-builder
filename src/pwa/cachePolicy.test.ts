@@ -1,0 +1,53 @@
+import { describe, expect, it } from 'vitest'
+import {
+  PAGES_SCOPE_PATH,
+  isAppCacheName,
+  isOcrRuntimePath,
+  isPathInsideScope,
+  isShellPrecachePath,
+  ocrCacheName,
+  relativePathFromScope,
+  serviceWorkerUrls,
+  shellCacheName,
+  shouldCacheDistributedAsset,
+} from './cachePolicy.ts'
+
+describe('cachePolicy', () => {
+  it('keeps the service worker inside the GitHub Pages project path', () => {
+    expect(serviceWorkerUrls(PAGES_SCOPE_PATH, 'https://nimiusrd.github.io')).toEqual({
+      scriptUrl: 'https://nimiusrd.github.io/pokesleep-party-builder/sw.js',
+      scope: '/pokesleep-party-builder/',
+    })
+    expect(isPathInsideScope('/pokesleep-party-builder/party', PAGES_SCOPE_PATH)).toBe(true)
+    expect(isPathInsideScope('/other-app/', PAGES_SCOPE_PATH)).toBe(false)
+    expect(isPathInsideScope('/pokesleep-party-builder-extra/', PAGES_SCOPE_PATH)).toBe(false)
+    expect(relativePathFromScope('/pokesleep-party-builder/ocr/models/a.tar', PAGES_SCOPE_PATH)).toBe(
+      'ocr/models/a.tar',
+    )
+  })
+
+  it('precaches shell assets and leaves OCR models for later', () => {
+    expect(isShellPrecachePath('index.html')).toBe(true)
+    expect(isShellPrecachePath('assets/index-abc.js')).toBe(true)
+    expect(isShellPrecachePath('ocr/ingredient-features.json')).toBe(true)
+    expect(isShellPrecachePath('ocr/models/PP-OCRv6_small_det_onnx_infer.tar')).toBe(false)
+    expect(isShellPrecachePath('ocr/ort/ort-wasm-simd-threaded.wasm')).toBe(false)
+    expect(isShellPrecachePath('ocr/paddleocr-worker.js')).toBe(false)
+    expect(isOcrRuntimePath('ocr/models/PP-OCRv6_small_rec_onnx_infer.tar')).toBe(true)
+    expect(isOcrRuntimePath('ocr/ingredient-features.json')).toBe(false)
+    expect(isOcrRuntimePath('assets/dist-CUQI7IdI.js')).toBe(true)
+    expect(isOcrRuntimePath('assets/worker-entry-C9UNuyOJ-EhIzhVdm.js')).toBe(true)
+    expect(isOcrRuntimePath('assets/ort-wasm-simd-threaded.jsep-CLPRrI3A.wasm')).toBe(true)
+    expect(isShellPrecachePath('assets/index-B8CX67nd.js')).toBe(true)
+    expect(isShellPrecachePath('assets/dist-CUQI7IdI.js')).toBe(false)
+  })
+
+  it('does not treat user files or backups as cacheable distributed assets', () => {
+    expect(shouldCacheDistributedAsset('backup-2026.json')).toBe(false)
+    expect(shouldCacheDistributedAsset('uploads/screenshot.png')).toBe(false)
+    expect(shouldCacheDistributedAsset('assets/index-abc.js')).toBe(true)
+    expect(isAppCacheName(shellCacheName('abc'))).toBe(true)
+    expect(isAppCacheName(ocrCacheName('def'))).toBe(true)
+    expect(isAppCacheName('other-app-cache')).toBe(false)
+  })
+})

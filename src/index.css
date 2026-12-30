@@ -45,6 +45,28 @@ a {
   margin: 0 0 12px;
 }
 
+.offline-status {
+  margin: 0 0 12px;
+  padding: 12px;
+  border: 1px solid #d9d0c1;
+  border-radius: 12px;
+  background: #fffaf1;
+}
+
+.offline-status p {
+  margin: 0 0 8px;
+}
+
+.offline-status-actions {
+  display: grid;
+  gap: 8px;
+}
+
+.offline-status a {
+  color: #1f4d3a;
+  font-weight: 700;
+}
+
 .app-nav {
   position: sticky;
   top: 0;

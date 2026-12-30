@@ -1,0 +1,116 @@
+export const PAGES_SCOPE_PATH = '/pokesleep-party-builder/'
+export const SHELL_CACHE_PREFIX = 'pokesleep-shell-'
+export const OCR_CACHE_PREFIX = 'pokesleep-ocr-'
+
+const OCR_RUNTIME_PREFIXES = ['ocr/models/', 'ocr/ort/'] as const
+const OCR_RUNTIME_FILES = new Set(['ocr/paddleocr-worker.js'])
+
+export function normalizeScopePath(scopePath: string): string {
+  if (!scopePath || scopePath === '/') {
+    return '/'
+  }
+
+  const withLeading = scopePath.startsWith('/') ? scopePath : `/${scopePath}`
+  return withLeading.endsWith('/') ? withLeading : `${withLeading}/`
+}
+
+export function relativePathFromScope(pathname: string, scopePath: string): string | null {
+  const scope = normalizeScopePath(scopePath)
+  if (scope === '/') {
+    return pathname.replace(/^\//, '')
+  }
+
+  if (pathname === scope.slice(0, -1) || pathname === scope) {
+    return ''
+  }
+
+  if (!pathname.startsWith(scope)) {
+    return null
+  }
+
+  return pathname.slice(scope.length)
+}
+
+export function isPathInsideScope(pathname: string, scopePath: string): boolean {
+  return relativePathFromScope(pathname, scopePath) !== null
+}
+
+export function isOcrRuntimePath(relativePath: string): boolean {
+  const cleaned = relativePath.replace(/^\.\//, '').replace(/^\//, '')
+  if (OCR_RUNTIME_FILES.has(cleaned)) {
+    return true
+  }
+
+  if (OCR_RUNTIME_PREFIXES.some((prefix) => cleaned.startsWith(prefix))) {
+    return true
+  }
+
+  return (
+    cleaned.startsWith('assets/worker-entry-') ||
+    cleaned.startsWith('assets/ort-wasm-') ||
+    cleaned.startsWith('assets/ort.bundle') ||
+    /^assets\/dist-[^/]+\.js$/.test(cleaned)
+  )
+}
+
+export function isNeverCachePath(relativePath: string): boolean {
+  const cleaned = relativePath.replace(/^\.\//, '').replace(/^\//, '').toLowerCase()
+  if (!cleaned) {
+    return false
+  }
+
+  return (
+    cleaned.startsWith('blob:') ||
+    cleaned.startsWith('data:') ||
+    cleaned.includes('backup') ||
+    cleaned.endsWith('.png.jpg') ||
+    cleaned.startsWith('uploads/') ||
+    cleaned.startsWith('user/')
+  )
+}
+
+export function shouldCacheDistributedAsset(relativePath: string): boolean {
+  if (isNeverCachePath(relativePath)) {
+    return false
+  }
+
+  const cleaned = relativePath.replace(/^\.\//, '').replace(/^\//, '')
+  if (!cleaned || cleaned.endsWith('.map')) {
+    return false
+  }
+
+  return true
+}
+
+export function isShellPrecachePath(relativePath: string): boolean {
+  const cleaned = relativePath.replace(/^\.\//, '').replace(/^\//, '')
+  if (!cleaned || cleaned === 'sw.js' || cleaned === 'precache-manifest.json') {
+    return false
+  }
+
+  if (cleaned.endsWith('.map') || isOcrRuntimePath(cleaned) || isNeverCachePath(cleaned)) {
+    return false
+  }
+
+  return true
+}
+
+export function shellCacheName(version: string): string {
+  return `${SHELL_CACHE_PREFIX}${version}`
+}
+
+export function ocrCacheName(version: string): string {
+  return `${OCR_CACHE_PREFIX}${version}`
+}
+
+export function isAppCacheName(cacheName: string): boolean {
+  return cacheName.startsWith(SHELL_CACHE_PREFIX) || cacheName.startsWith(OCR_CACHE_PREFIX)
+}
+
+export function serviceWorkerUrls(baseUrl: string, origin: string): { scriptUrl: string; scope: string } {
+  const scope = normalizeScopePath(baseUrl)
+  return {
+    scriptUrl: new URL('sw.js', `${origin}${scope}`).href,
+    scope,
+  }
+}
