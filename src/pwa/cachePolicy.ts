@@ -53,6 +53,30 @@ export function isOcrRuntimePath(relativePath: string): boolean {
   )
 }
 
+export function cacheRequestUrl(request: string | URL | { url: string }): string {
+  if (typeof request === 'string') {
+    return request
+  }
+
+  if (request instanceof URL) {
+    return request.href
+  }
+
+  return request.url
+}
+
+export function cacheRequestPathname(
+  request: string | URL | { url: string },
+  origin = 'https://nimiusrd.github.io',
+): string {
+  return new URL(cacheRequestUrl(request), origin).pathname
+}
+
+export function isBackupDownloadPath(relativePath: string): boolean {
+  const cleaned = relativePath.replace(/^\.\//, '').replace(/^\//, '').toLowerCase()
+  return cleaned.endsWith('.json') && cleaned.includes('backup')
+}
+
 export function isNeverCachePath(relativePath: string): boolean {
   const cleaned = relativePath.replace(/^\.\//, '').replace(/^\//, '').toLowerCase()
   if (!cleaned) {
@@ -62,11 +86,15 @@ export function isNeverCachePath(relativePath: string): boolean {
   return (
     cleaned.startsWith('blob:') ||
     cleaned.startsWith('data:') ||
-    cleaned.includes('backup') ||
+    isBackupDownloadPath(cleaned) ||
     cleaned.endsWith('.png.jpg') ||
     cleaned.startsWith('uploads/') ||
     cleaned.startsWith('user/')
   )
+}
+
+export function shouldHandleNavigationFirst(mode: string): boolean {
+  return mode === 'navigate'
 }
 
 export function shouldCacheDistributedAsset(relativePath: string): boolean {

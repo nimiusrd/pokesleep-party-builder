@@ -1,0 +1,30 @@
+import { readFile } from 'node:fs/promises'
+import { resolve } from 'node:path'
+import { describe, expect, it } from 'vitest'
+
+describe('service worker template', () => {
+  it('normalizes string cache keys before reading the pathname', async () => {
+    const source = await readFile(resolve('src/pwa/sw.template.js'), 'utf8')
+    expect(source).toContain('function cacheRequestUrl(request)')
+    expect(source).toContain('new URL(cacheRequestUrl(request), self.location.origin).pathname')
+    expect(source).not.toContain('new URL(request.url).pathname')
+  })
+
+  it('handles in-scope navigations before skipping backup downloads', async () => {
+    const source = await readFile(resolve('src/pwa/sw.template.js'), 'utf8')
+    const navigateAt = source.indexOf("if (request.mode === 'navigate')")
+    const neverCacheAt = source.indexOf('if (isNeverCache(path))')
+    expect(navigateAt).toBeGreaterThan(-1)
+    expect(neverCacheAt).toBeGreaterThan(navigateAt)
+    expect(source).toContain("cleaned.endsWith('.json') && cleaned.includes('backup')")
+    expect(source).not.toContain("cleaned.includes('backup') ||")
+  })
+
+  it('keeps previous caches so other tabs can still read the old bundle', async () => {
+    const source = await readFile(resolve('src/pwa/sw.template.js'), 'utf8')
+    expect(source).toContain('async function matchFromCache(cacheName, request)')
+    expect(source).toContain('if (key === cacheName || !key.startsWith(prefix))')
+    expect(source).not.toContain('return caches.delete(key)')
+    expect(source).toContain("client.postMessage({ type: 'APP_UPDATED' })")
+  })
+})

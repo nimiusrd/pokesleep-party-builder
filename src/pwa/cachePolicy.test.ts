@@ -10,6 +10,11 @@ import {
   serviceWorkerUrls,
   shellCacheName,
   shouldCacheDistributedAsset,
+  cacheRequestPathname,
+  cacheRequestUrl,
+  isBackupDownloadPath,
+  isNeverCachePath,
+  shouldHandleNavigationFirst,
 } from './cachePolicy.ts'
 
 describe('cachePolicy', () => {
@@ -49,5 +54,25 @@ describe('cachePolicy', () => {
     expect(isAppCacheName(shellCacheName('abc'))).toBe(true)
     expect(isAppCacheName(ocrCacheName('def'))).toBe(true)
     expect(isAppCacheName('other-app-cache')).toBe(false)
+  })
+
+  it('reads pathnames from both string URLs and Request-like objects', () => {
+    expect(cacheRequestUrl('/pokesleep-party-builder/index.html')).toBe(
+      '/pokesleep-party-builder/index.html',
+    )
+    expect(
+      cacheRequestPathname('/pokesleep-party-builder/index.html', 'https://nimiusrd.github.io'),
+    ).toBe('/pokesleep-party-builder/index.html')
+    expect(
+      cacheRequestPathname({ url: 'https://nimiusrd.github.io/pokesleep-party-builder/index.html' }),
+    ).toBe('/pokesleep-party-builder/index.html')
+  })
+
+  it('treats the backup screen as a navigable route and only skips backup JSON downloads', () => {
+    expect(shouldHandleNavigationFirst('navigate')).toBe(true)
+    expect(isNeverCachePath('backup')).toBe(false)
+    expect(isBackupDownloadPath('backup')).toBe(false)
+    expect(isNeverCachePath('pokesleep-party-builder-backup-2026-12-30.json')).toBe(true)
+    expect(shouldCacheDistributedAsset('pokesleep-party-builder-backup-2026-12-30.json')).toBe(false)
   })
 })

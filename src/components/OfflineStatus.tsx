@@ -61,6 +61,7 @@ export function OfflineStatus() {
   const [waitingWorker, setWaitingWorker] = useState<ServiceWorker | null>(null)
   const [preparingOcr, setPreparingOcr] = useState(false)
   const [ocrMessage, setOcrMessage] = useState<string | null>(null)
+  const [updatedElsewhere, setUpdatedElsewhere] = useState(false)
   const reloadAfterUpdate = useRef(false)
   const registrationRef = useRef<ServiceWorkerRegistration | null>(null)
   const [checking, setChecking] = useState(true)
@@ -74,6 +75,7 @@ export function OfflineStatus() {
     let cancelled = false
     let stopWatching: (() => void) | undefined
     let registration: ServiceWorkerRegistration | null = null
+    const hadController = Boolean(navigator.serviceWorker?.controller)
 
     async function start() {
       const result = await registerAppServiceWorker()
@@ -107,11 +109,20 @@ export function OfflineStatus() {
     const onControllerChange = () => {
       if (reloadAfterUpdate.current) {
         window.location.reload()
-      } else {
-        void refresh(registration)
+        return
+      }
+      if (hadController) {
+        setUpdatedElsewhere(true)
+      }
+      void refresh(registration)
+    }
+    const onWorkerMessage = (event: MessageEvent<{ type?: string }>) => {
+      if (event.data?.type === 'APP_UPDATED' && !reloadAfterUpdate.current && hadController) {
+        setUpdatedElsewhere(true)
       }
     }
     navigator.serviceWorker?.addEventListener('controllerchange', onControllerChange)
+    navigator.serviceWorker?.addEventListener('message', onWorkerMessage)
 
     return () => {
       cancelled = true
@@ -119,6 +130,7 @@ export function OfflineStatus() {
       window.removeEventListener('online', onOnline)
       window.removeEventListener('offline', onOnline)
       navigator.serviceWorker?.removeEventListener('controllerchange', onControllerChange)
+      navigator.serviceWorker?.removeEventListener('message', onWorkerMessage)
     }
   }, [])
 
@@ -145,6 +157,9 @@ export function OfflineStatus() {
       <p>{statusMessage(readiness, registrationError, checking)}</p>
       {readiness.error ? <p className="status-error">{readiness.error}</p> : null}
       {ocrMessage ? <p className="status-error">{ocrMessage}</p> : null}
+      {updatedElsewhere ? (
+        <p>別の画面で更新しました。編集中の内容を保存してから再読み込みしてください。</p>
+      ) : null}
       <p className="hint">
         キャッシュするのは配信資産だけです。入力画像、読み取り結果、バックアップは含めません。
         大事な手持ちと編成は
@@ -165,6 +180,17 @@ export function OfflineStatus() {
         {waitingWorker ? (
           <button type="button" className="secondary-button" onClick={onApplyUpdate}>
             保存してから更新する
+          </button>
+        ) : null}
+        {updatedElsewhere ? (
+          <button
+            type="button"
+            className="secondary-button"
+            onClick={() => {
+              window.location.reload()
+            }}
+          >
+            保存してから再読み込みする
           </button>
         ) : null}
       </div>

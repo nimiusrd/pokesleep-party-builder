@@ -48,10 +48,20 @@ function isOcrRuntime(path, pathname) {
   )
 }
 
+function cacheRequestUrl(request) {
+  if (typeof request === 'string') {
+    return request
+  }
+  if (request && typeof request.url === 'string') {
+    return request.url
+  }
+  return String(request)
+}
+
 function isNeverCache(path) {
   const cleaned = path.toLowerCase()
   return (
-    cleaned.includes('backup') ||
+    (cleaned.endsWith('.json') && cleaned.includes('backup')) ||
     cleaned.startsWith('uploads/') ||
     cleaned.startsWith('user/')
   )
@@ -70,13 +80,35 @@ async function precacheShell() {
   )
 }
 
-async function matchFromCache(cacheName, request) {
+async function matchInCache(cacheName, request) {
   const cache = await caches.open(cacheName)
   const direct = await cache.match(request, { ignoreSearch: true })
   if (direct) {
     return direct
   }
-  return cache.match(new URL(request.url).pathname, { ignoreSearch: true })
+  return cache.match(new URL(cacheRequestUrl(request), self.location.origin).pathname, {
+    ignoreSearch: true,
+  })
+}
+
+async function matchFromCache(cacheName, request) {
+  const current = await matchInCache(cacheName, request)
+  if (current) {
+    return current
+  }
+
+  const prefix = cacheName.startsWith('pokesleep-ocr-') ? 'pokesleep-ocr-' : 'pokesleep-shell-'
+  const keys = await caches.keys()
+  for (const key of keys) {
+    if (key === cacheName || !key.startsWith(prefix)) {
+      continue
+    }
+    const previous = await matchInCache(key, request)
+    if (previous) {
+      return previous
+    }
+  }
+  return undefined
 }
 
 async function putIfOk(cacheName, request, response) {
@@ -93,6 +125,13 @@ async function putIfOk(cacheName, request, response) {
   }
 }
 
+async function notifyClientsOfUpdate() {
+  const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+  for (const client of clients) {
+    client.postMessage({ type: 'APP_UPDATED' })
+  }
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil(precacheShell())
 })
@@ -100,19 +139,8 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     (async () => {
-      const keys = await caches.keys()
-      await Promise.all(
-        keys.map((key) => {
-          if (key === SHELL_CACHE || key === OCR_CACHE) {
-            return undefined
-          }
-          if (key.startsWith('pokesleep-shell-') || key.startsWith('pokesleep-ocr-')) {
-            return caches.delete(key)
-          }
-          return undefined
-        }),
-      )
       await self.clients.claim()
+      await notifyClientsOfUpdate()
     })(),
   )
 })
@@ -135,28 +163,37 @@ self.addEventListener('fetch', (event) => {
   }
 
   const path = relativePath(url) ?? ''
-  if (isNeverCache(path) || url.protocol === 'blob:' || url.protocol === 'data:') {
+  if (url.protocol === 'blob:' || url.protocol === 'data:') {
     return
   }
 
   if (request.mode === 'navigate') {
     event.respondWith(
       (async () => {
-        const cached = await matchFromCache(SHELL_CACHE, INDEX_URL)
-        if (cached) {
-          return cached
-        }
         try {
+          const cached = await matchFromCache(SHELL_CACHE, INDEX_URL)
+          if (cached) {
+            return cached
+          }
           const response = await fetch(request)
           await putIfOk(SHELL_CACHE, INDEX_URL, response)
           return response
         } catch {
-          return new Response(OFFLINE_HTML, {
-            headers: { 'Content-Type': 'text/html; charset=utf-8' },
-          })
+          try {
+            const response = await fetch(request)
+            return response
+          } catch {
+            return new Response(OFFLINE_HTML, {
+              headers: { 'Content-Type': 'text/html; charset=utf-8' },
+            })
+          }
         }
       })(),
     )
+    return
+  }
+
+  if (isNeverCache(path)) {
     return
   }
 
