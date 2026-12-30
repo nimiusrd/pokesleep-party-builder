@@ -23,9 +23,13 @@ describe('App navigation', () => {
     expect(screen.queryByText(/公式とは関係ありません/)).not.toBeInTheDocument()
   })
 
-  it('moves between the four Japanese screens', async () => {
+  it('moves between the five Japanese screens', async () => {
     const user = userEvent.setup()
     renderApp('/roster')
+
+    await user.click(screen.getByRole('link', { name: '評価' }))
+    expect(screen.getByRole('heading', { name: '評価' })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: '育成後' })).toBeChecked()
 
     await user.click(screen.getByRole('link', { name: '編成' }))
     expect(screen.getByRole('heading', { name: '編成' })).toBeInTheDocument()
