@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import observations from '../data/main-skill-observations.json'
-import { MAIN_SKILL_MASTER, MAIN_SKILLS } from './dictionaries.ts'
+import { MAIN_SKILL_ALIASES, MAIN_SKILL_MASTER, MAIN_SKILLS } from './dictionaries.ts'
 import { extractDetail } from './extractDetail.ts'
-import { correctMainSkill, identifyMainSkill } from './mainSkill.ts'
+import { correctMainSkill, identifyMainSkill, MAIN_SKILL_IDENTIFICATION } from './mainSkill.ts'
+import { normalizeOcrText } from './normalize.ts'
 import type { OcrBox } from './types.ts'
 
 function box(text: string, x: number, y: number, width = 80, height = 24, score = 0.95): OcrBox {
@@ -74,6 +75,58 @@ describe('main skill identification', () => {
     expect(observations.some((row) => row.mainSkill === 'かいりきバサミ(食材セレクトS)')).toBe(true)
     expect(observations.some((row) => row.mainSkill === 'おてつだいブースト(でんき)')).toBe(true)
     expect(observations.every((row) => !/[（）]/.test(row.mainSkill))).toBe(true)
+  })
+
+  it('identifies from the mapping table rather than rewriting observations', () => {
+    for (const master of MAIN_SKILL_MASTER) {
+      expect(MAIN_SKILL_IDENTIFICATION[normalizeOcrText(master)]).toBe(master)
+      expect(identifyMainSkill(master)).toBe(MAIN_SKILL_IDENTIFICATION[normalizeOcrText(master)])
+    }
+
+    expect(MAIN_SKILL_ALIASES).toEqual({
+      'ものまね(スキルコピー)': 'スキルコピー',
+      'へんしん(スキルコピー)': 'スキルコピー',
+      'きょううん(食材セレクトS)': '食材セレクトS',
+      'ビルドアップ(料理アシストS)': '料理アシストS',
+      'プレゼント(食材ゲットS)': '食材ゲットS',
+      'おてつだいブースト(でんき)': 'おてつだいブースト',
+      'おてつだいブースト(ほのお)': 'おてつだいブースト',
+      'おてつだいブースト(みず)': 'おてつだいブースト',
+      'かいりきバサミ(食材セレクトS)': '食材セレクトS',
+      'プラス(食材ゲットS)': '食材ゲットS',
+      'マイナス(料理パワーアップS)': '料理パワーアップS',
+      'たくわえる(エナジーチャージS)': 'エナジーチャージS',
+      'みかづきのいのり(げんきオールS)': 'げんきオールS',
+      'ナイトメア(エナジーチャージM)': 'エナジーチャージM',
+      'ばけのかわ(きのみバースト)': 'きのみバースト',
+    })
+
+    for (const [screen, identified] of Object.entries(MAIN_SKILL_ALIASES)) {
+      expect(MAIN_SKILL_IDENTIFICATION[normalizeOcrText(screen)]).toBe(identified)
+      expect(identifyMainSkill(screen)).toBe(identified)
+    }
+
+    const observedParentheticals = [
+      ...new Set(observations.map((row) => row.mainSkill).filter((name) => name.includes('('))),
+    ]
+    expect(observedParentheticals).toEqual(expect.arrayContaining(Object.keys(MAIN_SKILL_ALIASES)))
+    for (const screen of observedParentheticals) {
+      expect(MAIN_SKILL_IDENTIFICATION[normalizeOcrText(screen)]).toBeDefined()
+      expect(identifyMainSkill(screen)).toBe(MAIN_SKILL_IDENTIFICATION[normalizeOcrText(screen)])
+    }
+
+    expect(MAIN_SKILL_IDENTIFICATION[normalizeOcrText('かいりきバサミ')]).toBe('かいりきバサミ')
+    expect(MAIN_SKILL_IDENTIFICATION[normalizeOcrText('かいりきバサミ')]).not.toBe('食材セレクトS')
+    expect(MAIN_SKILL_IDENTIFICATION[normalizeOcrText('プラス')]).toBe('プラス')
+    expect(MAIN_SKILL_IDENTIFICATION[normalizeOcrText('マイナス')]).toBe('マイナス')
+    expect(MAIN_SKILL_IDENTIFICATION[normalizeOcrText('エナジーチャージS(ゆめのかけら)')]).toBe(
+      'エナジーチャージS(ゆめのかけら)',
+    )
+
+    expect(identifyMainSkill('テスト固有名(きのみゾーン)')).toBe('きのみゾーン')
+    expect(MAIN_SKILL_IDENTIFICATION[normalizeOcrText('テスト固有名(きのみゾーン)')]).toBe('きのみゾーン')
+    expect(observations.every((row) => !/[（）]/.test(row.mainSkill))).toBe(true)
+    expect(observations.some((row) => row.mainSkill === 'かいりきバサミ(食材セレクトS)')).toBe(true)
   })
 })
 
