@@ -58,6 +58,11 @@ try {
     throw new Error('Reloading /party did not return the SPA shell')
   }
 
+  const fallbackFile = await fetch(`${base}/404.html`)
+  if (!fallbackFile.ok) {
+    throw new Error('404.html must be served with HTTP 200 so the service worker can precache it')
+  }
+
   await expectOk('/ocr/placeholder-dict.txt', 'placeholder-dictionary')
   await expectOk('/ocr/ingredient-features.json', 'bg-diff-direction-hist-125')
   await expectOk('/ocr/NOTICE.txt', 'SHA-256')
@@ -96,8 +101,59 @@ try {
   if (builtIndex.includes('src="/assets/') || builtIndex.includes('href="/assets/')) {
     throw new Error('Built assets used a root-absolute path instead of the Pages base path')
   }
+  if (!builtIndex.includes('/pokesleep-party-builder/manifest.webmanifest')) {
+    throw new Error('Built index.html is missing the scoped manifest link')
+  }
 
-  console.log('Pages base path, reload fallback, worker, and dictionary checks passed')
+  const webManifest = JSON.parse(await expectOk('/manifest.webmanifest', '"scope": "./"'))
+  if (webManifest.start_url !== './' || webManifest.scope !== './') {
+    throw new Error('Web app manifest start_url or scope is not relative to the project path')
+  }
+
+  const icon = await fetch(`${base}/icons/icon-192.png`)
+  if (!icon.ok) {
+    throw new Error('PWA icon was not served from the Pages base path')
+  }
+
+  const precache = JSON.parse(await expectOk('/precache-manifest.json', 'pokesleep-shell-'))
+  if (precache.scope !== '/pokesleep-party-builder/') {
+    throw new Error('Precache manifest scope is not limited to the project path')
+  }
+  if (
+    precache.shell.some(
+      (url) =>
+        url.includes('/ocr/models/') ||
+        url.includes('/ocr/ort/') ||
+        url.includes('/assets/worker-entry-') ||
+        url.includes('/assets/ort-wasm-') ||
+        url.includes('/assets/dist-'),
+    )
+  ) {
+    throw new Error('OCR runtime assets were included in the shell precache list')
+  }
+  if (!precache.ocr.some((url) => url.includes('/ocr/models/'))) {
+    throw new Error('OCR models were missing from the optional runtime cache list')
+  }
+  if (!precache.ocr.some((url) => url.includes('/assets/dist-'))) {
+    throw new Error('OCR runtime bundles were missing from the optional runtime cache list')
+  }
+
+  const serviceWorker = await expectOk('/sw.js', "const SCOPE_PATH = '/pokesleep-party-builder/'")
+  if (!serviceWorker.includes('pokesleep-shell-') || serviceWorker.includes('ocr/models/') === false) {
+    throw new Error('Service worker is missing cache names or OCR runtime handling')
+  }
+
+  const outsideManifest = await fetch(`${origin}/manifest.webmanifest`)
+  if (outsideManifest.ok) {
+    throw new Error('Manifest was reachable outside the Pages base path')
+  }
+
+  const outsideWorker = await fetch(`${origin}/sw.js`)
+  if (outsideWorker.ok) {
+    throw new Error('Service worker was reachable outside the Pages base path')
+  }
+
+  console.log('Pages base path, reload fallback, worker, dictionary, and PWA checks passed')
 } finally {
   server.kill('SIGTERM')
 }

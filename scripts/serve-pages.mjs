@@ -12,11 +12,13 @@ const mimeTypes = {
   '.js': 'text/javascript; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
   '.svg': 'image/svg+xml',
+  '.png': 'image/png',
   '.txt': 'text/plain; charset=utf-8',
   '.map': 'application/json; charset=utf-8',
   '.wasm': 'application/wasm',
   '.tar': 'application/x-tar',
   '.mjs': 'text/javascript; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
 }
 
 function safeFile(urlPath) {
@@ -46,11 +48,9 @@ const server = createServer((req, res) => {
 
   const withinBase = pathname.slice(basePath.length) || '/'
   const candidate = withinBase === '/' ? join(distDir, 'index.html') : safeFile(withinBase)
-  const filePath =
-    candidate && existsSync(candidate) && statSync(candidate).isFile()
-      ? candidate
-      : join(distDir, '404.html')
-  const status = filePath.endsWith('404.html') && withinBase !== '/' ? 404 : 200
+  const existingFile = candidate && existsSync(candidate) && statSync(candidate).isFile()
+  const filePath = existingFile ? candidate : join(distDir, '404.html')
+  const status = existingFile || withinBase === '/' ? 200 : 404
 
   res.writeHead(status, {
     'Content-Type': mimeTypes[extname(filePath)] ?? 'application/octet-stream',

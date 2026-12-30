@@ -1,5 +1,6 @@
 import { NavLink, Outlet } from 'react-router-dom'
 import { NAV_ITEMS } from '../routes.ts'
+import { OfflineStatus } from './OfflineStatus.tsx'
 
 export function AppLayout() {
   return (
@@ -9,6 +10,7 @@ export function AppLayout() {
         <p className="lede">
           手持ちと編成をこの端末のブラウザ内だけで扱います。
         </p>
+        <OfflineStatus />
       </header>
 
       <nav className="app-nav" aria-label="主要画面">
