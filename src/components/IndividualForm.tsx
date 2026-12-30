@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { createEmptyDraft } from '../domain/individual.ts'
+import { canonicalSubskillUnlockLevel, createEmptyDraft } from '../domain/individual.ts'
 import { blankToNull, numberToInput, parseOptionalNumber, textToInput } from '../domain/text.ts'
-import type { Individual, IndividualDraft } from '../domain/types.ts'
+import { SUBSKILL_UNLOCK_LEVELS, type Individual, type IndividualDraft } from '../domain/types.ts'
 
 type IndividualFormProps = {
   initial?: Individual
@@ -51,7 +51,12 @@ function toFormState(individual?: Individual): FormState {
     ],
     mainSkill: textToInput(draft.mainSkill),
     mainSkillLevel: numberToInput(draft.mainSkillLevel),
-    subskills: draft.subskills.map((slot) => textToInput(slot.name)),
+    subskills: SUBSKILL_UNLOCK_LEVELS.map((unlockLevel) => {
+      const slot = draft.subskills.find(
+        (entry) => canonicalSubskillUnlockLevel(entry.unlockLevel) === unlockLevel,
+      )
+      return textToInput(slot?.name ?? null)
+    }),
   }
 }
 
@@ -90,9 +95,7 @@ export function IndividualForm({
   const [form, setForm] = useState<FormState>(() => toFormState(initial))
   const [localError, setLocalError] = useState<string | null>(null)
   const errorRef = useRef<HTMLDivElement>(null)
-  const unlockLevels = (initial?.subskills ?? createEmptyDraft().subskills).map(
-    (slot) => slot.unlockLevel,
-  )
+  const unlockLevels = [...SUBSKILL_UNLOCK_LEVELS]
 
   function update<K extends keyof FormState>(key: K, value: FormState[K]) {
     setForm((current) => ({ ...current, [key]: value }))

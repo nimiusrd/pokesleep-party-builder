@@ -119,4 +119,102 @@ describe('backup format', () => {
     expect(collectForbiddenExportKeys(restored).size).toBe(0)
     expect(JSON.stringify(restored)).not.toContain('よみとり')
   })
+
+  it('migrates legacy 75 and 100 backup slots to 70 and 80 without dropping names or references', () => {
+    const legacy = {
+      format: BACKUP_FORMAT,
+      version: BACKUP_VERSION,
+      exportedAt: '2026-12-30T06:00:00.000Z',
+      individuals: [
+        {
+          id: 'legacy-1',
+          species: 'ピカチュウ',
+          form: null,
+          nickname: 'きゅう',
+          level: 80,
+          sp: null,
+          type: 'でんき',
+          specialty: 'きのみ',
+          nature: null,
+          ingredients: [
+            { name: 'とくせんリンゴ', count: 1 },
+            { name: null, count: null },
+            { name: null, count: null },
+          ],
+          mainSkill: null,
+          mainSkillLevel: null,
+          subskills: [
+            { unlockLevel: 10, name: 'おてつだいボーナス' },
+            { unlockLevel: 25, name: null },
+            { unlockLevel: 50, name: null },
+            { unlockLevel: 75, name: '睡眠EXPボーナス' },
+            { unlockLevel: 100, name: 'スキルレベルアップM' },
+          ],
+        },
+      ],
+      parties: [
+        {
+          id: 'party-legacy',
+          name: '旧編成',
+          slots: ['legacy-1', null, null, null, null],
+        },
+      ],
+    }
+
+    const restored = parseBackupText(JSON.stringify(legacy))
+    expect(restored.individuals[0]?.id).toBe('legacy-1')
+    expect(restored.individuals[0]?.nickname).toBe('きゅう')
+    expect(restored.individuals[0]?.subskills).toEqual([
+      { unlockLevel: 10, name: 'おてつだいボーナス' },
+      { unlockLevel: 25, name: null },
+      { unlockLevel: 50, name: null },
+      { unlockLevel: 70, name: '睡眠EXPボーナス' },
+      { unlockLevel: 80, name: 'スキルレベルアップM' },
+    ])
+    expect(restored.parties[0]?.slots).toEqual(['legacy-1', null, null, null, null])
+
+    const again = parseBackupText(serializeBackup(restored))
+    expect(again.individuals[0]?.subskills).toEqual(restored.individuals[0]?.subskills)
+    expect(again.parties[0]?.slots).toEqual(['legacy-1', null, null, null, null])
+  })
+
+  it('rejects a backup when legacy and current subskill names conflict', () => {
+    expect(() =>
+      parseBackupText(
+        JSON.stringify({
+          format: BACKUP_FORMAT,
+          version: BACKUP_VERSION,
+          exportedAt: '2026-12-30T06:00:00.000Z',
+          individuals: [
+            {
+              id: 'conflict-1',
+              species: 'ピカチュウ',
+              form: null,
+              nickname: 'こん',
+              level: 70,
+              sp: null,
+              type: null,
+              specialty: null,
+              nature: null,
+              ingredients: [
+                { name: null, count: null },
+                { name: null, count: null },
+                { name: null, count: null },
+              ],
+              mainSkill: null,
+              mainSkillLevel: null,
+              subskills: [
+                { unlockLevel: 10, name: null },
+                { unlockLevel: 25, name: null },
+                { unlockLevel: 50, name: null },
+                { unlockLevel: 75, name: '睡眠EXPボーナス' },
+                { unlockLevel: 70, name: 'おてつだいボーナス' },
+              ],
+            },
+          ],
+          parties: [],
+        }),
+      ),
+    ).toThrow('旧データと新データの名前が一致しません。')
+  })
 })

@@ -1,4 +1,8 @@
-import { normalizeIndividual } from './individual.ts'
+import {
+  migrateSubskillSlots,
+  normalizeIndividual,
+  SubskillMigrationError,
+} from './individual.ts'
 import { hasDuplicateSlots, normalizeParty } from './party.ts'
 import {
   INGREDIENT_SLOT_COUNT,
@@ -119,9 +123,21 @@ function parseIndividual(value: unknown, index: number): Individual {
   const ingredients = value.ingredients.map((slot, slotIndex) =>
     parseIngredientSlot(slot, slotIndex),
   ) as Individual['ingredients']
-  const subskills = value.subskills.map((slot, slotIndex) => parseSubskillSlot(slot, slotIndex))
+  const parsedSubskills = value.subskills.map((slot, slotIndex) => parseSubskillSlot(slot, slotIndex))
+  let subskills
+  try {
+    subskills = migrateSubskillSlots(parsedSubskills)
+  } catch (error) {
+    if (error instanceof SubskillMigrationError) {
+      throw new BackupError(`個体${index + 1}件目の${error.message}`)
+    }
+    throw error
+  }
   const unlockLevels = subskills.map((slot) => slot.unlockLevel)
-  if (SUBSKILL_UNLOCK_LEVELS.some((level, slotIndex) => unlockLevels[slotIndex] !== level)) {
+  if (
+    subskills.length !== SUBSKILL_UNLOCK_LEVELS.length ||
+    SUBSKILL_UNLOCK_LEVELS.some((level, slotIndex) => unlockLevels[slotIndex] !== level)
+  ) {
     throw new BackupError(`個体${index + 1}件目のサブスキル解放Lvが不正です。`)
   }
 
