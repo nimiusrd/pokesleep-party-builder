@@ -117,6 +117,39 @@ describe('IndexedDB repository', () => {
     expect(await repository.getIndividual(individual.id)).toBeUndefined()
     const updated = await repository.getParty(party.id)
     expect(updated?.slots).toEqual([null, other.id, null, null, null])
+    expect(updated?.fieldConditions.mode).toBeNull()
+  })
+
+  it('loads old parties without field conditions and keeps saved conditions after reload', async () => {
+    await putRawParty({
+      id: 'legacy-party',
+      name: '旧編成',
+      slots: [null, null, null, null, null],
+    })
+    const repository = createIndexedDbRepository()
+    const legacy = await repository.getParty('legacy-party')
+    expect(legacy?.name).toBe('旧編成')
+    expect(legacy?.purpose).toBeNull()
+    expect(legacy?.fieldConditions.favoriteBerries).toEqual([])
+
+    const saved = await repository.saveParty({
+      ...createParty('条件付き', [null, null, null, null, null], 'party-fields'),
+      purpose: 'mission',
+      fieldConditions: {
+        fieldName: 'ワカクサ本島',
+        mode: 'ex',
+        favoriteBerries: [
+          { role: 'main', berryName: null, mappedType: 'エスパー' },
+          { role: 'sub', berryName: null, mappedType: 'あく' },
+          { role: 'sub', berryName: null, mappedType: 'みず' },
+        ],
+        typeBerryMappings: [],
+      },
+    })
+    expect(saved.fieldConditions.mode).toBe('ex')
+    const reloaded = await repository.getParty('party-fields')
+    expect(reloaded?.purpose).toBe('mission')
+    expect(reloaded?.fieldConditions.favoriteBerries[1]?.mappedType).toBe('あく')
   })
 
   it('does not recreate a deleted individual when saving the same ID', async () => {

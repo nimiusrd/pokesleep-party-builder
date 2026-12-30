@@ -1,4 +1,10 @@
-import { PARTY_SLOT_COUNT, type Party, type PartyReference, type PartySlots } from './types.ts'
+import {
+  copyFieldConditions,
+  emptyFieldConditions,
+  normalizeFieldConditions,
+  normalizePartyPurpose,
+} from './fieldConditions.ts'
+import { PARTY_SLOT_COUNT, type Party, type PartyInput, type PartyReference, type PartySlots } from './types.ts'
 import { createId } from './individual.ts'
 import { blankToNull } from './text.ts'
 
@@ -10,7 +16,20 @@ export function createParty(name: string, slots: PartySlots = emptySlots(), id =
   return normalizeParty({ id, name, slots })
 }
 
-export function normalizeParty(party: Party): Party {
+export function cloneParty(
+  party: Party,
+  overrides: Partial<Pick<Party, 'id' | 'name' | 'slots' | 'purpose' | 'fieldConditions'>> = {},
+): Party {
+  return normalizeParty({
+    id: overrides.id ?? party.id,
+    name: overrides.name ?? party.name,
+    slots: copySlots(overrides.slots ?? party.slots),
+    purpose: overrides.purpose === undefined ? party.purpose : overrides.purpose,
+    fieldConditions: copyFieldConditions(overrides.fieldConditions ?? party.fieldConditions),
+  })
+}
+
+export function normalizeParty(party: PartyInput): Party {
   const slots = emptySlots()
   for (let index = 0; index < PARTY_SLOT_COUNT; index += 1) {
     slots[index] = party.slots[index] ?? null
@@ -20,6 +39,8 @@ export function normalizeParty(party: Party): Party {
     id: party.id,
     name: blankToNull(party.name) ?? '',
     slots,
+    purpose: normalizePartyPurpose(party.purpose),
+    fieldConditions: normalizeFieldConditions(party.fieldConditions ?? emptyFieldConditions()),
   }
 }
 
@@ -44,6 +65,7 @@ export function clearIndividualFromParties(parties: Party[], individualId: strin
   return parties.map((party) => ({
     ...party,
     slots: party.slots.map((slot) => (slot === individualId ? null : slot)) as PartySlots,
+    fieldConditions: copyFieldConditions(party.fieldConditions),
   }))
 }
 

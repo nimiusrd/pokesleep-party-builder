@@ -8,10 +8,13 @@ import { createParty } from '../domain/party.ts'
 import { StorageError } from '../storage/errors.ts'
 import { createIndexedDbRepository, type AppRepository } from '../storage/repository.ts'
 
-function renderParty(repository?: AppRepository) {
+function renderParty(
+  repository?: AppRepository,
+  evaluationSettings?: Parameters<typeof App>[0]['evaluationSettings'],
+) {
   return render(
     <MemoryRouter initialEntries={['/party']}>
-      <App repository={repository} />
+      <App repository={repository} evaluationSettings={evaluationSettings} />
     </MemoryRouter>,
   )
 }
@@ -402,5 +405,140 @@ describe('Party page', () => {
     expect(saved?.slots[0]).toBe(first.id)
     expect(saved?.slots[1]).toBeNull()
     expect(second.id).not.toBe(first.id)
+  })
+
+  it('saves field conditions, keeps alternatives independent, and compares mission plans', async () => {
+    const user = userEvent.setup()
+    const repository = createIndexedDbRepository()
+    const mew = await repository.createIndividual({
+      ...createEmptyDraft(),
+      species: 'ミュウ',
+      nickname: 'みゅう',
+      type: 'エスパー',
+      specialty: 'スキル',
+      level: 30,
+    })
+    const dark = await repository.createIndividual({
+      ...createEmptyDraft(),
+      species: 'ブラッキー',
+      nickname: 'あく',
+      type: 'あく',
+      specialty: 'スキル',
+      level: 30,
+    })
+    const water = await repository.createIndividual({
+      ...createEmptyDraft(),
+      species: 'シャワーズ',
+      nickname: 'みず',
+      type: 'みず',
+      specialty: 'スキル',
+      level: 30,
+    })
+    const otherDark = await repository.createIndividual({
+      ...createEmptyDraft(),
+      species: 'ヤミカラス',
+      nickname: 'からす',
+      type: 'あく',
+      specialty: 'スキル',
+      level: 20,
+    })
+    renderParty(repository)
+    await showCurrentEvaluation(user)
+
+    await user.click(await screen.findByRole('button', { name: '新しい編成' }))
+    await user.type(screen.getByLabelText('編成名'), 'ミッション案')
+    await user.selectOptions(screen.getByLabelText('用途'), 'mission')
+    await user.type(screen.getByLabelText('フィールド'), 'ワカクサ本島')
+    await user.click(screen.getByRole('radio', { name: 'EX' }))
+    await user.type(screen.getByLabelText('メインのきのみの対応タイプ'), 'エスパー')
+    await user.type(screen.getByLabelText('サブのきのみ1の対応タイプ'), 'あく')
+    await user.type(screen.getByLabelText('サブのきのみ2の対応タイプ'), 'みず')
+
+    await user.click(screen.getByRole('button', { name: '1枠に追加' }))
+    await user.click(screen.getByRole('button', { name: 'みゅうを1枠に入れる' }))
+    await user.click(screen.getByRole('button', { name: '2枠に追加' }))
+    await user.click(screen.getByRole('button', { name: 'あくを2枠に入れる' }))
+    await user.click(screen.getByRole('button', { name: '3枠に追加' }))
+    await user.click(screen.getByRole('button', { name: 'みずを3枠に入れる' }))
+
+    const editorSummary = screen.getByRole('region', { name: '編集中の編成の確認' })
+    expect(within(editorSummary).getByText(/1枠: 一致（メイン/)).toBeInTheDocument()
+    expect(within(editorSummary).getByText(/メイン該当: 1/)).toBeInTheDocument()
+    expect(within(editorSummary).getByText(/サブ該当: 2/)).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: '編成を保存' }))
+    expect(await screen.findByRole('heading', { name: 'ミッション案' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: '編集' }))
+    await user.click(screen.getByRole('button', { name: '4匹維持の別案を作る' }))
+    await user.clear(screen.getByLabelText('編成名'))
+    await user.type(screen.getByLabelText('編成名'), '達成後案')
+    await user.selectOptions(screen.getByLabelText('用途'), 'after-mission')
+    await user.click(screen.getByRole('button', { name: '2枠を交代' }))
+    await user.click(screen.getByRole('button', { name: 'からすを2枠に入れる' }))
+    await user.click(screen.getByRole('button', { name: '編成を保存' }))
+
+    expect(await screen.findByRole('heading', { name: '達成後案' })).toBeInTheDocument()
+    const parties = await repository.listParties()
+    const mission = parties.find((party) => party.name === 'ミッション案')
+    const after = parties.find((party) => party.name === '達成後案')
+    expect(mission?.purpose).toBe('mission')
+    expect(mission?.slots[1]).toBe(dark.id)
+    expect(mission?.fieldConditions.mode).toBe('ex')
+    expect(after?.purpose).toBe('after-mission')
+    expect(after?.slots[0]).toBe(mew.id)
+    expect(after?.slots[1]).toBe(otherDark.id)
+    expect(after?.fieldConditions.favoriteBerries[0]?.mappedType).toBe('エスパー')
+
+    await user.selectOptions(screen.getByLabelText('比較する編成1'), mission!.id)
+    await user.selectOptions(screen.getByLabelText('比較する編成2'), after!.id)
+    expect(screen.getByRole('region', { name: 'ミッション案' })).toHaveTextContent('ミッション用')
+    expect(screen.getByRole('region', { name: '達成後案' })).toHaveTextContent('達成後')
+    expect(water.id).toBeTruthy()
+  })
+
+  it('follows evolved types and keeps unknown values usable', async () => {
+    const user = userEvent.setup()
+    const repository = createIndexedDbRepository()
+    const eevee = await repository.createIndividual({
+      ...createEmptyDraft(),
+      species: 'イーブイ',
+      nickname: 'ぶい',
+      type: 'ノーマル',
+      specialty: 'スキル',
+      level: 20,
+    })
+    await repository.saveParty({
+      ...createParty('進化確認', [eevee.id, null, null, null, null], 'party-eevee'),
+      purpose: 'mission',
+      fieldConditions: {
+        fieldName: '未知の島',
+        mode: 'normal',
+        favoriteBerries: [
+          { role: 'favorite', berryName: null, mappedType: 'あく' },
+          { role: 'favorite', berryName: null, mappedType: 'みず' },
+          { role: 'favorite', berryName: null, mappedType: 'エスパー' },
+        ],
+        typeBerryMappings: [],
+      },
+    })
+    renderParty(repository, {
+      mode: 'trained',
+      targetLevel: 60,
+      evolutionByIndividualId: { [eevee.id]: '0197' },
+      rankRole: 'auto',
+      rankEmphasis: 'role',
+      targetIngredient: null,
+    })
+
+    expect(await screen.findByRole('heading', { name: '進化確認' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '編集' }))
+    expect(screen.getByLabelText('フィールド')).toHaveValue('未知の島')
+    const editorSummary = screen.getByRole('region', { name: '編集中の編成の確認' })
+    expect(within(editorSummary).getByText(/1枠: 一致（好物 \/ あく/)).toBeInTheDocument()
+    expect(within(editorSummary).getAllByText(/未知の島/).length).toBeGreaterThan(0)
+
+    await user.click(screen.getByRole('radio', { name: '現在' }))
+    expect(within(editorSummary).getByText(/1枠: 不一致（ノーマル/)).toBeInTheDocument()
   })
 })

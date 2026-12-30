@@ -428,7 +428,18 @@ export function ComparePage() {
               {(() => {
                 const view = evaluatedAsIndividual(trialIndividual, trialEvaluated)
                 const slots = placeIndividual(emptySlots(), 0, trialIndividual.id)
-                const party: Party = { id: 'compare-trial', name: '比較からの仮の編成', slots }
+                const party: Party = {
+                  id: 'compare-trial',
+                  name: '比較からの仮の編成',
+                  slots,
+                  purpose: null,
+                  fieldConditions: {
+                    fieldName: null,
+                    mode: null,
+                    favoriteBerries: [],
+                    typeBerryMappings: [],
+                  },
+                }
                 const summary = summarizeParty(party, new Map([[trialIndividual.id, view]]))
                 return (
                   <>
