@@ -11,7 +11,7 @@ import {
 } from '../domain/evaluation.ts'
 import { formatRankLine, rankRoster } from '../domain/rankEvaluation.ts'
 import { displayName, displaySpecies, shortId } from '../domain/individual.ts'
-import { clearSlot, emptySlots, placeIndividual, slotIndexOf } from '../domain/party.ts'
+import { clearSlot, createParty, emptySlots, placeIndividual, slotIndexOf } from '../domain/party.ts'
 import {
   formatCountEntries,
   formatMemberLine,
@@ -82,7 +82,7 @@ export function EvaluatePage() {
   }, [individuals])
 
   const compared = individuals.filter((individual) => sameSpeciesKey(individual) === compareSpecies)
-  const trialParty: Party = { id: 'trial-party', name: '仮の編成', slots: trialSlots }
+  const trialParty: Party = createParty('仮の編成', trialSlots, 'trial-party')
 
   function assignTrial(individualId: string) {
     if (trialPicker == null) {

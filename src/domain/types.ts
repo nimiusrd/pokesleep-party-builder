@@ -37,10 +37,44 @@ export type PartySlot = string | null
 
 export type PartySlots = [PartySlot, PartySlot, PartySlot, PartySlot, PartySlot]
 
+export type FieldMode = 'normal' | 'ex'
+
+export type PartyPurpose = 'mission' | 'after-mission'
+
+export type FavoriteRole = 'favorite' | 'main' | 'sub'
+
+export type FavoriteBerrySlot = {
+  role: FavoriteRole
+  berryName: string | null
+  mappedType: string | null
+}
+
+export type TypeBerryMapping = {
+  type: string
+  berryName: string
+}
+
+export type PartyFieldConditions = {
+  fieldName: string | null
+  mode: FieldMode | null
+  favoriteBerries: FavoriteBerrySlot[]
+  typeBerryMappings: TypeBerryMapping[]
+}
+
 export type Party = {
   id: string
   name: string
   slots: PartySlots
+  purpose: PartyPurpose | null
+  fieldConditions: PartyFieldConditions
+}
+
+export type PartyInput = {
+  id: string
+  name: string
+  slots: PartySlots
+  purpose?: PartyPurpose | null
+  fieldConditions?: PartyFieldConditions | null
 }
 
 export type PartyReference = {

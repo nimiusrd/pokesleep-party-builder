@@ -192,6 +192,8 @@ function parseParty(value: unknown, index: number): Party {
     id: requireNonEmptyId(value.id, `編成${index + 1}件目`),
     name: value.name,
     slots: parsePartySlots(value.slots, index),
+    purpose: value.purpose as Party['purpose'] | undefined,
+    fieldConditions: value.fieldConditions as Party['fieldConditions'] | undefined,
   })
 }
 

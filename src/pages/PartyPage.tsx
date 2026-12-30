@@ -1,15 +1,23 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { EvaluationSettingsPanel } from '../components/EvaluationSettingsPanel.tsx'
+import { FieldConditionsPanel } from '../components/FieldConditionsPanel.tsx'
+import { FieldMatchSummary } from '../components/FieldMatchSummary.tsx'
 import {
   evaluateRoster,
   evaluatedAsIndividual,
   evaluatedCandidateSummary,
   formatAssumedState,
 } from '../domain/evaluation.ts'
+import {
+  copyFieldConditions,
+  fieldConditionsEqual,
+  formatFieldConditionsSummary,
+} from '../domain/fieldConditions.ts'
 import { createId, displayName, displaySpecies, shortId } from '../domain/individual.ts'
 import {
   alternativePartyName,
   clearSlot,
+  cloneParty,
   copySlots,
   createParty,
   displayPartyName,
@@ -26,7 +34,7 @@ import {
   summarizeParty,
 } from '../domain/partySummary.ts'
 import { EMPTY_ROSTER_FILTER, filterRoster, type RosterFilter } from '../domain/rosterFilter.ts'
-import type { Individual, Party, PartySlots } from '../domain/types.ts'
+import type { Individual, Party, PartyFieldConditions, PartyPurpose, PartySlots } from '../domain/types.ts'
 import { useEvaluation } from '../evaluation/EvaluationContext.tsx'
 import { useStorage } from '../storage/StorageContext.tsx'
 
@@ -35,6 +43,8 @@ type EditorState = {
   persisted: boolean
   name: string
   slots: PartySlots
+  purpose: PartyPurpose | null
+  fieldConditions: PartyFieldConditions
   sourcePartyId: string | null
 }
 
@@ -52,20 +62,40 @@ function editorFromParty(party: Party, persisted: boolean, sourcePartyId: string
     persisted,
     name: party.name,
     slots: copySlots(party.slots),
+    purpose: party.purpose,
+    fieldConditions: copyFieldConditions(party.fieldConditions),
     sourcePartyId,
   }
 }
 
 function editorMatchesSnapshot(
   editor: EditorState | null,
-  snapshot: { partyId: string; name: string; slots: PartySlots },
+  snapshot: {
+    partyId: string
+    name: string
+    slots: PartySlots
+    purpose: PartyPurpose | null
+    fieldConditions: PartyFieldConditions
+  },
 ): boolean {
   return Boolean(
     editor &&
       editor.partyId === snapshot.partyId &&
       editor.name.trim() === snapshot.name &&
-      slotsEqual(editor.slots, snapshot.slots),
+      slotsEqual(editor.slots, snapshot.slots) &&
+      editor.purpose === snapshot.purpose &&
+      fieldConditionsEqual(editor.fieldConditions, snapshot.fieldConditions),
   )
+}
+
+function partyFromEditor(editor: EditorState, name = editor.name.trim() || '編集中の編成'): Party {
+  return {
+    id: editor.partyId,
+    name,
+    slots: editor.slots,
+    purpose: editor.purpose,
+    fieldConditions: editor.fieldConditions,
+  }
 }
 
 function SummaryBlock({
@@ -94,6 +124,7 @@ function SummaryBlock({
       {summary.helpingBonusUnknownCount > 0 ? (
         <p>解放不明のおてつだいボーナス: {summary.helpingBonusUnknownCount}</p>
       ) : null}
+      <FieldMatchSummary party={party} individualsById={individualsById} title={`${title}のフィールド照合`} />
       <ol className="slot-list compact-slots">
         {party.slots.map((slot, index) => (
           <li key={`${party.id}-summary-${index}`}>
@@ -201,7 +232,11 @@ export function PartyPage() {
     setFilter(EMPTY_ROSTER_FILTER)
     setEditor(
       editorFromParty(
-        createParty(duplicatePartyName(party.name), copySlots(party.slots)),
+        cloneParty(party, {
+          id: createId(),
+          name: duplicatePartyName(party.name),
+          slots: copySlots(party.slots),
+        }),
         false,
         party.id,
       ),
@@ -220,6 +255,8 @@ export function PartyPage() {
       persisted: false,
       name: alternativePartyName(editor.name),
       slots: copySlots(editor.slots),
+      purpose: editor.purpose,
+      fieldConditions: copyFieldConditions(editor.fieldConditions),
       sourcePartyId: editor.persisted ? editor.partyId : editor.sourcePartyId,
     })
   }
@@ -271,6 +308,8 @@ export function PartyPage() {
       partyId: editor.partyId,
       name,
       slots: copySlots(editor.slots),
+      purpose: editor.purpose,
+      fieldConditions: copyFieldConditions(editor.fieldConditions),
       sourcePartyId: editor.sourcePartyId,
     }
 
@@ -282,6 +321,8 @@ export function PartyPage() {
         id: snapshot.partyId,
         name: snapshot.name,
         slots: snapshot.slots,
+        purpose: snapshot.purpose,
+        fieldConditions: snapshot.fieldConditions,
       })
       if (editorMatchesSnapshot(editorRef.current, snapshot)) {
         setEditor(editorFromParty(saved, true, snapshot.sourcePartyId))
@@ -328,15 +369,13 @@ export function PartyPage() {
     : undefined
   const compareLeft = parties.find((party) => party.id === compareLeftId)
   const compareRight = parties.find((party) => party.id === compareRightId)
-  const editorParty: Party | null = editor
-    ? { id: editor.partyId, name: editor.name.trim() || '編集中の編成', slots: editor.slots }
-    : null
+  const editorParty: Party | null = editor ? partyFromEditor(editor) : null
 
   return (
     <section className="panel">
       <h2>編成</h2>
       <p>
-        手持ちから5枠を選び、名前を付けて保存します。追加・交代・並べ替え・解除はボタンで操作できます。取り込んだ編成もこの画面で編集できます。表示は評価画面と同じ育成後の仮定を使います。
+        手持ちから5枠を選び、名前を付けて保存します。追加・交代・並べ替え・解除はボタンで操作できます。取り込んだ編成もこの画面で編集できます。表示は評価画面と同じ育成後の仮定を使います。フィールド、通常／EX、今週の好物のきのみは編成ごとに手動指定できます。
       </p>
       <EvaluationSettingsPanel />
 
@@ -371,6 +410,7 @@ export function PartyPage() {
             <li key={party.id}>
               <article className="party-card">
                 <h3>{displayPartyName(party)}</h3>
+                <p className="roster-meta">{formatFieldConditionsSummary(party)}</p>
                 <p className="roster-id">ID: {shortId(party.id)}</p>
                 <ol className="slot-list compact-slots">
                   {party.slots.map((slot, index) => {
@@ -431,7 +471,7 @@ export function PartyPage() {
             <p className="hint">
               元の編成
               {sourceParty ? `「${displayPartyName(sourceParty)}」` : ''}
-              の並びを保持した別案です。保存しても元の編成は残ります。
+              の並びとフィールド条件を保持した別案です。保存しても元の編成は残ります。条件を変えても元の編成は独立したままです。
             </p>
           ) : null}
 
@@ -615,6 +655,24 @@ export function PartyPage() {
               </button>
             </section>
           ) : null}
+
+          <FieldConditionsPanel
+            purpose={editor.purpose}
+            conditions={editor.fieldConditions}
+            disabled={saving}
+            onPurposeChange={(purpose) => {
+              if (savingRef.current) {
+                return
+              }
+              setEditor((current) => (current ? { ...current, purpose } : current))
+            }}
+            onConditionsChange={(fieldConditions) => {
+              if (savingRef.current) {
+                return
+              }
+              setEditor((current) => (current ? { ...current, fieldConditions } : current))
+            }}
+          />
 
           <SummaryBlock title="編集中の編成の確認" party={editorParty ?? createParty('')} individualsById={evaluatedViewsById} />
 

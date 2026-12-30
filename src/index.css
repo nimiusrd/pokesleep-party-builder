@@ -229,6 +229,43 @@ a {
   height: 20px;
 }
 
+.favorite-row {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 12px;
+  border: 1px solid #eadfcd;
+  border-radius: 12px;
+}
+
+.favorite-row label {
+  display: grid;
+  gap: 4px;
+  font-size: 0.92rem;
+}
+
+.favorite-row input,
+.stack-label select,
+.field-conditions select {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid #c9c1b2;
+  border-radius: 10px;
+  background: #fff;
+  font: inherit;
+}
+
+.field-conditions h4,
+.field-conditions h5,
+.field-match h4 {
+  margin: 0 0 8px;
+}
+
+.field-match p {
+  margin: 0 0 8px;
+}
+
 .choice-set,
 .file-field {
   display: grid;
@@ -324,6 +361,8 @@ a {
   list-style: none;
 }
 
+.field-conditions,
+.field-match,
 .evaluation-settings,
 .editor-block,
 .compare-block,
