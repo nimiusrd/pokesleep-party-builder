@@ -1,0 +1,114 @@
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import App from '../App.tsx'
+import { createIndexedDbRepository } from '../storage/repository.ts'
+import type { RecognitionOutput } from '../ocr/pipeline.ts'
+
+const recognizeScreenshot = vi.fn()
+
+vi.mock('../ocr/pipeline.ts', () => ({
+  recognizeScreenshot: (...args: unknown[]) => recognizeScreenshot(...args),
+}))
+
+function renderImport() {
+  return render(
+    <MemoryRouter initialEntries={['/import']}>
+      <App />
+    </MemoryRouter>,
+  )
+}
+
+function partyResult(): RecognitionOutput {
+  return {
+    kind: 'party',
+    backend: 'wasm',
+    elapsedMs: 12,
+    width: 1000,
+    height: 2000,
+    features: [],
+    party: {
+      kind: 'party',
+      slots: [
+        {
+          index: 0,
+          occupancy: 'filled',
+          displayName: { raw: 'ピカチュウ', value: 'ピカチュウ', status: 'ok', score: 0.9 },
+          level: { raw: 'Lv25', value: 25, status: 'ok', score: 0.9 },
+        },
+        {
+          index: 1,
+          occupancy: 'empty',
+          displayName: { raw: null, value: null, status: 'empty', score: null },
+          level: { raw: null, value: null, status: 'empty', score: null },
+        },
+        {
+          index: 2,
+          occupancy: 'unread',
+          displayName: { raw: null, value: null, status: 'unread', score: null },
+          level: { raw: null, value: null, status: 'unread', score: null },
+        },
+        {
+          index: 3,
+          occupancy: 'filled',
+          displayName: { raw: 'イーブイ', value: 'イーブイ', status: 'ok', score: 0.9 },
+          level: { raw: 'Lv10', value: 10, status: 'ok', score: 0.9 },
+        },
+        {
+          index: 4,
+          occupancy: 'filled',
+          displayName: { raw: 'カビゴン', value: 'カビゴン', status: 'ok', score: 0.9 },
+          level: { raw: 'Lv30', value: 30, status: 'ok', score: 0.9 },
+        },
+      ],
+    },
+  }
+}
+
+describe('Import page', () => {
+  beforeEach(() => {
+    recognizeScreenshot.mockReset()
+  })
+
+  it('shows processing, review, and cancel without writing on cancel', async () => {
+    const user = userEvent.setup()
+    recognizeScreenshot.mockResolvedValue(partyResult())
+    const repository = createIndexedDbRepository()
+    renderImport()
+
+    const file = new File(['synthetic'], 'party.png', { type: 'image/png' })
+    await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), file)
+
+    expect(await screen.findByDisplayValue('ピカチュウ')).toBeInTheDocument()
+    expect(screen.getByText(/2枠（空き）/)).toBeInTheDocument()
+    expect(screen.getByText(/3枠（読み取り失敗）/)).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'キャンセル' }))
+    expect(await screen.findByText('取り込みをキャンセルしました。保存データは変更していません。')).toBeInTheDocument()
+    expect(await repository.listIndividuals()).toHaveLength(0)
+    expect(await repository.listParties()).toHaveLength(0)
+  })
+
+  it('lets the user continue with manual input after a recognition failure', async () => {
+    const user = userEvent.setup()
+    recognizeScreenshot.mockRejectedValue(new Error('初期化に失敗しました。'))
+    renderImport()
+
+    await user.click(screen.getByRole('radio', { name: '個体詳細' }))
+    const file = new File(['synthetic'], 'detail.jpg', { type: 'image/jpeg' })
+    await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), file)
+
+    expect(await screen.findByRole('button', { name: '再試行' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '手入力で続ける' }))
+    await user.type(screen.getByLabelText('ニックネーム'), 'て入力')
+    await user.click(screen.getByRole('button', { name: '保存' }))
+
+    await waitFor(async () => {
+      const repository = createIndexedDbRepository()
+      const individuals = await repository.listIndividuals()
+      expect(individuals).toHaveLength(1)
+      expect(individuals[0]?.nickname).toBe('て入力')
+    })
+  })
+})

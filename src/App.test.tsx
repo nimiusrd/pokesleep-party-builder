@@ -33,7 +33,8 @@ describe('App navigation', () => {
 
     await user.click(screen.getByRole('link', { name: '取り込み' }))
     expect(screen.getByRole('heading', { name: '取り込み' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '相対パスを確認' })).toBeInTheDocument()
+    expect(screen.getByLabelText('PNG / JPEG を選ぶ')).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: '編成画面' })).toBeInTheDocument()
 
     await user.click(screen.getByRole('link', { name: 'バックアップ' }))
     expect(screen.getByRole('heading', { name: 'バックアップ' })).toBeInTheDocument()

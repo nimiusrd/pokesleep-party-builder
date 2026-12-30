@@ -4,3 +4,7 @@ coverage
 *.local
 .DS_Store
 .vite
+public/ocr/models
+public/ocr/ort
+public/ocr/paddleocr-worker.js
+public/ocr/NOTICE.txt

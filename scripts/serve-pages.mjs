@@ -14,6 +14,9 @@ const mimeTypes = {
   '.svg': 'image/svg+xml',
   '.txt': 'text/plain; charset=utf-8',
   '.map': 'application/json; charset=utf-8',
+  '.wasm': 'application/wasm',
+  '.tar': 'application/x-tar',
+  '.mjs': 'text/javascript; charset=utf-8',
 }
 
 function safeFile(urlPath) {

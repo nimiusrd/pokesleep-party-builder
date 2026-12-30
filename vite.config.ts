@@ -7,6 +7,9 @@ const pagesBase = '/pokesleep-party-builder/'
 export default defineConfig(({ command }) => ({
   plugins: [react()],
   base: command === 'build' ? pagesBase : '/',
+  worker: {
+    format: 'es',
+  },
   test: {
     environment: 'jsdom',
     setupFiles: './src/test/setup.ts',

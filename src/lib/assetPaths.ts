@@ -23,7 +23,7 @@ export function resolvePublicAsset(
 }
 
 export function ocrDictionaryPath(): string {
-  return resolvePublicAsset('ocr/placeholder-dict.txt')
+  return resolvePublicAsset('ocr/ingredient-features.json')
 }
 
 export function publicWorkerPath(): string {

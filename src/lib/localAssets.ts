@@ -49,7 +49,7 @@ export async function verifyLocalAssetPaths(): Promise<AssetCheckResult> {
   ])
 
   return {
-    dictionaryOk: dictionaryText.includes('placeholder-dictionary'),
+    dictionaryOk: dictionaryText.includes('bg-diff-direction-hist-125'),
     dictionaryPreview: dictionaryText.trim().split('\n').at(-1) ?? '',
     publicWorkerOk,
     bundledWorkerOk,
