@@ -321,4 +321,95 @@ describe('same species comparison', () => {
     expect(first.nickname).toBe('あ')
     expect(second.level).toBe(10)
   })
+
+  it('ignores saved individual evolutions until a shared evolution is chosen', () => {
+    const vaporeon = individual({
+      id: 'eevee-a',
+      species: 'イーブイ',
+      nickname: 'シャワー',
+      level: 20,
+      specialty: 'スキル',
+      nature: 'なまいき',
+      ingredients: [
+        { name: 'モーモーミルク', count: 1 },
+        { name: 'リラックスカカオ', count: 1 },
+        { name: 'マメミート', count: 3 },
+      ],
+    })
+    const jolteon = individual({
+      id: 'eevee-b',
+      species: 'イーブイ',
+      nickname: 'サンダ',
+      level: 20,
+      specialty: 'スキル',
+      nature: 'なまいき',
+      ingredients: [
+        { name: 'モーモーミルク', count: 1 },
+        { name: 'リラックスカカオ', count: 1 },
+        { name: 'マメミート', count: 3 },
+      ],
+    })
+    const saved = trained({
+      rankRole: 'skill',
+      evolutionByIndividualId: { 'eevee-a': '0134', 'eevee-b': '0135' },
+    })
+
+    const unresolved = compareSameSpecies(vaporeon, [vaporeon, jolteon], saved, null)
+    expect(unresolved.needsSharedEvolutionChoice).toBe(true)
+    expect(unresolved.aligned).toHaveLength(0)
+    expect(unresolved.pending).toHaveLength(2)
+    expect(unresolved.pending.every((entry) => entry.ranked.rank === 'pending')).toBe(true)
+    expect(unresolved.pending.every((entry) => entry.ranked.missing.includes('進化先'))).toBe(true)
+    expect(unresolved.pending.every((entry) => entry.place == null)).toBe(true)
+    expect(unresolved.pending.map((entry) => entry.ranked.evaluated.assumedSpecies)).toEqual([
+      'イーブイ',
+      'イーブイ',
+    ])
+
+    const shared = compareSameSpecies(vaporeon, [vaporeon, jolteon], saved, '0134')
+    expect(shared.needsSharedEvolutionChoice).toBe(false)
+    expect(shared.aligned).toHaveLength(2)
+    expect(shared.aligned.every((entry) => entry.ranked.evaluated.assumedSpecies === 'シャワーズ')).toBe(
+      true,
+    )
+  })
+
+  it('computes differing fields across unaligned candidates too', () => {
+    const low = quaxly('low-diff', { nickname: 'ひくい', level: 12, nature: 'れいせい' })
+    const over = quaxly('over-diff', { nickname: 'たかい', level: 75, nature: 'ようき' })
+    const result = compareSameSpecies(
+      low,
+      [low, over],
+      trained({ rankRole: 'ingredient', targetIngredient: 'ワカクサ大豆', targetLevel: 60 }),
+    )
+    expect(result.aligned.map((entry) => entry.identity.individualId)).toEqual(['low-diff'])
+    expect(result.unaligned.map((entry) => entry.identity.individualId)).toEqual(['over-diff'])
+    expect(result.differingFieldKeys).toContain('assumed')
+    expect(result.differingFieldKeys).toContain('nature')
+  })
+
+  it('sorts recorded levels numerically and puts missing levels last', () => {
+    const lv2 = quaxly('lv2', { nickname: 'に', level: 2, nature: 'れいせい' })
+    const lv10 = quaxly('lv10', { nickname: 'じゅう', level: 10, nature: 'れいせい' })
+    const lv20 = quaxly('lv20', { nickname: 'にじゅう', level: 20, nature: 'れいせい' })
+    const lv100 = quaxly('lv100', { nickname: 'ひゃく', level: 100, nature: 'れいせい' })
+    const missing = quaxly('lv-missing', { nickname: 'なし', level: null, nature: 'れいせい' })
+    const result = compareSameSpecies(
+      lv2,
+      [lv100, lv2, missing, lv20, lv10],
+      trained({ rankRole: 'ingredient', targetIngredient: 'ワカクサ大豆', targetLevel: 60 }),
+    )
+    const sorted = sortCompared(
+      [...result.aligned, ...result.pending, ...result.unaligned],
+      'recordedLevel',
+    )
+    expect(sorted.map((entry) => entry.identity.individualId)).toEqual([
+      'lv2',
+      'lv10',
+      'lv20',
+      'lv100',
+      'lv-missing',
+    ])
+    expect(sorted.at(-1)?.identity.recordedLevelLabel).toBe('記録Lv未入力')
+  })
 })

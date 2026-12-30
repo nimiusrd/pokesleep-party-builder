@@ -24,6 +24,7 @@ export type CompareIdentity = {
   individualId: string
   label: string
   recordedSpeciesLabel: string
+  recordedLevel: number | null
   recordedLevelLabel: string
 }
 
@@ -70,6 +71,7 @@ export function compareIdentity(individual: Individual): CompareIdentity {
   return {
     individualId: individual.id,
     recordedSpeciesLabel: displaySpecies(individual),
+    recordedLevel: individual.level,
     recordedLevelLabel,
     label: `${displayName(individual)} / ${displaySpecies(individual)} / ${recordedLevelLabel} / ID:${shortId(individual.id)}`,
   }
@@ -154,8 +156,13 @@ export function settingsForSharedCompare(
   sharedEvolutionId: string | null,
   catalog: MasterCatalog = publishedMasterCatalog,
 ): EvaluationSettings {
-  if (settings.mode === 'current' || !sharedEvolutionId) {
+  if (settings.mode === 'current') {
     return settings
+  }
+  if (!sharedEvolutionId) {
+    const evolutionByIndividualId = { ...settings.evolutionByIndividualId }
+    delete evolutionByIndividualId[individual.id]
+    return { ...settings, evolutionByIndividualId }
   }
   const plan = planEvolution(individual, catalog)
   if (!plan.options.some((option) => option.id === sharedEvolutionId)) {
@@ -326,7 +333,15 @@ export function sortCompared(
       return left.identity.label.localeCompare(right.identity.label, 'ja')
     }
     if (sortKey === 'recordedLevel') {
-      return left.identity.recordedLevelLabel.localeCompare(right.identity.recordedLevelLabel, 'ja')
+      const leftMissing = left.identity.recordedLevel == null
+      const rightMissing = right.identity.recordedLevel == null
+      if (leftMissing !== rightMissing) {
+        return leftMissing ? 1 : -1
+      }
+      if (!leftMissing && !rightMissing && left.identity.recordedLevel !== right.identity.recordedLevel) {
+        return (left.identity.recordedLevel ?? 0) - (right.identity.recordedLevel ?? 0)
+      }
+      return left.identity.label.localeCompare(right.identity.label, 'ja')
     }
     const leftPlace = left.place ?? Number.POSITIVE_INFINITY
     const rightPlace = right.place ?? Number.POSITIVE_INFINITY
@@ -419,7 +434,7 @@ export function compareSameSpecies(
     aligned: rankedAligned,
     pending,
     unaligned,
-    differingFieldKeys: differingFieldKeys([...rankedAligned, ...pending]),
+    differingFieldKeys: differingFieldKeys([...rankedAligned, ...pending, ...unaligned]),
   }
 }
 
