@@ -5,6 +5,7 @@ import { createParty } from '../domain/party.ts'
 import { SCHEMA_VERSION } from '../domain/types.ts'
 import { closeAppDatabase, deleteAppDatabase } from './indexedDb.ts'
 import { createIndexedDbRepository } from './repository.ts'
+import { INDIVIDUAL_STORE, PARTY_STORE } from './schema.ts'
 
 describe('IndexedDB repository', () => {
   beforeEach(async () => {
@@ -304,5 +305,107 @@ describe('IndexedDB repository', () => {
 
     expect(await repository.getIndividual(existing.id)).toMatchObject({ nickname: 'のこす' })
     expect((await repository.getParty('keep-party'))?.name).toBe('残す編成')
+  })
+
+  it('reads individuals and parties for export in one readonly transaction', async () => {
+    const repository = createIndexedDbRepository()
+    const individual = await repository.createIndividual({
+      ...createEmptyDraft(),
+      species: 'ピカチュウ',
+      nickname: 'あさ',
+    })
+    await repository.saveParty(createParty('本編成', [individual.id, null, null, null, null], 'party-main'))
+
+    const opened: Array<{ stores: string[]; mode: IDBTransactionMode | undefined }> = []
+    const originalTransaction = IDBDatabase.prototype.transaction
+    IDBDatabase.prototype.transaction = function trackTransaction(storeNames, mode, options) {
+      const stores = typeof storeNames === 'string' ? [storeNames] : [...storeNames]
+      opened.push({ stores, mode })
+      return originalTransaction.call(this, storeNames, mode, options)
+    }
+
+    try {
+      await repository.exportBackup()
+    } finally {
+      IDBDatabase.prototype.transaction = originalTransaction
+    }
+
+    expect(opened).toContainEqual({
+      stores: [INDIVIDUAL_STORE, PARTY_STORE],
+      mode: 'readonly',
+    })
+    expect(
+      opened.filter(
+        (entry) =>
+          entry.mode === 'readonly' &&
+          entry.stores.length === 1 &&
+          (entry.stores[0] === INDIVIDUAL_STORE || entry.stores[0] === PARTY_STORE),
+      ),
+    ).toEqual([])
+  })
+
+  it('keeps export consistent when an individual is deleted during backup', async () => {
+    const repository = createIndexedDbRepository()
+    const individual = await repository.createIndividual({
+      ...createEmptyDraft(),
+      species: 'ピカチュウ',
+      nickname: 'あさ',
+    })
+    await repository.saveParty(createParty('本編成', [individual.id, null, null, null, null], 'party-main'))
+
+    const originalGetAll = IDBObjectStore.prototype.getAll
+    let releaseIndividuals: (() => void) | undefined
+    const individualsRead = new Promise<void>((resolve) => {
+      releaseIndividuals = resolve
+    })
+    let holdNextIndividualRead = true
+
+    IDBObjectStore.prototype.getAll = function getAllAndHold(...args) {
+      const request = originalGetAll.apply(this, args)
+      if (this.name !== INDIVIDUAL_STORE || !holdNextIndividualRead) {
+        return request
+      }
+      holdNextIndividualRead = false
+
+      const delayed = {
+        result: undefined as unknown,
+        error: null as DOMException | null,
+        onsuccess: null as ((event: Event) => void) | null,
+        onerror: null as ((event: Event) => void) | null,
+      }
+      request.onsuccess = () => {
+        void individualsRead.then(() => {
+          delayed.result = request.result
+          delayed.onsuccess?.(new Event('success'))
+        })
+      }
+      request.onerror = () => {
+        delayed.error = request.error
+        delayed.onerror?.(new Event('error'))
+      }
+      return delayed as unknown as IDBRequest
+    }
+
+    try {
+      const exportPromise = repository.exportBackup()
+      await Promise.resolve()
+      const deletePromise = repository.deleteIndividual(individual.id)
+      releaseIndividuals?.()
+
+      const exported = await exportPromise
+      await deletePromise
+
+      const exportedIndividual = exported.individuals.find((entry) => entry.id === individual.id)
+      const exportedParty = exported.parties.find((entry) => entry.id === 'party-main')
+      const referenced = exportedParty?.slots.includes(individual.id) ?? false
+
+      if (exportedIndividual) {
+        expect(referenced).toBe(true)
+      } else {
+        expect(referenced).toBe(false)
+      }
+    } finally {
+      IDBObjectStore.prototype.getAll = originalGetAll
+    }
   })
 })

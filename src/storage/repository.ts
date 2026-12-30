@@ -65,6 +65,20 @@ async function readAllParties(db: IDBDatabase): Promise<Party[]> {
   return records.map(normalizeParty)
 }
 
+async function readBackupSnapshot(
+  db: IDBDatabase,
+): Promise<{ individuals: Individual[]; parties: Party[] }> {
+  const transaction = db.transaction([INDIVIDUAL_STORE, PARTY_STORE], 'readonly')
+  const individuals = (
+    (await requestToPromise(transaction.objectStore(INDIVIDUAL_STORE).getAll())) as Individual[]
+  ).map(normalizeIndividual)
+  const parties = (
+    (await requestToPromise(transaction.objectStore(PARTY_STORE).getAll())) as Party[]
+  ).map(normalizeParty)
+  await transactionDone(transaction)
+  return { individuals, parties }
+}
+
 function assertPartyReferencesExist(party: Party, individuals: Individual[]): void {
   const knownIds = new Set(individuals.map((individual) => individual.id))
   for (const slot of party.slots) {
@@ -308,8 +322,7 @@ export function createIndexedDbRepository(): AppRepository {
     async exportBackup() {
       try {
         const db = await openAppDatabase()
-        const individuals = await readAllIndividuals(db)
-        const parties = await readAllParties(db)
+        const { individuals, parties } = await readBackupSnapshot(db)
         return createBackupDocument(
           individuals.sort((left, right) => left.id.localeCompare(right.id)),
           parties.sort((left, right) => left.id.localeCompare(right.id)),
