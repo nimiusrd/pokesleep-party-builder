@@ -1,0 +1,60 @@
+name: マスターデータ更新
+description: ゲーム内で確認した情報の追加・訂正や、未確認項目の調査を依頼する
+title: "[データ更新] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        [データ収集・更新方針](https://github.com/nimiusrd/pokesleep-party-builder/blob/main/DATA_POLICY.md)を確認してください。
+        公開Issueです。ゲーム画像、個人情報、非公開資料のリンクは添付せず、読めた値だけを記載してください。
+  - type: dropdown
+    id: change
+    attributes:
+      label: 更新内容
+      options:
+        - 新規追加
+        - 既存値の訂正
+        - 実機確認の追加
+        - 要調査
+    validations:
+      required: true
+  - type: input
+    id: target
+    attributes:
+      label: 種族名・すがた・衣装・サイズ
+      description: 判別できない部分は「不明」と記載してください。
+      placeholder: ウパー（パルデアのすがた）
+    validations:
+      required: true
+  - type: textarea
+    id: values
+    attributes:
+      label: 確認した項目と変更前後の値
+      description: 食材は初期・Lv.30・Lv.60の枠ごとに食材名と個数を記載してください。未読箇所の推測は不要です。
+      placeholder: 初期枠 リラックスカカオ ×2（未確認から実機確認済みへ）
+    validations:
+      required: true
+  - type: dropdown
+    id: evidence
+    attributes:
+      label: 情報源
+      options:
+        - ゲーム画面で目視確認
+        - 公式告知のみ（実機未確認）
+        - 未確認・資料間の相違
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: 確認日・確認した画面・根拠
+      description: 実機なら画面名と確認日、公式告知なら公開URLを記載してください。不明点や読み取れなかった箇所も記載できます。
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: 公開前の確認
+      options:
+        - label: ゲーム画像、個人情報、非公開リンク、解析・リーク情報を含めていません。
+          required: true
