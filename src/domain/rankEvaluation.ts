@@ -435,6 +435,27 @@ function nextUnlockLevel(assumedLevel: number | null): number | null {
   return NEXT_UNLOCK_LEVELS.find((level) => level > assumedLevel) ?? null
 }
 
+function nextUnlockSettings(
+  individual: Individual,
+  settings: EvaluationSettings,
+  evaluated: EvaluatedIndividual,
+  nextLevel: number,
+): EvaluationSettings {
+  const evolutionByIndividualId = { ...settings.evolutionByIndividualId }
+  if (settings.mode === 'current') {
+    const assumedId = evaluated.assumedMasterId ?? evaluated.evolution.currentMasterId
+    if (assumedId) {
+      evolutionByIndividualId[individual.id] = assumedId
+    }
+  }
+  return {
+    ...settings,
+    mode: 'trained',
+    targetLevel: nextLevel,
+    evolutionByIndividualId,
+  }
+}
+
 function helpingBonusNote(count: number, emphasis: RankEmphasis): string {
   if (count === 0) {
     return '解放済みおてつだいボーナス: 0。チーム貢献としては別枠で見ます。'
@@ -589,11 +610,7 @@ export function rankIndividual(
     return { ...current, nextUnlock: null }
   }
 
-  const nextSettings: EvaluationSettings = {
-    ...settings,
-    mode: 'trained',
-    targetLevel: nextLevel,
-  }
+  const nextSettings = nextUnlockSettings(individual, settings, current.evaluated, nextLevel)
   const next = rankWithoutNextUnlock(individual, nextSettings)
   const rankWouldChange = next.rank !== current.rank
   const unlockedNow = [

@@ -412,6 +412,42 @@ describe('role rank evaluation', () => {
     )
   })
 
+  it('keeps the current assumed form when previewing the next unlock', () => {
+    const eevee = individual({
+      id: 'eevee-current',
+      species: 'イーブイ',
+      nickname: 'ぶい',
+      level: 24,
+      specialty: 'スキル',
+      nature: 'なまいき',
+      ingredients: [
+        { name: 'モーモーミルク', count: 1 },
+        { name: 'リラックスカカオ', count: 1 },
+        { name: 'マメミート', count: 3 },
+      ],
+      subskills: [
+        { unlockLevel: 10, name: 'スキル確率アップS' },
+        { unlockLevel: 25, name: 'スキル確率アップM' },
+        { unlockLevel: 50, name: null },
+        { unlockLevel: 70, name: null },
+        { unlockLevel: 80, name: null },
+      ],
+    })
+
+    const ranked = rankIndividual(
+      eevee,
+      trained({ mode: 'current', rankRole: 'skill' }),
+    )
+
+    expect(ranked.rank).not.toBe('pending')
+    expect(ranked.evaluated.assumedSpecies).toBe('イーブイ')
+    expect(ranked.evaluated.assumedLevel).toBe(24)
+    expect(ranked.nextUnlock?.level).toBe(25)
+    expect(ranked.nextUnlock?.nextRank).not.toBe('pending')
+    expect(ranked.nextUnlock?.summary).not.toContain('判定保留')
+    expect(ranked.missing).not.toContain('進化先')
+  })
+
   it('returns the same rank and reasons for the same input and premises', () => {
     const settings = trained({ rankRole: 'skill', rankEmphasis: 'role' })
     const first = rankIndividual(skillAce(), settings)
