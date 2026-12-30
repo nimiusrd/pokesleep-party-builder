@@ -620,4 +620,41 @@ describe('Import page', () => {
     const retriedFile = recognizeScreenshot.mock.calls.at(-1)?.[0] as File
     expect(retriedFile.name).toBe('detail-b.png')
   })
+
+  it('maps the fourth and fifth OCR subskill slots to Lv70 and Lv80', async () => {
+    const user = userEvent.setup()
+    recognizeScreenshot.mockResolvedValue(
+      detailResult(
+        detailExtraction({
+          subskills: [
+            { raw: 'おてつだいボーナス', value: 'おてつだいボーナス', status: 'ok', score: 0.9 },
+            { raw: null, value: null, status: 'unread', score: null },
+            { raw: null, value: null, status: 'unread', score: null },
+            { raw: '睡眠EXPボーナス', value: '睡眠EXPボーナス', status: 'ok', score: 0.9 },
+            { raw: 'スキルレベルアップM', value: 'スキルレベルアップM', status: 'ok', score: 0.9 },
+          ],
+        }),
+      ),
+    )
+    const repository = createIndexedDbRepository()
+    renderImport()
+
+    await user.click(screen.getByRole('radio', { name: '個体詳細' }))
+    await user.upload(
+      screen.getByLabelText('PNG / JPEG を選ぶ'),
+      new File(['synthetic'], 'detail.png', { type: 'image/png' }),
+    )
+    expect(await screen.findByDisplayValue('睡眠EXPボーナス')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '保存' }))
+    expect(await screen.findByText('個体を保存しました。')).toBeInTheDocument()
+
+    const saved = (await repository.listIndividuals())[0]
+    expect(saved?.subskills).toEqual([
+      { unlockLevel: 10, name: 'おてつだいボーナス' },
+      { unlockLevel: 25, name: null },
+      { unlockLevel: 50, name: null },
+      { unlockLevel: 70, name: '睡眠EXPボーナス' },
+      { unlockLevel: 80, name: 'スキルレベルアップM' },
+    ])
+  })
 })

@@ -33,8 +33,8 @@ async function seedRoster(repository: AppRepository) {
       { unlockLevel: 10, name: 'おてつだいボーナス' },
       { unlockLevel: 25, name: 'きのみの数S' },
       { unlockLevel: 50, name: null },
-      { unlockLevel: 75, name: null },
-      { unlockLevel: 100, name: null },
+      { unlockLevel: 70, name: null },
+      { unlockLevel: 80, name: null },
     ],
   })
   const second = await repository.createIndividual({
@@ -66,8 +66,8 @@ async function seedRoster(repository: AppRepository) {
       { unlockLevel: 10, name: 'おてつだいボーナス' },
       { unlockLevel: 25, name: null },
       { unlockLevel: 50, name: null },
-      { unlockLevel: 75, name: null },
-      { unlockLevel: 100, name: null },
+      { unlockLevel: 70, name: null },
+      { unlockLevel: 80, name: null },
     ],
   })
   const extras = []
@@ -293,8 +293,8 @@ describe('Party page', () => {
         { unlockLevel: 10, name: 'おてつだいボーナス' },
         { unlockLevel: 25, name: null },
         { unlockLevel: 50, name: null },
-        { unlockLevel: 75, name: null },
-        { unlockLevel: 100, name: 'おてつだいボーナス' },
+        { unlockLevel: 70, name: null },
+        { unlockLevel: 80, name: 'おてつだいボーナス' },
       ],
     })
     await repository.saveParty(createParty('Lv不明', [unknown.id, null, null, null, null]))

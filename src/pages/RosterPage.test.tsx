@@ -45,6 +45,20 @@ describe('Roster page', () => {
     expect(await screen.findByText('いちかい')).toBeInTheDocument()
   })
 
+  it('shows subskill slots at Lv10, Lv25, Lv50, Lv70, and Lv80', async () => {
+    const user = userEvent.setup()
+    renderApp()
+
+    await user.click(await screen.findByRole('button', { name: '個体を追加' }))
+    expect(screen.getByLabelText('Lv10')).toBeInTheDocument()
+    expect(screen.getByLabelText('Lv25')).toBeInTheDocument()
+    expect(screen.getByLabelText('Lv50')).toBeInTheDocument()
+    expect(screen.getByLabelText('Lv70')).toBeInTheDocument()
+    expect(screen.getByLabelText('Lv80')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Lv75')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Lv100')).not.toBeInTheDocument()
+  })
+
   it('keeps form input and allows retry after a save failure', async () => {
     const user = userEvent.setup()
     const base = createIndexedDbRepository()

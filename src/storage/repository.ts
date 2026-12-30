@@ -4,7 +4,7 @@ import {
   parseBackupValue,
   type BackupDocument,
 } from '../domain/backup.ts'
-import { createIndividual, normalizeIndividual } from '../domain/individual.ts'
+import { createIndividual, migrateIndividual, normalizeIndividual } from '../domain/individual.ts'
 import {
   clearIndividualFromParties,
   findPartyReferences,
@@ -55,7 +55,7 @@ async function readAllIndividuals(db: IDBDatabase): Promise<Individual[]> {
     transaction.objectStore(INDIVIDUAL_STORE).getAll(),
   )) as Individual[]
   await transactionDone(transaction)
-  return records.map(normalizeIndividual)
+  return records.map((record) => normalizeIndividual(migrateIndividual(record)))
 }
 
 async function readAllParties(db: IDBDatabase): Promise<Party[]> {
@@ -71,7 +71,7 @@ async function readBackupSnapshot(
   const transaction = db.transaction([INDIVIDUAL_STORE, PARTY_STORE], 'readonly')
   const individuals = (
     (await requestToPromise(transaction.objectStore(INDIVIDUAL_STORE).getAll())) as Individual[]
-  ).map(normalizeIndividual)
+  ).map((record) => normalizeIndividual(migrateIndividual(record)))
   const parties = (
     (await requestToPromise(transaction.objectStore(PARTY_STORE).getAll())) as Party[]
   ).map(normalizeParty)
@@ -122,7 +122,7 @@ export function createIndexedDbRepository(): AppRepository {
           transaction.objectStore(INDIVIDUAL_STORE).get(id),
         )) as Individual | undefined
         await transactionDone(transaction)
-        return record ? normalizeIndividual(record) : undefined
+        return record ? normalizeIndividual(migrateIndividual(record)) : undefined
       } catch (error) {
         throw toStorageError(error, '個体を読み込めませんでした。')
       }
@@ -233,7 +233,7 @@ export function createIndexedDbRepository(): AppRepository {
           (await requestToPromise(
             transaction.objectStore(INDIVIDUAL_STORE).getAll(),
           )) as Individual[]
-        ).map(normalizeIndividual)
+        ).map((record) => normalizeIndividual(migrateIndividual(record)))
         try {
           assertPartySlotsUnique(normalized)
           assertPartyReferencesExist(normalized, individuals)
@@ -256,7 +256,7 @@ export function createIndexedDbRepository(): AppRepository {
         const individualStore = transaction.objectStore(INDIVIDUAL_STORE)
         const existing = (
           (await requestToPromise(individualStore.getAll())) as Individual[]
-        ).map(normalizeIndividual)
+        ).map((record) => normalizeIndividual(migrateIndividual(record)))
         const knownIds = new Set(existing.map((individual) => individual.id))
         const created: Individual[] = []
         const slots: PartySlots = [null, null, null, null, null]

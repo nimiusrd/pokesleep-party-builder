@@ -89,8 +89,8 @@ describe('roster filter and party summary', () => {
         { unlockLevel: 10, name: 'おてつだいボーナス' },
         { unlockLevel: 25, name: 'きのみの数S' },
         { unlockLevel: 50, name: 'おてつだいボーナス' },
-        { unlockLevel: 75, name: null },
-        { unlockLevel: 100, name: null },
+        { unlockLevel: 70, name: null },
+        { unlockLevel: 80, name: null },
       ],
     })
     const second = sample({
@@ -106,8 +106,8 @@ describe('roster filter and party summary', () => {
         { unlockLevel: 10, name: 'おてつだいボーナス' },
         { unlockLevel: 25, name: null },
         { unlockLevel: 50, name: null },
-        { unlockLevel: 75, name: null },
-        { unlockLevel: 100, name: null },
+        { unlockLevel: 70, name: null },
+        { unlockLevel: 80, name: null },
       ],
     })
 
@@ -177,10 +177,10 @@ describe('roster filter and party summary', () => {
       level: null,
       subskills: [
         { unlockLevel: 10, name: 'おてつだいボーナス' },
-        { unlockLevel: 100, name: 'おてつだいボーナス' },
+        { unlockLevel: 80, name: 'おてつだいボーナス' },
         { unlockLevel: 25, name: null },
         { unlockLevel: 50, name: null },
-        { unlockLevel: 75, name: null },
+        { unlockLevel: 70, name: null },
       ],
     })
     const confirmed = sample({
@@ -190,13 +190,13 @@ describe('roster filter and party summary', () => {
         { unlockLevel: 10, name: 'おてつだいボーナス' },
         { unlockLevel: 25, name: null },
         { unlockLevel: 50, name: null },
-        { unlockLevel: 75, name: null },
-        { unlockLevel: 100, name: null },
+        { unlockLevel: 70, name: null },
+        { unlockLevel: 80, name: null },
       ],
     })
 
     expect(unlockedSubskills(unknown)).toEqual([])
-    expect(candidateSubskills(unknown).map((slot) => slot.unlockLevel)).toEqual([10, 100])
+    expect(candidateSubskills(unknown).map((slot) => slot.unlockLevel)).toEqual([10, 80])
     expect(formatUnlockedSubskills(unknown)).toContain('解放不明')
 
     const summary = summarizeParty(
@@ -208,5 +208,40 @@ describe('roster filter and party summary', () => {
     )
     expect(summary.helpingBonusCount).toBe(1)
     expect(summary.helpingBonusUnknownCount).toBe(2)
+  })
+
+  it('unlocks the fourth and fifth slots at Lv.70 and Lv.80 and treats unknown level separately', () => {
+    const slots = [
+      { unlockLevel: 10, name: 'おてつだいボーナス' },
+      { unlockLevel: 25, name: null },
+      { unlockLevel: 50, name: null },
+      { unlockLevel: 70, name: 'おてつだいボーナス' },
+      { unlockLevel: 80, name: 'おてつだいボーナス' },
+    ]
+    const at = (level: number | null, id: string) =>
+      sample({
+        id,
+        species: 'ピカチュウ',
+        nickname: id,
+        level,
+        subskills: slots,
+      })
+
+    expect(unlockedSubskills(at(69, 'lv69')).map((slot) => slot.unlockLevel)).toEqual([10])
+    expect(unlockedSubskills(at(70, 'lv70')).map((slot) => slot.unlockLevel)).toEqual([10, 70])
+    expect(unlockedSubskills(at(79, 'lv79')).map((slot) => slot.unlockLevel)).toEqual([10, 70])
+    expect(unlockedSubskills(at(80, 'lv80')).map((slot) => slot.unlockLevel)).toEqual([10, 70, 80])
+    expect(unlockedSubskills(at(null, 'lv-unknown'))).toEqual([])
+    expect(candidateSubskills(at(null, 'lv-unknown-2')).map((slot) => slot.unlockLevel)).toEqual([
+      10, 70, 80,
+    ])
+
+    const members = [at(69, 'lv69'), at(70, 'lv70'), at(79, 'lv79'), at(80, 'lv80'), at(null, 'unk')]
+    const summary = summarizeParty(
+      createParty('境界', [members[0]!.id, members[1]!.id, members[2]!.id, members[3]!.id, members[4]!.id]),
+      new Map(members.map((individual) => [individual.id, individual])),
+    )
+    expect(summary.helpingBonusCount).toBe(1 + 2 + 2 + 3)
+    expect(summary.helpingBonusUnknownCount).toBe(3)
   })
 })

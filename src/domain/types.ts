@@ -1,7 +1,11 @@
 export const SCHEMA_VERSION = 1
 export const PARTY_SLOT_COUNT = 5
 export const INGREDIENT_SLOT_COUNT = 3
-export const SUBSKILL_UNLOCK_LEVELS = [10, 25, 50, 75, 100] as const
+export const SUBSKILL_UNLOCK_LEVELS = [10, 25, 50, 70, 80] as const
+export const LEGACY_SUBSKILL_UNLOCK_LEVELS = {
+  75: 70,
+  100: 80,
+} as const
 
 export type IngredientSlot = {
   name: string | null

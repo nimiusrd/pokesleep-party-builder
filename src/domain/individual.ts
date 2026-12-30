@@ -1,5 +1,6 @@
 import {
   INGREDIENT_SLOT_COUNT,
+  LEGACY_SUBSKILL_UNLOCK_LEVELS,
   SUBSKILL_UNLOCK_LEVELS,
   type Individual,
   type IndividualDraft,
@@ -8,8 +9,63 @@ import {
 } from './types.ts'
 import { blankToNull } from './text.ts'
 
+export class SubskillMigrationError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'SubskillMigrationError'
+  }
+}
+
 export function createId(): string {
   return crypto.randomUUID()
+}
+
+export function canonicalSubskillUnlockLevel(unlockLevel: number): number {
+  if (unlockLevel === 75) {
+    return LEGACY_SUBSKILL_UNLOCK_LEVELS[75]
+  }
+  if (unlockLevel === 100) {
+    return LEGACY_SUBSKILL_UNLOCK_LEVELS[100]
+  }
+  return unlockLevel
+}
+
+export function migrateSubskillSlots(subskills: readonly SubskillSlot[]): SubskillSlot[] {
+  const migrated: SubskillSlot[] = []
+  const indexByLevel = new Map<number, number>()
+
+  for (const slot of subskills) {
+    const unlockLevel = canonicalSubskillUnlockLevel(slot.unlockLevel)
+    const name = blankToNull(slot.name)
+    const existingIndex = indexByLevel.get(unlockLevel)
+
+    if (existingIndex == null) {
+      indexByLevel.set(unlockLevel, migrated.length)
+      migrated.push({ unlockLevel, name })
+      continue
+    }
+
+    const existing = migrated[existingIndex]
+    const existingName = existing?.name ?? null
+    if (existingName != null && name != null && existingName !== name) {
+      throw new SubskillMigrationError(
+        `サブスキルLv${unlockLevel}の旧データと新データの名前が一致しません。`,
+      )
+    }
+
+    if (existingName == null && name != null && existing) {
+      migrated[existingIndex] = { unlockLevel, name }
+    }
+  }
+
+  return migrated
+}
+
+export function migrateIndividual(individual: Individual): Individual {
+  return {
+    ...individual,
+    subskills: migrateSubskillSlots(individual.subskills),
+  }
 }
 
 export function emptyIngredient(): IngredientSlot {
@@ -49,9 +105,10 @@ export function createIndividual(draft: IndividualDraft, id = createId()): Indiv
 }
 
 export function normalizeIndividual(individual: Individual): Individual {
+  const migrated = migrateIndividual(individual)
   const ingredients = emptyIngredients()
   for (let index = 0; index < INGREDIENT_SLOT_COUNT; index += 1) {
-    const slot = individual.ingredients[index]
+    const slot = migrated.ingredients[index]
     ingredients[index] = {
       name: blankToNull(slot?.name ?? null),
       count: slot?.count ?? null,
@@ -59,22 +116,22 @@ export function normalizeIndividual(individual: Individual): Individual {
   }
 
   const subskillsByLevel = new Map(
-    individual.subskills.map((slot) => [slot.unlockLevel, blankToNull(slot.name)]),
+    migrated.subskills.map((slot) => [slot.unlockLevel, blankToNull(slot.name)]),
   )
 
   return {
-    id: individual.id,
-    species: blankToNull(individual.species),
-    form: blankToNull(individual.form),
-    nickname: blankToNull(individual.nickname),
-    level: individual.level,
-    sp: individual.sp,
-    type: blankToNull(individual.type),
-    specialty: blankToNull(individual.specialty),
-    nature: blankToNull(individual.nature),
+    id: migrated.id,
+    species: blankToNull(migrated.species),
+    form: blankToNull(migrated.form),
+    nickname: blankToNull(migrated.nickname),
+    level: migrated.level,
+    sp: migrated.sp,
+    type: blankToNull(migrated.type),
+    specialty: blankToNull(migrated.specialty),
+    nature: blankToNull(migrated.nature),
     ingredients,
-    mainSkill: blankToNull(individual.mainSkill),
-    mainSkillLevel: individual.mainSkillLevel,
+    mainSkill: blankToNull(migrated.mainSkill),
+    mainSkillLevel: migrated.mainSkillLevel,
     subskills: SUBSKILL_UNLOCK_LEVELS.map((unlockLevel) => ({
       unlockLevel,
       name: subskillsByLevel.get(unlockLevel) ?? null,

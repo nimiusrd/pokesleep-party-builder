@@ -2,10 +2,30 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { parseBackupText, serializeBackup } from '../domain/backup.ts'
 import { createEmptyDraft } from '../domain/individual.ts'
 import { createParty } from '../domain/party.ts'
-import { SCHEMA_VERSION } from '../domain/types.ts'
-import { closeAppDatabase, deleteAppDatabase } from './indexedDb.ts'
+import { SCHEMA_VERSION, type Individual } from '../domain/types.ts'
+import {
+  closeAppDatabase,
+  deleteAppDatabase,
+  openAppDatabase,
+  requestToPromise,
+  transactionDone,
+} from './indexedDb.ts'
 import { createIndexedDbRepository } from './repository.ts'
 import { INDIVIDUAL_STORE, PARTY_STORE } from './schema.ts'
+
+async function putRawIndividual(individual: Individual): Promise<void> {
+  const db = await openAppDatabase()
+  const transaction = db.transaction(INDIVIDUAL_STORE, 'readwrite')
+  await requestToPromise(transaction.objectStore(INDIVIDUAL_STORE).put(individual))
+  await transactionDone(transaction)
+}
+
+async function putRawParty(party: { id: string; name: string; slots: Array<string | null> }): Promise<void> {
+  const db = await openAppDatabase()
+  const transaction = db.transaction(PARTY_STORE, 'readwrite')
+  await requestToPromise(transaction.objectStore(PARTY_STORE).put(party))
+  await transactionDone(transaction)
+}
 
 describe('IndexedDB repository', () => {
   beforeEach(async () => {
@@ -334,6 +354,7 @@ describe('IndexedDB repository', () => {
       stores: [INDIVIDUAL_STORE, PARTY_STORE],
       mode: 'readonly',
     })
+
     expect(
       opened.filter(
         (entry) =>
@@ -407,5 +428,122 @@ describe('IndexedDB repository', () => {
     } finally {
       IDBObjectStore.prototype.getAll = originalGetAll
     }
+  })
+
+  it('reloads legacy 75 and 100 slots as 70 and 80 without dropping names, IDs, or party references', async () => {
+    const repository = createIndexedDbRepository()
+    await repository.getSchemaVersion()
+    const legacy: Individual = {
+      id: 'legacy-1',
+      species: 'ピカチュウ',
+      form: null,
+      nickname: 'きゅう',
+      level: 80,
+      sp: null,
+      type: 'でんき',
+      specialty: 'きのみ',
+      nature: null,
+      ingredients: [
+        { name: 'とくせんリンゴ', count: 1 },
+        { name: null, count: null },
+        { name: null, count: null },
+      ],
+      mainSkill: null,
+      mainSkillLevel: null,
+      subskills: [
+        { unlockLevel: 10, name: 'おてつだいボーナス' },
+        { unlockLevel: 25, name: null },
+        { unlockLevel: 50, name: null },
+        { unlockLevel: 75, name: '睡眠EXPボーナス' },
+        { unlockLevel: 100, name: 'スキルレベルアップM' },
+      ],
+    }
+    await putRawIndividual(legacy)
+    await putRawParty({
+      id: 'party-legacy',
+      name: '旧編成',
+      slots: ['legacy-1', null, null, null, null],
+    })
+
+    const loaded = await repository.getIndividual('legacy-1')
+    expect(loaded?.id).toBe('legacy-1')
+    expect(loaded?.nickname).toBe('きゅう')
+    expect(loaded?.subskills).toEqual([
+      { unlockLevel: 10, name: 'おてつだいボーナス' },
+      { unlockLevel: 25, name: null },
+      { unlockLevel: 50, name: null },
+      { unlockLevel: 70, name: '睡眠EXPボーナス' },
+      { unlockLevel: 80, name: 'スキルレベルアップM' },
+    ])
+    expect((await repository.getParty('party-legacy'))?.slots).toEqual([
+      'legacy-1',
+      null,
+      null,
+      null,
+      null,
+    ])
+
+    const again = await repository.listIndividuals()
+    expect(again[0]?.subskills).toEqual(loaded?.subskills)
+  })
+
+  it('resaves current 70 and 80 data without changing slot names or unlock levels', async () => {
+    const repository = createIndexedDbRepository()
+    const created = await repository.createIndividual({
+      ...createEmptyDraft(),
+      species: 'ピカチュウ',
+      nickname: 'げんこう',
+      level: 80,
+      subskills: [
+        { unlockLevel: 10, name: 'おてつだいボーナス' },
+        { unlockLevel: 25, name: null },
+        { unlockLevel: 50, name: null },
+        { unlockLevel: 70, name: '睡眠EXPボーナス' },
+        { unlockLevel: 80, name: 'スキルレベルアップM' },
+      ],
+    })
+
+    const saved = await repository.saveIndividual({
+      ...created,
+      nickname: 'げんこう',
+    })
+    const reloaded = await repository.getIndividual(created.id)
+    expect(saved.subskills).toEqual(created.subskills)
+    expect(reloaded?.subskills).toEqual(created.subskills)
+    expect(reloaded?.id).toBe(created.id)
+  })
+
+  it('does not drop a stored name when legacy and current subskill slots conflict', async () => {
+    const repository = createIndexedDbRepository()
+    await repository.getSchemaVersion()
+    await putRawIndividual({
+      id: 'conflict-1',
+      species: 'ピカチュウ',
+      form: null,
+      nickname: 'こん',
+      level: 70,
+      sp: null,
+      type: null,
+      specialty: null,
+      nature: null,
+      ingredients: [
+        { name: null, count: null },
+        { name: null, count: null },
+        { name: null, count: null },
+      ],
+      mainSkill: null,
+      mainSkillLevel: null,
+      subskills: [
+        { unlockLevel: 10, name: null },
+        { unlockLevel: 25, name: null },
+        { unlockLevel: 50, name: null },
+        { unlockLevel: 75, name: '睡眠EXPボーナス' },
+        { unlockLevel: 70, name: 'おてつだいボーナス' },
+      ],
+    })
+
+    await expect(repository.getIndividual('conflict-1')).rejects.toThrow(
+      '旧データと新データの名前が一致しません。',
+    )
   })
 })
