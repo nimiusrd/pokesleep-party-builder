@@ -30,7 +30,7 @@ body:
     id: values
     attributes:
       label: 確認した項目と変更前後の値
-      description: 食材は初期・Lv.30・Lv.60の枠ごとに食材名と個数を記載してください。未読箇所の推測は不要です。
+      description: 食材は初期・Lv.30・Lv.60の枠ごとに食材名と個数を記載してください。進化は進化元と直後の進化先をすがたごとに記載してください。未読箇所の推測は不要です。
       placeholder: 初期枠 リラックスカカオ ×2（未確認から実機確認済みへ）
     validations:
       required: true

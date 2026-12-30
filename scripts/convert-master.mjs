@@ -1,0 +1,118 @@
+// 目視確認済みの4表だけをローカルで読み込む。ネットワーク接続は不要。
+import assert from 'node:assert/strict'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+const [, , dir, date, flag] = process.argv
+assert(dir && flag === '--verified', '入力ディレクトリと照合日を指定し、全入力の目視確認後に --verified を付けてください')
+assert(/^\d{4}-\d{2}-\d{2}$/.test(date) && new Date(date).toISOString().startsWith(date))
+function read(file) {
+  const rows = JSON.parse(readFileSync(join(dir, file), 'utf8'))
+  assert(Array.isArray(rows) && rows.length, file)
+  return rows
+}
+function positive(n) {
+  assert(Number.isSafeInteger(n) && n > 0)
+  return n
+}
+function label(value) {
+  assert(typeof value === 'string' && /^[ぁ-んァ-ヶー一-龠々Ａ-ＺA-Z0-9（）・]+$/u.test(value), '表示名を確認してください')
+  return value
+}
+const forms = new Map([
+  ['ホリデー', 'holiday'], ['ハロウィン', 'halloween'], ['アローラ', 'alola'],
+  ['パルデア', 'paldea'], ['ローなすがた', 'low-key'], ['ハイなすがた', 'amped'],
+])
+const key = 'manual-' + date
+const evidence = [key]
+const metadata = {
+  schemaVersion: 2,
+  asOf: date,
+  source: '提供者がゲーム画面で目視確認した記録',
+  verification: {
+    defaultStatus: 'unverified',
+    sources: { [key]: { kind: 'in_game', checkedOn: date, description: '目視記録の取込・照合' } },
+  },
+}
+
+const byId = new Map()
+for (const x of read('pokemons.json')) {
+  const name = label(x.name).replace(/^パルデアウパー$/, 'ウパー（パルデア）')
+  assert(!name.includes('ナイトキャップ'))
+  const match = /^([^（）]+)(?:（([^（）]+)）)?$/.exec(name)
+  assert(match)
+  const species = match[1]
+  const form = match[2]?.replace(/^アローラのすがた$/, 'アローラ') ?? null
+  assert(!form || forms.has(form), 'すがたの対応表を更新してください')
+  const dexNo = positive(x.pokedexNumber)
+  const id = String(dexNo).padStart(4, '0') + (form ? '-' + forms.get(form) : '')
+  const mainSkill = x.mainSkill == null ? null : label(x.mainSkill)
+  const verifiedBy = { species: evidence, type: evidence, specialty: evidence }
+  if (form || !['バケッチャ', 'パンプジン'].includes(species)) verifiedBy.form = evidence
+  if (mainSkill) verifiedBy.mainSkill = evidence
+  assert(!byId.has(positive(x.id)))
+  byId.set(x.id, {
+    id, dexNo, species, form, type: label(x.type), specialty: label(x.helpType),
+    mainSkill, verifiedBy,
+    ingredientSlots: [1, 30, 60].map(unlockLevel => ({ unlockLevel, candidates: [] })),
+  })
+}
+
+const ingredients = new Map()
+for (const x of read('ingredients.json')) {
+  assert(!ingredients.has(positive(x.id)))
+  ingredients.set(x.id, label(x.name))
+}
+for (const x of read('pokemon-specialties.json')) {
+  const slot = byId.get(x.pokemonId)?.ingredientSlots[positive(x.slot) - 1]
+  const name = ingredients.get(x.ingredientId)
+  assert(slot && slot.unlockLevel === x.unlockLevel && name)
+  assert(!slot.candidates.some(c => c.name === name), '同一枠に重複した食材があります')
+  slot.candidates.push({ name, count: positive(x.quantity), verifiedBy: evidence })
+}
+
+const unique = new Map()
+const duplicateIds = new Set()
+for (const row of byId.values()) {
+  const previous = unique.get(row.id)
+  if (previous) {
+    assert.deepEqual(row, previous, '同じ公開IDに異なる値があります')
+    duplicateIds.add(row.id)
+  }
+  unique.set(row.id, row)
+}
+const pokemon = [...unique.values()]
+const parent = new Map()
+const evolutions = read('pokemon-evolutions.json').map(x => {
+  const from = byId.get(x.fromPokemonId)?.id
+  const to = byId.get(x.toPokemonId)?.id
+  assert(from && to && !duplicateIds.has(from) && !duplicateIds.has(to), '進化先または進化元が不明です')
+  assert(!parent.has(to), '進化元が重複しています')
+  parent.set(to, from)
+  return { from, to, verifiedBy: evidence }
+})
+for (const id of parent.keys()) {
+  const path = new Set()
+  for (let node = id; node; node = parent.get(node)) {
+    assert(!path.has(node), '進化関係に循環があります')
+    path.add(node)
+  }
+}
+
+function save(name, data) {
+  const rows = data.pokemon ?? data.evolutions
+  const field = data.pokemon ? 'pokemon' : 'evolutions'
+  const header = JSON.stringify(metadata, null, 2).slice(0, -2)
+  const lines = rows.map(row => {
+    if (!data.pokemon) return '    ' + JSON.stringify(row)
+    const { ingredientSlots, verifiedBy, ...fields } = row
+    const start = JSON.stringify(fields, null, 2).slice(0, -2).replaceAll('\n', '\n    ')
+    const slots = ingredientSlots.map(slot => '        ' + JSON.stringify(slot)).join(',\n')
+    return '    ' + start + ',\n      "verifiedBy": ' + JSON.stringify(verifiedBy) +
+      ',\n      "ingredientSlots": [\n' + slots + '\n      ]\n    }'
+  })
+  const json = header + ',\n  "' + field + '": [\n' + lines.join(',\n') + '\n  ]\n}'
+  writeFileSync(new URL('../src/data/' + name, import.meta.url), json + '\n')
+}
+save('pokemon-master.json', { pokemon })
+save('pokemon-evolutions.json', { evolutions })
