@@ -1,0 +1,393 @@
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
+import { describe, expect, it } from 'vitest'
+import App from '../App.tsx'
+import { createEmptyDraft } from '../domain/individual.ts'
+import { createParty } from '../domain/party.ts'
+import { StorageError } from '../storage/errors.ts'
+import { createIndexedDbRepository, type AppRepository } from '../storage/repository.ts'
+
+function renderParty(repository?: AppRepository) {
+  return render(
+    <MemoryRouter initialEntries={['/party']}>
+      <App repository={repository} />
+    </MemoryRouter>,
+  )
+}
+
+async function seedRoster(repository: AppRepository) {
+  const first = await repository.createIndividual({
+    ...createEmptyDraft(),
+    species: 'ピカチュウ',
+    nickname: 'いち',
+    type: 'でんき',
+    specialty: 'きのみ',
+    level: 25,
+    ingredients: [
+      { name: 'とくせんリンゴ', count: 2 },
+      { name: 'あったかジンジャー', count: 4 },
+      { name: null, count: null },
+    ],
+    subskills: [
+      { unlockLevel: 10, name: 'おてつだいボーナス' },
+      { unlockLevel: 25, name: 'きのみの数S' },
+      { unlockLevel: 50, name: null },
+      { unlockLevel: 75, name: null },
+      { unlockLevel: 100, name: null },
+    ],
+  })
+  const second = await repository.createIndividual({
+    ...createEmptyDraft(),
+    species: 'ピカチュウ',
+    nickname: 'に',
+    type: 'でんき',
+    specialty: '食材',
+    level: 12,
+    ingredients: [
+      { name: 'とくせんリンゴ', count: 1 },
+      { name: null, count: null },
+      { name: null, count: null },
+    ],
+  })
+  const third = await repository.createIndividual({
+    ...createEmptyDraft(),
+    species: 'フシギダネ',
+    nickname: 'たね',
+    type: 'くさ',
+    specialty: 'きのみ',
+    level: 10,
+    ingredients: [
+      { name: 'あじわいキノコ', count: 2 },
+      { name: null, count: null },
+      { name: null, count: null },
+    ],
+    subskills: [
+      { unlockLevel: 10, name: 'おてつだいボーナス' },
+      { unlockLevel: 25, name: null },
+      { unlockLevel: 50, name: null },
+      { unlockLevel: 75, name: null },
+      { unlockLevel: 100, name: null },
+    ],
+  })
+  const extras = []
+  for (const nickname of ['よん', 'ご', 'ろく']) {
+    extras.push(
+      await repository.createIndividual({
+        ...createEmptyDraft(),
+        species: 'ゼニガメ',
+        nickname,
+        type: 'みず',
+        specialty: 'スキル',
+        level: 20,
+      }),
+    )
+  }
+  return { first, second, third, extras }
+}
+
+describe('Party page', () => {
+  it('filters candidates and shows level, ingredients, unlocked subskills, and IDs', async () => {
+    const user = userEvent.setup()
+    const repository = createIndexedDbRepository()
+    await seedRoster(repository)
+    renderParty(repository)
+
+    await user.click(await screen.findByRole('button', { name: '新しい編成' }))
+    await user.click(screen.getByRole('button', { name: '1枠に追加' }))
+
+    expect(screen.getByText(/Lv25/)).toBeInTheDocument()
+    expect(screen.getByText(/とくせんリンゴ×2/)).toBeInTheDocument()
+    expect(screen.getByText(/解放済み: おてつだいボーナス、きのみの数S/)).toBeInTheDocument()
+    expect(screen.getAllByText(/ピカチュウ/).length).toBeGreaterThan(1)
+
+    await user.type(screen.getByLabelText('名前で絞り込み'), 'いち')
+    expect(screen.getByRole('button', { name: 'いちを1枠に入れる' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'にを1枠に入れる' })).not.toBeInTheDocument()
+
+    await user.clear(screen.getByLabelText('名前で絞り込み'))
+    await user.type(screen.getByLabelText('タイプで絞り込み'), 'くさ')
+    expect(screen.getByRole('button', { name: 'たねを1枠に入れる' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'いちを1枠に入れる' })).not.toBeInTheDocument()
+
+    await user.clear(screen.getByLabelText('タイプで絞り込み'))
+    await user.type(screen.getByLabelText('得意で絞り込み'), '食材')
+    expect(screen.getByRole('button', { name: 'にを1枠に入れる' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'たねを1枠に入れる' })).not.toBeInTheDocument()
+  })
+
+  it('adds, replaces, reorders, and clears slots while blocking the same individual twice', async () => {
+    const user = userEvent.setup()
+    const repository = createIndexedDbRepository()
+    await seedRoster(repository)
+    renderParty(repository)
+
+    await user.click(await screen.findByRole('button', { name: '新しい編成' }))
+    await user.click(screen.getByRole('button', { name: '1枠に追加' }))
+    await user.click(screen.getByRole('button', { name: 'いちを1枠に入れる' }))
+    expect(screen.getByText(/1枠: いち \/ ピカチュウ/)).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: '2枠に追加' }))
+    expect(screen.getByRole('button', { name: 'いちは配置済み' })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: 'にを2枠に入れる' }))
+    expect(screen.getByText(/2枠: に \/ ピカチュウ/)).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: '1枠を交代' }))
+    await user.click(screen.getByRole('button', { name: 'たねを1枠に入れる' }))
+    expect(screen.getByText(/1枠: たね \/ フシギダネ/)).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: '1枠を下へ' }))
+    expect(screen.getByText(/1枠: に \/ ピカチュウ/)).toBeInTheDocument()
+    expect(screen.getByText(/2枠: たね \/ フシギダネ/)).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: '2枠を解除' }))
+    expect(screen.getByText(/2枠: 空き/)).toBeInTheDocument()
+  })
+
+  it('saves named parties with empty slots, then re-edits, duplicates, and deletes', async () => {
+    const user = userEvent.setup()
+    const repository = createIndexedDbRepository()
+    const { first } = await seedRoster(repository)
+    renderParty(repository)
+
+    await user.click(await screen.findByRole('button', { name: '新しい編成' }))
+    await user.type(screen.getByLabelText('編成名'), '空きあり')
+    await user.click(screen.getByRole('button', { name: '1枠に追加' }))
+    await user.click(screen.getByRole('button', { name: 'いちを1枠に入れる' }))
+    await user.click(screen.getByRole('button', { name: '編成を保存' }))
+
+    expect(await screen.findByRole('heading', { name: '空きあり' })).toBeInTheDocument()
+    const saved = await repository.listParties()
+    expect(saved).toHaveLength(1)
+    expect(saved[0]?.slots).toEqual([first.id, null, null, null, null])
+
+    await user.click(screen.getByRole('button', { name: '編集' }))
+    const nameInput = screen.getByLabelText('編成名')
+    await user.clear(nameInput)
+    await user.type(nameInput, '空きあり改')
+    await user.click(screen.getByRole('button', { name: '編成を保存' }))
+    expect(await screen.findByRole('heading', { name: '空きあり改' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: '複製' }))
+    expect(screen.getByLabelText('編成名')).toHaveValue('空きあり改 の複製')
+    await user.click(screen.getByRole('button', { name: '編成を保存' }))
+    expect(await screen.findByRole('heading', { name: '空きあり改 の複製' })).toBeInTheDocument()
+    expect(await repository.listParties()).toHaveLength(2)
+
+    await user.click(screen.getAllByRole('button', { name: '削除' })[0]!)
+    await user.click(screen.getByRole('button', { name: '削除する' }))
+    await waitFor(async () => {
+      expect(await repository.listParties()).toHaveLength(1)
+    })
+  })
+
+  it('creates a one-swap alternative, keeps the original order, and compares summaries', async () => {
+    const user = userEvent.setup()
+    const repository = createIndexedDbRepository()
+    const { first, second, third, extras } = await seedRoster(repository)
+    await repository.saveParty(
+      createParty('元の編成', [first.id, second.id, third.id, extras[0]!.id, extras[1]!.id]),
+    )
+    renderParty(repository)
+
+    expect(await screen.findByRole('heading', { name: '元の編成' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '編集' }))
+    await user.click(screen.getByRole('button', { name: '4匹維持の別案を作る' }))
+    expect(screen.getByLabelText('編成名')).toHaveValue('元の編成 別案')
+    expect(screen.getByText(/1枠: いち \/ ピカチュウ/)).toBeInTheDocument()
+    expect(screen.getByText(/5枠: ご \/ ゼニガメ/)).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: '5枠を交代' }))
+    await user.click(screen.getByRole('button', { name: 'ろくを5枠に入れる' }))
+    await user.click(screen.getByRole('button', { name: '編成を保存' }))
+
+    expect(await screen.findByRole('heading', { name: '元の編成 別案' })).toBeInTheDocument()
+    const parties = await repository.listParties()
+    const original = parties.find((party) => party.name === '元の編成')
+    const alternative = parties.find((party) => party.name === '元の編成 別案')
+    expect(original?.slots).toEqual([first.id, second.id, third.id, extras[0]!.id, extras[1]!.id])
+    expect(alternative?.slots).toEqual([first.id, second.id, third.id, extras[0]!.id, extras[2]!.id])
+
+    await user.selectOptions(screen.getByLabelText('比較する編成1'), original!.id)
+    await user.selectOptions(screen.getByLabelText('比較する編成2'), alternative!.id)
+
+    const originalSummary = screen.getByRole('region', { name: '元の編成' })
+    const alternativeSummary = screen.getByRole('region', { name: '元の編成 別案' })
+    expect(within(originalSummary).getByText(/タイプ構成:/)).toHaveTextContent('でんき 2')
+    expect(within(originalSummary).getByText(/食材:/)).toHaveTextContent('とくせんリンゴ 3')
+    expect(within(originalSummary).getByText(/解放済みおてつだいボーナス: 2/)).toBeInTheDocument()
+    expect(within(alternativeSummary).getByText(/5枠/)).toBeInTheDocument()
+    expect(within(alternativeSummary).getByText(/ろく \/ ゼニガメ/)).toBeInTheDocument()
+  })
+
+  it('edits an imported party on the same screen', async () => {
+    const user = userEvent.setup()
+    const repository = createIndexedDbRepository()
+    const { first, second } = await seedRoster(repository)
+    await repository.saveImportedParty({
+      id: 'imported-party',
+      name: '取り込み編成',
+      slots: [
+        { type: 'link', id: first.id },
+        { type: 'empty' },
+        { type: 'empty' },
+        { type: 'empty' },
+        { type: 'empty' },
+      ],
+    })
+    renderParty(repository)
+
+    expect(await screen.findByRole('heading', { name: '取り込み編成' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '編集' }))
+    await user.click(screen.getByRole('button', { name: '2枠に追加' }))
+    await user.click(screen.getByRole('button', { name: 'にを2枠に入れる' }))
+    await user.click(screen.getByRole('button', { name: '編成を保存' }))
+
+    await waitFor(async () => {
+      const party = await repository.getParty('imported-party')
+      expect(party?.slots[1]).toBe(second.id)
+    })
+  })
+
+  it('keeps editor input and allows retry after a save failure', async () => {
+    const user = userEvent.setup()
+    const base = createIndexedDbRepository()
+    await seedRoster(base)
+    let shouldFail = true
+    const repository: AppRepository = {
+      ...base,
+      async saveParty(party) {
+        if (shouldFail) {
+          shouldFail = false
+          throw new StorageError('編成を保存できませんでした。')
+        }
+        return base.saveParty(party)
+      },
+    }
+    renderParty(repository)
+
+    await user.click(await screen.findByRole('button', { name: '新しい編成' }))
+    await user.type(screen.getByLabelText('編成名'), '再試行')
+    await user.click(screen.getByRole('button', { name: '1枠に追加' }))
+    await user.click(screen.getByRole('button', { name: 'いちを1枠に入れる' }))
+    await user.click(screen.getByRole('button', { name: '編成を保存' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('編成を保存できませんでした。')
+    expect(screen.getByLabelText('編成名')).toHaveValue('再試行')
+    expect(screen.getByText(/1枠: いち \/ ピカチュウ/)).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: '再試行' }))
+    expect(await screen.findByRole('heading', { name: '再試行' })).toBeInTheDocument()
+  })
+
+  it('shows unknown-level helping bonus separately from the confirmed unlocked count', async () => {
+    const user = userEvent.setup()
+    const repository = createIndexedDbRepository()
+    const unknown = await repository.createIndividual({
+      ...createEmptyDraft(),
+      species: 'カビゴン',
+      nickname: 'かび',
+      type: 'ノーマル',
+      specialty: 'きのみ',
+      subskills: [
+        { unlockLevel: 10, name: 'おてつだいボーナス' },
+        { unlockLevel: 25, name: null },
+        { unlockLevel: 50, name: null },
+        { unlockLevel: 75, name: null },
+        { unlockLevel: 100, name: 'おてつだいボーナス' },
+      ],
+    })
+    await repository.saveParty(createParty('Lv不明', [unknown.id, null, null, null, null]))
+    renderParty(repository)
+
+    await user.click(await screen.findByRole('button', { name: '編集' }))
+    await user.click(screen.getByRole('button', { name: '1枠を交代' }))
+    expect(
+      screen.getAllByText(/入力済みサブスキル（Lv未入力・解放不明）: おてつだいボーナス、おてつだいボーナス/).length,
+    ).toBeGreaterThan(0)
+
+    const summary = screen.getByRole('region', { name: '編集中の編成の確認' })
+    expect(within(summary).getByText('解放済みおてつだいボーナス: 0')).toBeInTheDocument()
+    expect(within(summary).getByText('解放不明のおてつだいボーナス: 2')).toBeInTheDocument()
+  })
+
+  it('shows unknown ingredient quantities separately from confirmed totals', async () => {
+    const user = userEvent.setup()
+    const repository = createIndexedDbRepository()
+    const known = await repository.createIndividual({
+      ...createEmptyDraft(),
+      species: 'ピカチュウ',
+      nickname: 'かくてい',
+      ingredients: [
+        { name: 'とくせんリンゴ', count: 1 },
+        { name: null, count: null },
+        { name: null, count: null },
+      ],
+    })
+    const unknown = await repository.createIndividual({
+      ...createEmptyDraft(),
+      species: 'フシギダネ',
+      nickname: 'ふめい',
+      ingredients: [
+        { name: 'とくせんリンゴ', count: null },
+        { name: null, count: null },
+        { name: null, count: null },
+      ],
+    })
+    await repository.saveParty(createParty('数量比較', [known.id, unknown.id, null, null, null]))
+    renderParty(repository)
+
+    await user.click(await screen.findByRole('button', { name: '編集' }))
+    const summary = screen.getByRole('region', { name: '編集中の編成の確認' })
+    expect(within(summary).getByText('食材: とくせんリンゴ 1')).toBeInTheDocument()
+    expect(within(summary).getByText('数量不明の食材: とくせんリンゴ 1枠')).toBeInTheDocument()
+    expect(within(summary).queryByText('食材: とくせんリンゴ 2')).not.toBeInTheDocument()
+  })
+
+  it('locks editor mutations and party switching while a save is pending', async () => {
+    const user = userEvent.setup()
+    const base = createIndexedDbRepository()
+    const { first, second } = await seedRoster(base)
+    await base.saveParty(createParty('既存', [first.id, null, null, null, null]))
+
+    let releaseSave: (() => void) | undefined
+    const saveGate = new Promise<void>((resolve) => {
+      releaseSave = resolve
+    })
+    const repository: AppRepository = {
+      ...base,
+      async saveParty(party) {
+        await saveGate
+        return base.saveParty(party)
+      },
+    }
+    renderParty(repository)
+
+    expect(await screen.findByRole('heading', { name: '既存' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '編集' }))
+    await user.click(screen.getByRole('button', { name: '編成を保存' }))
+
+    expect(await screen.findByRole('button', { name: '保存しています…' })).toBeDisabled()
+    expect(screen.getByLabelText('編成名')).toBeDisabled()
+    expect(screen.getByRole('button', { name: '1枠を交代' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: '2枠に追加' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: '編集' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: '複製' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: '4匹維持の別案を作る' })).toBeDisabled()
+
+    await user.type(screen.getByLabelText('編成名'), '途中変更')
+    await user.click(screen.getByRole('button', { name: '2枠に追加' }))
+    expect(screen.getByLabelText('編成名')).toHaveValue('既存')
+    expect(screen.queryByRole('button', { name: 'にを2枠に入れる' })).not.toBeInTheDocument()
+    expect(screen.getByText(/1枠: いち \/ ピカチュウ/)).toBeInTheDocument()
+
+    releaseSave?.()
+    expect(await screen.findByRole('button', { name: '編成を保存' })).toBeEnabled()
+    expect(screen.getByLabelText('編成名')).toHaveValue('既存')
+    expect(screen.getByText(/1枠: いち \/ ピカチュウ/)).toBeInTheDocument()
+    const saved = (await base.listParties()).find((party) => party.name === '既存')
+    expect(saved?.slots[0]).toBe(first.id)
+    expect(saved?.slots[1]).toBeNull()
+    expect(second.id).not.toBe(first.id)
+  })
+})
