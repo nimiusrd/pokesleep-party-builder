@@ -6,12 +6,16 @@ import {
   type EvaluationMode,
   type EvaluationSettings,
 } from '../domain/evaluationSettings.ts'
+import type { RankEmphasis, RankRoleMode } from '../domain/rankTable.ts'
 
 type EvaluationContextValue = {
   settings: EvaluationSettings
   setMode: (mode: EvaluationMode) => void
   setTargetLevel: (level: number) => void
   setEvolution: (individualId: string, masterId: string | null) => void
+  setRankRole: (role: RankRoleMode) => void
+  setRankEmphasis: (emphasis: RankEmphasis) => void
+  setTargetIngredient: (ingredient: string | null) => void
 }
 
 const EvaluationContext = createContext<EvaluationContextValue | null>(null)
@@ -50,6 +54,15 @@ export function EvaluationProvider({
         }
         persist({ ...settings, evolutionByIndividualId })
       },
+      setRankRole(rankRole) {
+        persist({ ...settings, rankRole })
+      },
+      setRankEmphasis(rankEmphasis) {
+        persist({ ...settings, rankEmphasis })
+      },
+      setTargetIngredient(targetIngredient) {
+        persist({ ...settings, targetIngredient })
+      },
     }
   }, [settings])
 
@@ -64,6 +77,9 @@ export function useEvaluation(): EvaluationContextValue {
       setMode: () => undefined,
       setTargetLevel: () => undefined,
       setEvolution: () => undefined,
+      setRankRole: () => undefined,
+      setRankEmphasis: () => undefined,
+      setTargetIngredient: () => undefined,
     }
   }
   return value

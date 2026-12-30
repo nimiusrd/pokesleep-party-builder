@@ -1,3 +1,5 @@
+import type { RankEmphasis, RankRoleMode } from './rankTable.ts'
+
 export const EVALUATION_SETTINGS_KEY = 'pokesleep-party-builder.evaluation'
 export const DEFAULT_TARGET_LEVEL = 60
 export const MIN_TARGET_LEVEL = 1
@@ -9,12 +11,18 @@ export type EvaluationSettings = {
   mode: EvaluationMode
   targetLevel: number
   evolutionByIndividualId: Record<string, string>
+  rankRole: RankRoleMode
+  rankEmphasis: RankEmphasis
+  targetIngredient: string | null
 }
 
 export const DEFAULT_EVALUATION_SETTINGS: EvaluationSettings = {
   mode: 'trained',
   targetLevel: DEFAULT_TARGET_LEVEL,
   evolutionByIndividualId: {},
+  rankRole: 'auto',
+  rankEmphasis: 'role',
+  targetIngredient: null,
 }
 
 export function clampTargetLevel(value: number): number {
@@ -26,6 +34,22 @@ export function clampTargetLevel(value: number): number {
 
 function isMode(value: unknown): value is EvaluationMode {
   return value === 'trained' || value === 'current'
+}
+
+function isRankRole(value: unknown): value is RankRoleMode {
+  return value === 'auto' || value === 'ingredient' || value === 'berry' || value === 'skill'
+}
+
+function isRankEmphasis(value: unknown): value is RankEmphasis {
+  return value === 'role' || value === 'helpingBonus'
+}
+
+function blankToNull(value: unknown): string | null {
+  if (typeof value !== 'string') {
+    return null
+  }
+  const trimmed = value.trim()
+  return trimmed === '' ? null : trimmed
 }
 
 export function normalizeEvaluationSettings(value: unknown): EvaluationSettings {
@@ -50,6 +74,11 @@ export function normalizeEvaluationSettings(value: unknown): EvaluationSettings 
         ? clampTargetLevel(record.targetLevel)
         : DEFAULT_EVALUATION_SETTINGS.targetLevel,
     evolutionByIndividualId,
+    rankRole: isRankRole(record.rankRole) ? record.rankRole : DEFAULT_EVALUATION_SETTINGS.rankRole,
+    rankEmphasis: isRankEmphasis(record.rankEmphasis)
+      ? record.rankEmphasis
+      : DEFAULT_EVALUATION_SETTINGS.rankEmphasis,
+    targetIngredient: blankToNull(record.targetIngredient),
   }
 }
 

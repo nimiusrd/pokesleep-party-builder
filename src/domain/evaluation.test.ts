@@ -250,6 +250,13 @@ describe('trained evaluation', () => {
     }
     saveEvaluationSettings(trained({ targetLevel: 70, mode: 'trained' }), storage)
     expect(loadEvaluationSettings(storage)).toEqual(trained({ targetLevel: 70, mode: 'trained' }))
+    saveEvaluationSettings(
+      trained({ rankRole: 'berry', rankEmphasis: 'helpingBonus', targetIngredient: 'とくせんリンゴ' }),
+      storage,
+    )
+    expect(loadEvaluationSettings(storage)).toEqual(
+      trained({ rankRole: 'berry', rankEmphasis: 'helpingBonus', targetIngredient: 'とくせんリンゴ' }),
+    )
   })
 
   it('summarizes a trial party from evaluated views without changing the original individual', () => {

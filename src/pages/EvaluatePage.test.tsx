@@ -38,17 +38,17 @@ describe('Evaluate page', () => {
 
     expect(await screen.findByRole('radio', { name: '育成後' })).toBeChecked()
     expect(screen.getByLabelText('目標Lv')).toHaveValue(60)
-    expect(await screen.findByText('育成後の仮定: ウェーニバル / Lv60')).toBeInTheDocument()
+    expect(await screen.findByText('育成後の仮定: ウェーニバル / Lv60', { selector: '.status' })).toBeInTheDocument()
     expect(screen.getByText(/タイプ: かくとう/)).toBeInTheDocument()
 
     const target = screen.getByLabelText('目標Lv')
     await user.clear(target)
     await user.type(target, '30')
     await user.tab()
-    expect(await screen.findByText('育成後の仮定: ウェーニバル / Lv30')).toBeInTheDocument()
+    expect(await screen.findByText('育成後の仮定: ウェーニバル / Lv30', { selector: '.status' })).toBeInTheDocument()
 
     await user.click(screen.getByRole('radio', { name: '現在' }))
-    expect(await screen.findByText('現在の仮定: クワッス / Lv18')).toBeInTheDocument()
+    expect(await screen.findByText('現在の仮定: クワッス / Lv18', { selector: '.status' })).toBeInTheDocument()
     expect(screen.getByText(/タイプ: みず/)).toBeInTheDocument()
 
     const stored = JSON.parse(localStorage.getItem(EVALUATION_SETTINGS_KEY) ?? '{}') as {
@@ -57,6 +57,63 @@ describe('Evaluate page', () => {
     }
     expect(stored.mode).toBe('current')
     expect(stored.targetLevel).toBe(30)
+  })
+
+  it('shows role rank details, pending judgment, and rank changes from role or target', async () => {
+    const user = userEvent.setup()
+    const repository = createIndexedDbRepository()
+    await repository.createIndividual({
+      ...createEmptyDraft(),
+      species: 'ピカチュウ',
+      nickname: 'きのみ',
+      level: 12,
+      specialty: 'きのみ',
+      nature: 'いじっぱり',
+      ingredients: [
+        { name: 'とくせんリンゴ', count: 1 },
+        { name: 'あったかジンジャー', count: 2 },
+        { name: 'マメミート', count: 3 },
+      ],
+      subskills: [
+        { unlockLevel: 10, name: 'おてつだいスピードS' },
+        { unlockLevel: 25, name: '最大所持数アップS' },
+        { unlockLevel: 50, name: 'きのみの数S' },
+        { unlockLevel: 70, name: null },
+        { unlockLevel: 80, name: null },
+      ],
+    })
+    await repository.createIndividual({
+      ...createEmptyDraft(),
+      species: 'クワッス',
+      nickname: 'ほけつ',
+      level: 10,
+      specialty: '食材',
+      nature: null,
+      ingredients: [
+        { name: 'ワカクサ大豆', count: 2 },
+        { name: 'ふといながねぎ', count: 2 },
+        { name: 'ピュアなオイル', count: 6 },
+      ],
+    })
+    renderEvaluate(repository)
+
+    expect(await screen.findByText('育成後の仮定: ライチュウ / Lv60', { selector: '.status' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'きのみの役割ランク' })).toHaveTextContent('ランク:')
+    expect(screen.getByRole('region', { name: 'きのみの役割ランク' })).toHaveTextContent('きのみ役')
+    expect(screen.getByRole('region', { name: 'ほけつの役割ランク' })).toHaveTextContent('判定保留')
+    expect(screen.getByRole('region', { name: 'ほけつの役割ランク' })).toHaveTextContent('不足項目: 性格')
+    expect(screen.getAllByText(/アプリ独自の判断/).length).toBeGreaterThan(0)
+
+    await user.click(screen.getByRole('radio', { name: '食材役' }))
+    expect(await screen.findByRole('region', { name: 'きのみの役割ランク' })).toHaveTextContent('食材役')
+
+    const target = screen.getByLabelText('目標Lv')
+    await user.clear(target)
+    await user.type(target, '49')
+    await user.tab()
+    expect(await screen.findByText('育成後の仮定: ライチュウ / Lv49', { selector: '.status' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'きのみの役割ランク' })).toHaveTextContent('未解放')
+    expect(screen.getByRole('region', { name: 'きのみの役割ランク' })).toHaveTextContent('きのみの数S')
   })
 
   it('asks for an Eevee branch and keeps trial placement from rewriting saved data', async () => {
@@ -73,11 +130,11 @@ describe('Evaluate page', () => {
     await repository.saveParty(createParty('元の編成', [eevee.id, null, null, null, null]))
     renderEvaluate(repository)
 
-    expect(await screen.findByText('育成後の仮定: イーブイ / Lv60')).toBeInTheDocument()
+    expect(await screen.findByText('育成後の仮定: イーブイ / Lv60', { selector: '.status' })).toBeInTheDocument()
     expect(screen.getByText(/分岐があるので選んでください/)).toBeInTheDocument()
 
     await user.selectOptions(screen.getByLabelText('ぶいの仮定する姿'), 'シャワーズ')
-    expect(await screen.findByText('育成後の仮定: シャワーズ / Lv60')).toBeInTheDocument()
+    expect(await screen.findByText('育成後の仮定: シャワーズ / Lv60', { selector: '.status' })).toBeInTheDocument()
     expect(screen.getByText(/タイプ: みず/)).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: '仮の1枠に追加' }))

@@ -5,19 +5,38 @@ import {
   MAX_TARGET_LEVEL,
   MIN_TARGET_LEVEL,
 } from '../domain/evaluationSettings.ts'
+import { INGREDIENTS } from '../ocr/dictionaries.ts'
+import {
+  RANK_EMPHASIS_LABELS,
+  RANK_ROLE_LABELS,
+  RANK_TABLE_SOURCE_NOTE,
+  RANK_TABLE_VERSION,
+} from '../domain/rankTable.ts'
 
 export function EvaluationSettingsPanel() {
-  const { settings, setMode, setTargetLevel } = useEvaluation()
+  const { settings, setMode, setTargetLevel, setRankRole, setRankEmphasis, setTargetIngredient } =
+    useEvaluation()
   const [targetInput, setTargetInput] = useState(String(settings.targetLevel))
+  const [ingredientInput, setIngredientInput] = useState(settings.targetIngredient ?? '')
 
   useEffect(() => {
     setTargetInput(String(settings.targetLevel))
   }, [settings.targetLevel])
 
+  useEffect(() => {
+    setIngredientInput(settings.targetIngredient ?? '')
+  }, [settings.targetIngredient])
+
   function commitTargetLevel(raw: string) {
     const next = clampTargetLevel(Number(raw))
     setTargetInput(String(next))
     setTargetLevel(next)
+  }
+
+  function commitTargetIngredient(raw: string) {
+    const next = raw.trim()
+    setIngredientInput(next)
+    setTargetIngredient(next === '' ? null : next)
   }
 
   return (
@@ -63,6 +82,90 @@ export function EvaluationSettingsPanel() {
       ) : (
         <p className="hint">目標を超えた個体は、低いLvへ戻さず現在Lvのまま見ます。</p>
       )}
+
+      <div className="choice-set" role="radiogroup" aria-label="想定する役割">
+        <p className="choice-legend">想定する役割</p>
+        <label className="choice">
+          <input
+            type="radio"
+            name="rank-role"
+            checked={settings.rankRole === 'auto'}
+            onChange={() => setRankRole('auto')}
+          />
+          得意に合わせる
+        </label>
+        <label className="choice">
+          <input
+            type="radio"
+            name="rank-role"
+            checked={settings.rankRole === 'ingredient'}
+            onChange={() => setRankRole('ingredient')}
+          />
+          {RANK_ROLE_LABELS.ingredient}
+        </label>
+        <label className="choice">
+          <input
+            type="radio"
+            name="rank-role"
+            checked={settings.rankRole === 'berry'}
+            onChange={() => setRankRole('berry')}
+          />
+          {RANK_ROLE_LABELS.berry}
+        </label>
+        <label className="choice">
+          <input
+            type="radio"
+            name="rank-role"
+            checked={settings.rankRole === 'skill'}
+            onChange={() => setRankRole('skill')}
+          />
+          {RANK_ROLE_LABELS.skill}
+        </label>
+      </div>
+
+      <div className="choice-set" role="radiogroup" aria-label="評価の重点">
+        <p className="choice-legend">評価の重点</p>
+        <label className="choice">
+          <input
+            type="radio"
+            name="rank-emphasis"
+            checked={settings.rankEmphasis === 'role'}
+            onChange={() => setRankEmphasis('role')}
+          />
+          {RANK_EMPHASIS_LABELS.role}
+        </label>
+        <label className="choice">
+          <input
+            type="radio"
+            name="rank-emphasis"
+            checked={settings.rankEmphasis === 'helpingBonus'}
+            onChange={() => setRankEmphasis('helpingBonus')}
+          />
+          {RANK_EMPHASIS_LABELS.helpingBonus}
+        </label>
+      </div>
+
+      <label className="stack-label">
+        目的の食材
+        <input
+          list="rank-ingredient-options"
+          value={ingredientInput}
+          onChange={(event) => setIngredientInput(event.target.value)}
+          onBlur={(event) => commitTargetIngredient(event.target.value)}
+          autoComplete="off"
+        />
+      </label>
+      <datalist id="rank-ingredient-options">
+        {INGREDIENTS.map((name) => (
+          <option key={name} value={name} />
+        ))}
+      </datalist>
+      <p className="hint">
+        目的の食材を空欄にすると、食材役では各個体の解放済み1枠を仮定します。
+      </p>
+      <p className="hint">
+        {RANK_TABLE_SOURCE_NOTE} 評価表の版は {RANK_TABLE_VERSION} です。
+      </p>
     </section>
   )
 }
