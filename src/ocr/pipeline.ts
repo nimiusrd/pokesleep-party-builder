@@ -1,12 +1,10 @@
-import { ingredientDictionaryUrl } from './assets.ts'
+import { fillMissingFields, planDetailRegions } from './detailRegions.ts'
+import { suggestIngredients } from './ingredientDictionary.ts'
 import { extractDetail, findIngredientQuantityBoxes } from './extractDetail.ts'
 import { extractPartySlot, partySlotBand } from './extractParty.ts'
-import { loadLocalIngredientFeatures } from './featureStore.ts'
 import {
   cropIngredientPixels,
   extractIngredientFeature,
-  matchIngredientFeature,
-  mergeIngredientDictionaries,
   planIngredientCrops,
 } from './ingredientIcon.ts'
 import { replaceBandBoxes } from './geometry.ts'
@@ -14,7 +12,6 @@ import { cropCanvas, discardCanvas, discardLoadedImage, loadImageFile, type Load
 import { recognizeImage } from './engine.ts'
 import type {
   DetailExtraction,
-  IngredientFeatureDictionary,
   IngredientFeatureVector,
   PartyExtraction,
   PartySlotDraft,
@@ -25,6 +22,7 @@ export type RecognitionOutput = {
   kind: ScreenKind
   party?: PartyExtraction
   detail?: DetailExtraction
+  dictionaryError?: string | null
   features: Array<IngredientFeatureVector | null>
   backend: string
   elapsedMs: number
@@ -32,76 +30,18 @@ export type RecognitionOutput = {
   height: number
 }
 
-async function loadShippedDictionary(): Promise<IngredientFeatureDictionary> {
-  const response = await fetch(ingredientDictionaryUrl())
-  if (!response.ok) {
-    return {
-      version: 1,
-      feature: 'bg-diff-direction-hist-125',
-      background: [255, 252, 231],
-      threshold: 0.985,
-      binsPerChannel: 5,
-      ingredients: {},
-    }
-  }
-  return (await response.json()) as IngredientFeatureDictionary
-}
-
-function applyIngredientCandidates(
-  detail: DetailExtraction,
-  pixels: { width: number; height: number; data: Uint8ClampedArray | Uint8Array },
-  boxes: Parameters<typeof findIngredientQuantityBoxes>[0],
-  dictionary: IngredientFeatureDictionary,
-): { detail: DetailExtraction; features: Array<IngredientFeatureVector | null> } {
-  const quantities = findIngredientQuantityBoxes(boxes, { width: pixels.width, height: pixels.height })
-  const crops = planIngredientCrops({ width: pixels.width, height: pixels.height }, quantities)
-  const features: Array<IngredientFeatureVector | null> = [null, null, null]
-  const ingredients = detail.ingredients.map((slot, index) => {
-    const crop = crops[index]
-    if (!crop) {
-      return slot
-    }
-    const cropped = cropIngredientPixels(pixels, crop)
-    if (!cropped) {
-      return slot
-    }
-    const feature = extractIngredientFeature(cropped, dictionary.background)
-    features[index] = feature
-    const match = matchIngredientFeature(feature, dictionary)
-    if (!match) {
-      return slot
-    }
-    return {
-      ...slot,
-      candidate: match.name,
-      candidateScore: match.score,
-      name: {
-        raw: slot.name.raw,
-        value: slot.name.value,
-        status: 'needs-review' as const,
-        score: match.score,
-      },
-    }
-  }) as DetailExtraction['ingredients']
-
-  return {
-    detail: { ...detail, ingredients },
-    features,
-  }
-}
-
 export async function recognizeScreenshot(
   file: Blob,
   kind: ScreenKind,
   options: { backend?: 'auto' | 'wasm'; signal?: AbortSignal } = {},
 ): Promise<RecognitionOutput> {
+  const started = performance.now()
   let loaded: LoadedImage | null = null
   try {
     loaded = await loadImageFile(file)
     if (kind === 'party') {
       const slots: PartySlotDraft[] = []
       let backend = 'unknown'
-      let elapsedMs = 0
       for (let index = 0; index < 5; index += 1) {
         const crop = cropCanvas(loaded.canvas, partySlotBand(
           { width: loaded.canvas.width, height: loaded.canvas.height },
@@ -110,7 +50,6 @@ export async function recognizeScreenshot(
         try {
           const ocr = await recognizeImage(crop, options)
           backend = ocr.backend
-          elapsedMs += ocr.elapsedMs
           slots.push(extractPartySlot(index, ocr.boxes))
         } finally {
           discardCanvas(crop)
@@ -124,48 +63,61 @@ export async function recognizeScreenshot(
         },
         features: [],
         backend,
-        elapsedMs,
+        elapsedMs: performance.now() - started,
         width: loaded.pixels.width,
         height: loaded.pixels.height,
       }
     }
 
     const ocr = await recognizeImage(loaded.canvas, options)
-    const ingredientBand = cropCanvas(loaded.canvas, {
-      x: 0,
-      y: Math.floor(loaded.canvas.height * 0.28),
-      width: loaded.canvas.width,
-      height: Math.floor(loaded.canvas.height * 0.28),
-    })
+    const full = extractDetail(ocr.boxes, ocr.size)
     let detailBoxes = ocr.boxes
-    let elapsedMs = ocr.elapsedMs
-    try {
-      const bandOcr = await recognizeImage(ingredientBand, options)
-      elapsedMs += bandOcr.elapsedMs
-      const offsetY = Math.floor(loaded.canvas.height * 0.28)
-      const bandBottom = offsetY + ingredientBand.height
-      detailBoxes = replaceBandBoxes(
-        ocr.boxes,
-        bandOcr.boxes.map((box) => ({ ...box, y: box.y + offsetY })),
-        offsetY,
-        bandBottom,
-      )
-    } finally {
-      discardCanvas(ingredientBand)
+    const regions = planDetailRegions(ocr.boxes, ocr.size, full)
+    for (const region of regions) {
+      const crop = cropCanvas(loaded.canvas, region)
+      try {
+        const partial = await recognizeImage(crop, options)
+        if (partial.boxes.length) {
+          const translated = partial.boxes.map((box) => ({ ...box, x: box.x + region.x, y: box.y + region.y }))
+          detailBoxes = replaceBandBoxes(detailBoxes, translated, region.y, region.y + region.height)
+        }
+      } catch (error) {
+        if (options.signal?.aborted || (error instanceof DOMException && error.name === 'AbortError')) throw error
+        // 部分読み取りが失敗しても全画面の検出を残す。
+      } finally {
+        discardCanvas(crop)
+      }
     }
-
-    const extracted = extractDetail(detailBoxes, ocr.size)
-    const [shipped, local] = await Promise.all([loadShippedDictionary(), loadLocalIngredientFeatures()])
-    const dictionary = mergeIngredientDictionaries(shipped, local)
-    const withCandidates = applyIngredientCandidates(extracted, loaded.pixels, detailBoxes, dictionary)
+    const detail = detailBoxes === ocr.boxes
+      ? full
+      : fillMissingFields(full, extractDetail(detailBoxes, ocr.size))
+    const quantities = findIngredientQuantityBoxes(detailBoxes, ocr.size)
+    const { pixels } = loaded
+    const features = planIngredientCrops(ocr.size, quantities, detailBoxes).map((crop) => {
+      const region = crop && cropIngredientPixels(pixels, crop)
+      if (!region) return null
+      const vector = extractIngredientFeature(region)
+      return vector.some(Boolean) ? vector : null
+    })
+    const { matches, error } = await suggestIngredients(features)
+    options.signal?.throwIfAborted()
+    detail.ingredients.forEach((slot, i) => {
+      const match = matches[i]
+      if (match) {
+        slot.candidate = match.name
+        slot.candidateScore = match.score
+        slot.name = { ...slot.name, score: match.score, status: 'needs-review' }
+      }
+    })
     return {
       kind,
-      detail: withCandidates.detail,
-      features: withCandidates.features,
+      detail,
+      features,
+      dictionaryError: error,
       backend: ocr.backend,
-      elapsedMs,
-      width: loaded.pixels.width,
-      height: loaded.pixels.height,
+      elapsedMs: performance.now() - started,
+      width: pixels.width,
+      height: pixels.height,
     }
   } finally {
     discardLoadedImage(loaded)

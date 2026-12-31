@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
+import { runInNewContext } from 'node:vm'
 import { describe, expect, it } from 'vitest'
 
 describe('service worker template', () => {
@@ -31,6 +32,46 @@ describe('service worker template', () => {
     const source = await readFile(resolve('src/pwa/sw.template.js'), 'utf8')
     expect(source).toContain('function isContentHashedAsset(request)')
     expect(source).toContain('if (!isContentHashedAsset(request))')
+  })
+
+  it('keeps a previous empty dictionary out of the new shell and refreshes the current copy on explicit retry', async () => {
+    const path = '/pokesleep-party-builder/ocr/ingredient-features.json'
+    const origin = 'https://example.test'
+    const source = (await readFile(resolve('src/pwa/sw.template.js'), 'utf8'))
+      .replaceAll('__SHELL_CACHE__', 'pokesleep-shell-new')
+      .replaceAll('__SCOPE_PATH__', '/pokesleep-party-builder/')
+      .replaceAll('__SHELL_URLS__', JSON.stringify([path]))
+      .replaceAll('__OCR_URLS__', '[]')
+    const empty = Response.json({ ingredients: {} })
+    const fresh = Response.json({ ingredients: { sample: [[1]] } })
+    const oldCache = { match: async () => empty.clone() }
+    let current: Response | undefined
+    const newCache = {
+      match: async () => current?.clone(),
+      put: async (_key: Request, response: Response) => { current = response },
+    }
+    const handlers: Record<string, (event: unknown) => void> = {}
+    runInNewContext(source, {
+      URL,
+      self: {
+        location: { origin },
+        addEventListener: (type: string, listener: (event: unknown) => void) => { handlers[type] = listener },
+      },
+      caches: {
+        keys: async () => ['pokesleep-shell-old', 'pokesleep-shell-new'],
+        open: async (name: string) => name === 'pokesleep-shell-old' ? oldCache : newCache,
+      },
+      fetch: async () => fresh.clone(),
+    })
+    async function read(cache: RequestCache) {
+      const response = await new Promise<Response>((respondWith) =>
+        handlers.fetch({ request: new Request(origin + path, { cache }), respondWith }))
+      return Object.keys((await response.json()).ingredients)
+    }
+    expect(await read('default')).toEqual(['sample'])
+    current = empty
+    expect(await read('reload')).toEqual(['sample'])
+    expect(await read('default')).toEqual(['sample'])
   })
 
   it('routes previous hashed OCR chunks through the OCR cache', async () => {

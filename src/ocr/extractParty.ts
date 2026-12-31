@@ -23,7 +23,7 @@ function boxesInSlot(boxes: OcrBox[], size: ImageSize, index: number): OcrBox[] 
 }
 
 function pickLevel(boxes: OcrBox[]): OcrBox | null {
-  const candidates = boxes.filter((box) => isLevelToken(box.text) || parseLevel(box.text) != null)
+  const candidates = boxes.filter((box) => isLevelToken(box.text))
   if (candidates.length === 0) {
     return null
   }

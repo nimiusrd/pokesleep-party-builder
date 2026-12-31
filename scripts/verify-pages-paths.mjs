@@ -1,6 +1,8 @@
+import { deepStrictEqual } from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { readdir, readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
+import { buildIngredientDictionary } from './ingredient-dictionary.mjs'
 
 const port = 4179
 const origin = `http://127.0.0.1:${port}`
@@ -64,7 +66,8 @@ try {
   }
 
   await expectOk('/ocr/placeholder-dict.txt', 'placeholder-dictionary')
-  await expectOk('/ocr/ingredient-features.json', 'bg-diff-direction-hist-125')
+  const dictionary = JSON.parse(await expectOk('/ocr/ingredient-features.json'))
+  deepStrictEqual(dictionary, await buildIngredientDictionary(), 'Served OCR dictionary differs from validated source')
   await expectOk('/ocr/NOTICE.txt', 'SHA-256')
   await expectOk('/ocr/paddleocr-worker.js', 'worker-transport-request')
   await expectOk('/workers/asset-check.worker.js', 'asset-check-worker')
@@ -116,6 +119,9 @@ try {
   }
 
   const precache = JSON.parse(await expectOk('/precache-manifest.json', 'pokesleep-shell-'))
+  if (!precache.shell.includes('/pokesleep-party-builder/ocr/ingredient-features.json')) {
+    throw new Error('Ingredient dictionary is missing from the versioned shell')
+  }
   if (precache.scope !== '/pokesleep-party-builder/') {
     throw new Error('Precache manifest scope is not limited to the project path')
   }

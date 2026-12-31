@@ -29,6 +29,12 @@ function solidPixels(
 }
 
 describe('synthetic party extraction', () => {
+  it('does not read digits in a party nickname as a level', () => {
+    const result = extractParty([box('ポリゴン2', 10, 300)], { width: 800, height: 500 })
+    expect(result.slots[0].displayName.value).toBe('ポリゴン2')
+    expect(result.slots[0].level.value).toBeNull()
+  })
+
   it('keeps slot order and distinguishes empty slots from unread slots', () => {
     const size = { width: 1000, height: 2000 }
     const boxes = [
@@ -61,7 +67,7 @@ describe('synthetic detail extraction', () => {
   it('reads visible text, corrects unique dictionary hits, and leaves icon ingredients unconfirmed', () => {
     const size = { width: 1206, height: 2622 }
     const boxes = [
-      box('すずのすけ', 420, 280, 220, 40),
+      box('すずのすけ', 300, 420, 220, 40),
       box('Lv', 180, 420, 40),
       box('32', 230, 420, 50),
       box('SP', 180, 470, 40),
@@ -75,7 +81,8 @@ describe('synthetic detail extraction', () => {
       box('エナジーチャージS', 320, 1200, 220),
       box('Lv3', 560, 1200, 50),
       box('ゆめのかけナらボーナス', 180, 1500, 260),
-      box('きのみの数S', 180, 1580, 160),
+      box('きのみの数S', 720, 1500, 160),
+      box('Lv.25', 755, 1460),
     ]
 
     const result = extractDetail(boxes, size)
@@ -131,7 +138,7 @@ describe('synthetic detail extraction', () => {
     const result = extractDetail(
       [
         box('きのみの数S', 180, 1500, 160, 24, 0.4),
-        box('おてつだいボーナス', 180, 1580, 200, 24, 0.95),
+        box('おてつだいボーナス', 720, 1500, 200, 24, 0.95),
       ],
       size,
     )
@@ -145,7 +152,7 @@ describe('synthetic detail extraction', () => {
     const size = { width: 1206, height: 2622 }
     const boxes = [
       box('きのみの数5', 180, 1500, 160, 24, 0.92),
-      box('おてつだいボーナス', 180, 1580, 200, 24, 0.95),
+      box('おてつだいボーナス', 720, 1500, 200, 24, 0.95),
     ]
     expect(assignSubskillBoxesToSlots(boxes, size).map((item) => item?.text ?? null)).toEqual([
       'きのみの数5',
@@ -163,7 +170,7 @@ describe('synthetic detail extraction', () => {
 
   it('does not pack a later subskill into the first slot when the first box is missing', () => {
     const size = { width: 1206, height: 2622 }
-    const result = extractDetail([box('おてつだいボーナス', 180, 1580, 200, 24, 0.95)], size)
+    const result = extractDetail([box('Lv.25', 755, 1460), box('おてつだいボーナス', 720, 1500, 200, 24, 0.95)], size)
     expect(result.subskills[0].value).toBeNull()
     expect(result.subskills[1].value).toBe('おてつだいボーナス')
   })
@@ -178,7 +185,7 @@ describe('synthetic detail extraction', () => {
     ])
     expect(extractDetail(boxes, size).ingredients.map((slot) => slot.count.value)).toEqual([null, 1, 4])
     expect(planIngredientCrops(size, findIngredientQuantityBoxes(boxes, size)).map((crop) => crop?.slotIndex ?? null)).toEqual([
-      null,
+      0,
       1,
       2,
     ])
@@ -244,7 +251,7 @@ describe('synthetic detail extraction', () => {
 
   it('does not replace a free nickname with a species name', () => {
     const result = extractDetail(
-      [box('ピカチュウ', 400, 260, 180, 40), box('Lv12', 200, 420, 70)],
+      [box('ピカチュウ', 300, 420, 180, 40), box('Lv12', 200, 420, 70)],
       { width: 1206, height: 2622 },
     )
     expect(result.nickname.value).toBe('ピカチュウ')

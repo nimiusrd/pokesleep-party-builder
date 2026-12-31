@@ -1,5 +1,5 @@
-import { MAIN_SKILLS, NATURES, SPECIES, SUBSKILLS } from './dictionaries.ts'
-import { correctAgainstDictionary, suggestSpecies } from './correct.ts'
+import { NATURES, SUBSKILLS } from './dictionaries.ts'
+import { correctAgainstDictionary } from './correct.ts'
 import { correctMainSkill, isIdentifiedMainSkill } from './mainSkill.ts'
 import {
   numberField,
@@ -8,10 +8,17 @@ import {
   unreadNumber,
   unreadText,
 } from './fields.ts'
-import { boxCenter, clusterBoxesBySharedY, dedupeOverlappingBoxes, sameRow, sortReadingOrder } from './geometry.ts'
-import { isLevelToken, isSpToken, parseIngredientCount, parseLevel, parseSkillLevel, parseSp } from './numbers.ts'
+import { boxCenter, dedupeOverlappingBoxes, sameRow, sortReadingOrder } from './geometry.ts'
+import { parseIngredientCount, parseLevel, parseSkillLevel, parseSp } from './numbers.ts'
 import { looksLikeIconOnly, normalizeOcrText } from './normalize.ts'
+import master from '../data/pokemon-master.json'
+import { detailAnchors, readHeader, readMainSkill } from './detailText.ts'
+import { findIngredientQuantityBoxes } from './ingredientLayout.ts'
+import { assignSubskillBoxesToSlots, subskillBoxes } from './subskillLayout.ts'
 import type { DetailExtraction, ExtractedNumber, ExtractedText, ImageSize, IngredientDraft, OcrBox } from './types.ts'
+
+export { findIngredientQuantityBoxes, assignQuantityBoxesToSlots } from './ingredientLayout.ts'
+export { assignSubskillBoxesToSlots } from './subskillLayout.ts'
 
 function correctedText(
   box: OcrBox | null,
@@ -79,25 +86,6 @@ function findByDictionary(boxes: OcrBox[], dictionary: readonly string[]): OcrBo
   return null
 }
 
-function findMainSkillBox(boxes: OcrBox[]): OcrBox | null {
-  const labeled = findLabeledValue(boxes, ['メインスキル'])
-  if (labeled) {
-    return labeled
-  }
-
-  const ordered = sortReadingOrder(boxes)
-  for (const box of ordered) {
-    if (isIdentifiedMainSkill(box.text)) {
-      return box
-    }
-    const correction = correctMainSkill(box.text, { allowExtraChar: true })
-    if (correction.corrected || isIdentifiedMainSkill(correction.value)) {
-      return box
-    }
-  }
-  return findByDictionary(boxes, MAIN_SKILLS)
-}
-
 function correctedMainSkill(box: OcrBox | null): ExtractedText {
   if (!box) {
     return unreadText()
@@ -112,105 +100,6 @@ function correctedMainSkill(box: OcrBox | null): ExtractedText {
       ? reviewIfLowScore(box.score, 'ok')
       : 'needs-review'
   return textField(box.text, correction.value, status, box.score)
-}
-
-function findName(boxes: OcrBox[], size: ImageSize): OcrBox | null {
-  const topBoxes = sortReadingOrder(boxes).filter((box) => boxCenter(box).y < size.height * 0.28)
-  const candidates = topBoxes.filter((box) => {
-    const text = normalizeOcrText(box.text)
-    return text !== '' && !looksLikeIconOnly(text) && !isLevelToken(box.text) && !isSpToken(box.text)
-  })
-  return candidates[0] ?? null
-}
-
-function findLevel(boxes: OcrBox[]): OcrBox | null {
-  const labeled = findLabeledValue(boxes, ['Lv', 'LV', 'レベル'])
-  if (labeled && parseLevel(labeled.text) != null) {
-    return labeled
-  }
-  return (
-    sortReadingOrder(boxes).find((box) => isLevelToken(box.text) && parseLevel(box.text) != null) ??
-    labeled
-  )
-}
-
-function findSp(boxes: OcrBox[]): OcrBox | null {
-  return (
-    findLabeledValue(boxes, ['SP']) ??
-    sortReadingOrder(boxes).find((box) => /^SP/i.test(normalizeOcrText(box.text)) && parseSp(box.text) != null) ??
-    null
-  )
-}
-
-function findMainSkillLevel(boxes: OcrBox[], skillBox: OcrBox | null): ExtractedNumber {
-  if (!skillBox) {
-    return unreadNumber()
-  }
-  const neighbor = boxes.find(
-    (box) => box !== skillBox && sameRow(box, skillBox) && parseSkillLevel(box.text) != null,
-  )
-  if (!neighbor) {
-    const embedded = parseSkillLevel(skillBox.text)
-    if (embedded != null && /[0-9]/.test(skillBox.text)) {
-      return numberField(skillBox.text, embedded, 'ok', skillBox.score)
-    }
-    return unreadNumber()
-  }
-  const value = parseSkillLevel(neighbor.text)
-  return numberField(
-    neighbor.text,
-    value,
-    value == null ? 'needs-review' : reviewIfLowScore(neighbor.score, 'ok'),
-    neighbor.score,
-  )
-}
-
-export function findIngredientQuantityBoxes(boxes: OcrBox[], size: ImageSize): Array<OcrBox | null> {
-  const quantityBoxes = dedupeOverlappingBoxes(boxes).filter((box) => {
-    const count = parseIngredientCount(box.text)
-    const text = box.text.normalize('NFKC').replace(/\s+/g, '')
-    const looksLikeQuantity = /^[x×]?[\dlL]{1,2}$/.test(text)
-    return count != null && looksLikeQuantity && boxCenter(box).y > size.height * 0.25 && boxCenter(box).y < size.height * 0.75
-  })
-
-  if (quantityBoxes.length === 0) {
-    return [null, null, null]
-  }
-
-  const rows = clusterBoxesBySharedY(quantityBoxes)
-  const bestRow = [...rows].sort((left, right) => right.length - left.length)[0] ?? []
-  return assignQuantityBoxesToSlots(bestRow, size)
-}
-
-const INGREDIENT_SLOT_CENTERS_X = [594, 792, 990]
-const REFERENCE_DETAIL_WIDTH = 1206
-
-export function assignQuantityBoxesToSlots(
-  boxes: OcrBox[],
-  size: ImageSize,
-): [OcrBox | null, OcrBox | null, OcrBox | null] {
-  const slots: [OcrBox | null, OcrBox | null, OcrBox | null] = [null, null, null]
-  const scaleX = size.width / REFERENCE_DETAIL_WIDTH
-
-  for (const box of boxes) {
-    const centerX = boxCenter(box).x
-    let bestSlot = 0
-    let bestDistance = Number.POSITIVE_INFINITY
-    for (let slotIndex = 0; slotIndex < 3; slotIndex += 1) {
-      const distance = Math.abs(centerX - INGREDIENT_SLOT_CENTERS_X[slotIndex] * scaleX)
-      if (distance < bestDistance) {
-        bestDistance = distance
-        bestSlot = slotIndex
-      }
-    }
-
-    const current = slots[bestSlot]
-    if (current == null || box.score > current.score) {
-      slots[bestSlot] = box
-    }
-  }
-
-  return slots
 }
 
 function extractIngredient(quantityBox: OcrBox | null): IngredientDraft {
@@ -237,150 +126,37 @@ function extractIngredient(quantityBox: OcrBox | null): IngredientDraft {
   }
 }
 
-function isKnownSubskill(value: string | null): boolean {
-  if (value == null) {
-    return false
-  }
-  return SUBSKILLS.some((entry) => entry === value)
+function numeric(box: OcrBox | null, parse: (raw: string) => number | null): ExtractedNumber {
+  if (!box) return unreadNumber()
+  const value = parse(box.text)
+  return numberField(box.text, value, value == null ? 'needs-review' : reviewIfLowScore(box.score, 'ok'), box.score)
 }
 
-const SUBSKILL_SLOT_CENTERS_Y = [1512, 1592, 1672, 1752, 1832]
-const REFERENCE_DETAIL_HEIGHT = 2622
-const SUBSKILL_BAND_TOP_RATIO = 0.52
-const SUBSKILL_BAND_BOTTOM_RATIO = 0.8
-
-function isSubskillLabel(text: string): boolean {
-  const normalized = normalizeOcrText(text)
-  return (
-    normalized === 'サブスキル' ||
-    normalized.startsWith('サブスキル') ||
-    normalized === 'メインスキル' ||
-    normalized.startsWith('メインスキル') ||
-    normalized === '性格' ||
-    normalized.startsWith('性格')
-  )
-}
-
-function isSubskillCandidate(box: OcrBox, size: ImageSize): boolean {
-  const field = correctedText(box, SUBSKILLS, { allowExtraChar: true })
-  if (isKnownSubskill(field.value) || field.status === 'corrected') {
-    return true
-  }
-
-  const centerY = boxCenter(box).y
-  if (centerY < size.height * SUBSKILL_BAND_TOP_RATIO || centerY > size.height * SUBSKILL_BAND_BOTTOM_RATIO) {
-    return false
-  }
-  if (looksLikeIconOnly(box.text) || isSubskillLabel(box.text) || isLevelToken(box.text) || isSpToken(box.text)) {
-    return false
-  }
-  if (parseIngredientCount(box.text) != null && /^[x×]?[\dlL]{1,2}$/.test(box.text.normalize('NFKC').replace(/\s+/g, ''))) {
-    return false
-  }
-  return normalizeOcrText(box.text).length >= 2
-}
-
-export function assignSubskillBoxesToSlots(
-  boxes: OcrBox[],
-  size: ImageSize,
-): [OcrBox | null, OcrBox | null, OcrBox | null, OcrBox | null, OcrBox | null] {
-  const slots: [OcrBox | null, OcrBox | null, OcrBox | null, OcrBox | null, OcrBox | null] = [
-    null,
-    null,
-    null,
-    null,
-    null,
-  ]
-  const scaleY = size.height / REFERENCE_DETAIL_HEIGHT
-
-  for (const box of boxes) {
-    const centerY = boxCenter(box).y
-    let bestSlot = 0
-    let bestDistance = Number.POSITIVE_INFINITY
-    for (let slotIndex = 0; slotIndex < 5; slotIndex += 1) {
-      const distance = Math.abs(centerY - SUBSKILL_SLOT_CENTERS_Y[slotIndex] * scaleY)
-      if (distance < bestDistance) {
-        bestDistance = distance
-        bestSlot = slotIndex
-      }
-    }
-
-    const current = slots[bestSlot]
-    if (current == null || box.score > current.score) {
-      slots[bestSlot] = box
-    }
-  }
-
-  return slots
-}
-
-function extractSubskills(boxes: OcrBox[], size: ImageSize): DetailExtraction['subskills'] {
-  const candidates = dedupeOverlappingBoxes(boxes).filter((box) => isSubskillCandidate(box, size))
-  const assigned = assignSubskillBoxesToSlots(candidates, size)
-
-  return assigned.map((box) => {
-    if (!box) {
-      return unreadText()
-    }
-    const field = correctedText(box, SUBSKILLS, { allowExtraChar: true })
-    if (isKnownSubskill(field.value) || field.status === 'corrected') {
-      return field
-    }
-    return textField(box.text, field.value, 'needs-review', box.score)
-  }) as DetailExtraction['subskills']
-}
-
-export function extractDetail(boxes: OcrBox[], size: ImageSize): DetailExtraction {
-  const nameBox = findName(boxes, size)
-  const nickname = nameBox
-    ? textField(
-        nameBox.text,
-        normalizeOcrText(nameBox.text),
-        looksLikeIconOnly(nameBox.text) ? 'needs-review' : reviewIfLowScore(nameBox.score, 'ok'),
-        nameBox.score,
-      )
-    : unreadText()
-
-  const speciesGuess = nickname.value ? suggestSpecies(nickname.value, SPECIES) : null
-  const levelBox = findLevel(boxes)
-  const spBox = findSp(boxes)
-  const natureBox = findLabeledValue(boxes, ['性格']) ?? findByDictionary(boxes, NATURES)
-  const skillBox = findMainSkillBox(boxes)
+export function extractDetail(input: OcrBox[], size: ImageSize): DetailExtraction {
+  const boxes = dedupeOverlappingBoxes(input)
+  const anchors = detailAnchors(boxes)
+  const { level, name, points } = readHeader(boxes, anchors)
+  const { skill, level: skillLevel } = readMainSkill(boxes, anchors)
+  const { candidates, labels } = subskillBoxes(boxes, skill ?? anchors.heading ?? null, anchors.status)
+  const slots = assignSubskillBoxesToSlots(candidates, size, labels, anchors.status)
   const quantities = findIngredientQuantityBoxes(boxes, size)
-
-  const levelValue = parseLevel(levelBox?.text ?? null)
-  const spValue = parseSp(spBox?.text ?? null)
+  const natureBoxes = anchors.status ? boxes.filter((box) => box.y > anchors.status!.y) : boxes
+  const nature = findLabeledValue(natureBoxes, ['性格', 'せいかく']) ?? findByDictionary(natureBoxes, NATURES)
+  const nickname = name
+    ? textField(name.text, name.text.trim(), looksLikeIconOnly(name.text) ? 'needs-review' : reviewIfLowScore(name.score, 'ok'), name.score)
+    : unreadText()
+  const species = master.pokemon.find((entry) => entry.species === nickname.value)?.species
 
   return {
     kind: 'detail',
     nickname,
-    speciesHint: speciesGuess
-      ? textField(nickname.raw, speciesGuess, 'needs-review', nickname.score)
-      : unreadText(),
-    level: levelBox
-      ? numberField(
-          levelBox.text,
-          levelValue,
-          levelValue == null ? 'needs-review' : reviewIfLowScore(levelBox.score, 'ok'),
-          levelBox.score,
-        )
-      : unreadNumber(),
-    sp: spBox
-      ? numberField(
-          spBox.text,
-          spValue,
-          spValue == null ? 'needs-review' : reviewIfLowScore(spBox.score, 'ok'),
-          spBox.score,
-        )
-      : unreadNumber(),
-    nature: correctedText(natureBox, NATURES, { ignoreDakuten: true }),
-    mainSkill: correctedMainSkill(skillBox),
-    mainSkillLevel: findMainSkillLevel(boxes, skillBox),
-    ingredients: [
-      extractIngredient(quantities[0]),
-      extractIngredient(quantities[1]),
-      extractIngredient(quantities[2]),
-    ],
-    subskills: extractSubskills(boxes, size),
+    speciesHint: species ? textField(nickname.raw, species, 'needs-review', nickname.score) : unreadText(),
+    level: numeric(level, parseLevel),
+    sp: numeric(points, parseSp),
+    nature: correctedText(nature, NATURES, { ignoreDakuten: true }),
+    mainSkill: correctedMainSkill(skill),
+    mainSkillLevel: numeric(skillLevel, parseSkillLevel),
+    ingredients: quantities.map(extractIngredient) as DetailExtraction['ingredients'],
+    subskills: slots.map((box) => correctedText(box, SUBSKILLS, { allowExtraChar: true })) as DetailExtraction['subskills'],
   }
 }

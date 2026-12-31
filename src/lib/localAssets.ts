@@ -1,4 +1,5 @@
-import { ocrDictionaryPath, publicWorkerPath } from './assetPaths.ts'
+import { loadShippedDictionary } from '../ocr/ingredientDictionary.ts'
+import { publicWorkerPath } from './assetPaths.ts'
 
 export type AssetCheckResult = {
   dictionaryOk: boolean
@@ -31,12 +32,7 @@ function pingWorker(worker: Worker): Promise<boolean> {
 }
 
 export async function verifyLocalAssetPaths(): Promise<AssetCheckResult> {
-  const dictionaryResponse = await fetch(ocrDictionaryPath())
-  if (!dictionaryResponse.ok) {
-    throw new Error(`OCR辞書プレースホルダーを取得できませんでした (${dictionaryResponse.status})`)
-  }
-
-  const dictionaryText = await dictionaryResponse.text()
+  const dictionary = await loadShippedDictionary()
   const publicWorker = new Worker(publicWorkerPath())
   const bundledWorker = new Worker(
     new URL('../workers/asset-check.worker.ts', import.meta.url),
@@ -49,8 +45,8 @@ export async function verifyLocalAssetPaths(): Promise<AssetCheckResult> {
   ])
 
   return {
-    dictionaryOk: dictionaryText.includes('bg-diff-direction-hist-125'),
-    dictionaryPreview: dictionaryText.trim().split('\n').at(-1) ?? '',
+    dictionaryOk: true,
+    dictionaryPreview: `食材 ${Object.keys(dictionary.ingredients).length}種類`,
     publicWorkerOk,
     bundledWorkerOk,
   }

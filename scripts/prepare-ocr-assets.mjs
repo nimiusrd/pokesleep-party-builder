@@ -4,6 +4,7 @@ import { copyFile, mkdir, readFile, stat, writeFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import { fileURLToPath } from 'node:url'
+import { buildIngredientDictionary } from './ingredient-dictionary.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const manifest = JSON.parse(await readFile(resolve(root, 'ocr-assets.manifest.json'), 'utf8'))
@@ -80,7 +81,7 @@ async function writeNotice() {
   const notice = `端末内OCRで使う第三者資産
 
 このディレクトリのモデル、Worker、WASM は取り込み時に同一オリジンから読み込みます。
-入力画像はこれらのファイル取得以外の目的では送信しません。
+入力画像と読み取り結果は送信しません。
 
 SDK
 - 名前: ${manifest.sdk.name}
@@ -115,34 +116,22 @@ MIT License の本文は各パッケージの配布物に含まれます。
 
 食材候補辞書
 - ファイル: ingredient-features.json
+- 原本: pokesleep-party-builder の src/data/ingredient-features.json（配信用に形式変換）
+- 再配布時はリポジトリの MIT License の著作権表示と許諾文を保持してください。
 - 内容: 背景色との差の方向を集計した125次元ヒストグラムのみ
 - ゲーム画像、縮小画像、画素座標は含めません。
+
+${await readFile(resolve(root, 'LICENSE'), 'utf8')}
 `
   await mkdir(resolve(root, 'public/ocr'), { recursive: true })
   await writeFile(resolve(root, 'public', manifest.publicPaths.notice), notice)
 }
 
-async function ensureIngredientDictionary() {
+async function writeIngredientDictionary() {
   const destination = resolve(root, 'public', manifest.publicPaths.ingredientDictionary)
-  if (await fileExists(destination)) {
-    return
-  }
+  const dictionary = await buildIngredientDictionary()
   await mkdir(dirname(destination), { recursive: true })
-  await writeFile(
-    destination,
-    `${JSON.stringify(
-      {
-        version: 1,
-        feature: 'bg-diff-direction-hist-125',
-        background: [255, 252, 231],
-        threshold: 0.985,
-        binsPerChannel: 5,
-        ingredients: {},
-      },
-      null,
-      2,
-    )}\n`,
-  )
+  await writeFile(destination, `${JSON.stringify(dictionary)}\n`)
 }
 
 for (const model of manifest.models) {
@@ -151,5 +140,5 @@ for (const model of manifest.models) {
 await copyOrtRuntime()
 await copyWorker()
 await writeNotice()
-await ensureIngredientDictionary()
+await writeIngredientDictionary()
 console.log('OCR assets are ready under public/ocr')
