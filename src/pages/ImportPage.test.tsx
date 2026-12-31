@@ -786,6 +786,24 @@ describe('Import page', () => {
     expect(screen.getByLabelText('メインスキル')).toHaveValue('料理パワーアップS')
   })
 
+  it('keeps a pending species as a name hint and does not propose a fixed value for a changeable skill', async () => {
+    const user = userEvent.setup()
+    recognizeScreenshot.mockResolvedValue(detailResult(detailExtraction({
+      nickname: { raw: 'タツベイ', value: 'タツベイ', status: 'ok', score: 1 },
+      mainSkill: { raw: '食材ゲットS', value: '食材ゲットS', status: 'ok', score: 1 },
+    })))
+    renderImport()
+    await user.click(screen.getByRole('radio', { name: '個体詳細' }))
+    await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), new File(['test'], 'detail.png', { type: 'image/png' }))
+    expect(await screen.findByText(/表示名は辞書の種族名と一致/)).toBeInTheDocument()
+    expect(screen.getByLabelText('種族')).toHaveValue('')
+    await user.type(screen.getByLabelText('種族'), 'ピッピ')
+    expect(screen.getByText(/変更可能なスキル/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '候補「ゆびをふる」を使う' })).not.toBeInTheDocument()
+    expect(screen.getByLabelText('表示名')).toHaveValue('タツベイ')
+    expect(screen.getByLabelText('メインスキル')).toHaveValue('食材ゲットS')
+  })
+
   it('suggests both forms before entry, keeps the name and only saves a selected form', async () => {
     const user = userEvent.setup()
     const existing = await seedIndividual({ nickname: 'ウパー', species: 'ピカチュウ' })

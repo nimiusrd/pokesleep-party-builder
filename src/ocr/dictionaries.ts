@@ -1,3 +1,5 @@
+import observations from '../data/main-skill-observations.json' with { type: 'json' }
+
 export const NATURES = [
   'がんばりや',
   'さみしがり',
@@ -171,7 +173,7 @@ export const INGREDIENTS = [
   'つやつやアボカド',
 ] as const
 
-export const SPECIES = [
+const SPECIES_NAMES = [
   'フシギダネ',
   'フシギソウ',
   'フシギバナ',
@@ -576,6 +578,9 @@ export const SPECIES = [
   'ジラーチ',
   'デオキシス',
 ] as const
+
+// 種族登録待ちの観測も、表示名との完全一致を知らせる候補にだけ使う。
+export const SPECIES = [...new Set([...SPECIES_NAMES, ...observations.map((row) => row.species)])]
 
 export const DETAIL_LABELS = [
   '性格',

@@ -38,7 +38,7 @@ describe('species and form suggestions', () => {
     }
   })
 
-  it('does not mix a count with a different ingredient option or treat unverified skills as contradictions', () => {
+  it('matches ingredient pairs independently of changeable skills and customizable slots', () => {
     const choices = suggestSpeciesForms({
       ...wooper, ingredients: [wooper.ingredients[0], { name: 'ほっこりポテト', count: 5 }],
     })
@@ -47,7 +47,8 @@ describe('species and form suggestions', () => {
     const changeable = suggestSpeciesForms({ ...empty, displayName: 'リザードン', mainSkill: 'ゆびをふる' })
     expect(changeable.find((c) => c.sameName)?.conflicts).toEqual([])
     const customizable = suggestSpeciesForms({ ...wooper, displayName: 'ダークライ' })
-    expect(customizable.find((c) => c.sameName)?.conflicts).toEqual([])
+    // 食材はカスタマイズ可能だが、マスターに反映済みのメインスキルとは矛盾する。
+    expect(customizable.find((c) => c.sameName)?.conflicts).toEqual(['メインスキルが不一致'])
   })
 
   it('retains all species sharing a skill and leaves unsupported observations undecided', () => {

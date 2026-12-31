@@ -683,7 +683,6 @@ export function ImportPage() {
   }
 
   const selected = detailForm && selectedSpecies(detailForm.species, detailForm.form)
-  const suggestedSkill = selected?.mainSkill
   const skillMatch = detailForm && matchMainSkillAgainstMaster({
     ocrRaw: detailForm.ocrMainSkillRaw,
     ocrValue: detailForm.mainSkill,
@@ -691,6 +690,8 @@ export function ImportPage() {
     form: detailForm.form,
     nickname: detailForm.nickname,
   })
+
+  const suggestedSkill = skillMatch?.reason === 'changeable' ? null : selected?.mainSkill
 
   const detailMatches = useMemo(
     () => (detailForm ? similarIndividuals(individuals, detailForm.nickname, detailForm.level) : []),

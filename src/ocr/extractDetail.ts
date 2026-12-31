@@ -1,4 +1,4 @@
-import { NATURES, SUBSKILLS } from './dictionaries.ts'
+import { NATURES, SPECIES, SUBSKILLS } from './dictionaries.ts'
 import { correctAgainstDictionary } from './correct.ts'
 import { correctMainSkill, isIdentifiedMainSkill } from './mainSkill.ts'
 import {
@@ -11,7 +11,6 @@ import {
 import { boxCenter, dedupeOverlappingBoxes, sameRow, sortReadingOrder } from './geometry.ts'
 import { parseIngredientCount, parseLevel, parseSkillLevel, parseSp } from './numbers.ts'
 import { looksLikeIconOnly, normalizeOcrText } from './normalize.ts'
-import master from '../data/pokemon-master.json'
 import { detailAnchors, readHeader, readMainSkill } from './detailText.ts'
 import { findIngredientQuantityBoxes } from './ingredientLayout.ts'
 import { assignSubskillBoxesToSlots, subskillBoxes } from './subskillLayout.ts'
@@ -145,7 +144,7 @@ export function extractDetail(input: OcrBox[], size: ImageSize): DetailExtractio
   const nickname = name
     ? textField(name.text, name.text.trim(), looksLikeIconOnly(name.text) ? 'needs-review' : reviewIfLowScore(name.score, 'ok'), name.score)
     : unreadText()
-  const species = master.pokemon.find((entry) => entry.species === nickname.value)?.species
+  const species = SPECIES.find((entry) => entry === nickname.value)
 
   return {
     kind: 'detail',

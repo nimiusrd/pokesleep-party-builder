@@ -88,8 +88,8 @@ describe('trained evaluation', () => {
     expect(evolved.type).toBe('かくとう')
     expect(evolved.specialty).toBe('食材')
     expect(evolved.nature).toBe('ようき')
-    expect(evolved.mainSkill).toBeNull()
-    expect(evolved.notes.some((note) => note.includes('メインスキルはマスターで未確認'))).toBe(true)
+    expect(evolved.mainSkill).toBe('エナジーチャージM')
+    expect(evolved.notes.some((note) => note.includes('メインスキルはマスターで未確認'))).toBe(false)
     expect(evolved.ingredients.map((slot) => slot.name)).toEqual([
       'ワカクサ大豆',
       'ふといながねぎ',
@@ -177,7 +177,7 @@ describe('trained evaluation', () => {
     expect(regularEval.type).toBe('みず')
     expect(paldeaEval.assumedSpecies).toBe('ドオー')
     expect(paldeaEval.type).toBe('どく')
-    expect(paldeaEval.mainSkill).toBeNull()
+    expect(paldeaEval.mainSkill).toBe('げんきチャージS')
   })
 
   it('does not treat missing evolution records as a final evolution', () => {

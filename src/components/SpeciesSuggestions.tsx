@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { SPECIES } from '../ocr/dictionaries.ts'
 import { suggestSpeciesForms, type SpeciesEvidence } from '../ocr/suggestSpecies.ts'
 
 type Props = {
@@ -11,6 +12,7 @@ type Props = {
 export function SpeciesSuggestions({ evidence, onSelect, species, form }: Props) {
   const [limit, setLimit] = useState(3)
   const candidates = suggestSpeciesForms(evidence)
+  const nameOnly = SPECIES.includes(evidence.displayName.trim()) && !candidates.some((item) => item.sameName)
   const visible = candidates.filter(({ sameName, entry }, index) =>
     index < limit || sameName || (entry.species === species && (entry.form ?? '') === form))
   return (
@@ -20,6 +22,9 @@ export function SpeciesSuggestions({ evidence, onSelect, species, form }: Props)
         {candidates.length ? '読み取りと手入力に基づく候補です。選択しても表示名は変わりません。' :
           '該当する候補がありません。種族を手入力するか、空欄で保留できます。'}
       </p>
+      {nameOnly && (
+        <p className="hint">表示名は辞書の種族名と一致します。公開マスターには未登録のため、種族は手入力してください。</p>
+      )}
       {visible.map(({ entry, matches, conflicts }) => {
         const label = `${entry.species}（${entry.form ?? '通常'}）`
         const selected = entry.species === species && (entry.form ?? '') === form

@@ -1,9 +1,9 @@
 /// <reference types="node" />
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, onTestFinished } from 'vitest'
 import observations from './main-skill-observations.json'
 import master from './pokemon-master.json'
 import {
@@ -52,12 +52,9 @@ describe('main skill reconciliation', () => {
 
   it('does not fail published data solely because skills are unverified or pending registration', () => {
     const report = reconcileMainSkills(master as MasterSkillDocument, observations as MainSkillObservation[])
-    const issues = mainSkillIntegrityIssues(report)
-    expect(issues.filter((issue) => issue.kind !== 'unapplied')).toEqual([])
-    expect(report.unverified.length + report.pending.length).toBeGreaterThanOrEqual(0)
-    expect(validatePublishedData(loadPublishedData()), formatValidationIssues(validatePublishedData(loadPublishedData()))).toEqual(
-      [],
-    )
+    expect(mainSkillIntegrityIssues(report)).toEqual([])
+    const issues = validatePublishedData(loadPublishedData())
+    expect(issues, formatValidationIssues(issues)).toEqual([])
   })
 
   it('does not treat a matching observation as confirmed without in-game skill evidence', () => {
@@ -216,65 +213,86 @@ describe('main skill reconciliation', () => {
     expect(synthetic.pokemon.find((row) => row.form === 'ちいさいサイズ')?.mainSkill).toBeNull()
     expect(synthetic.pokemon.find((row) => row.form === 'おおきいサイズ')?.mainSkill).toBeNull()
   })
+})
 
-  it('applies a pending observation after the species is added in synthetic convert-master input', () => {
-    const pending = observations.find(
-      (row) => !master.pokemon.some((pokemon) => pokemon.species === row.species && pokemon.form === row.form),
-    )
-    expect(pending).toBeDefined()
+describe('master conversion', () => {
+  // #18 の調査対象。登録済みになった後も、同じ種族・すがたの観測が反映されることを検査する。
+  const species = [
+    'ナックラー', 'ビブラーバ', 'フライゴン', 'タツベイ', 'コモルー', 'ボーマンダ', 'イシズマイ', 'イワパレス',
+    'カヌチャン', 'ナカヌチャン', 'デカヌチャン', 'チゴラス', 'ガチゴラス',
+    'ナエトル', 'ハヤシガメ', 'ドダイトス', 'ヒコザル', 'モウカザル', 'ゴウカザル',
+    'ポッチャマ', 'ポッタイシ', 'エンペルト', 'モンメン', 'エルフーン', 'サンド', 'サンドパン',
+    'ムウマ', 'ムウマージ', 'タマゲタケ', 'モロバレル', 'オンバット', 'オンバーン',
+    'アブリー', 'アブリボン', 'ユキハミ', 'モスノウ', 'アルクジラ', 'ハルクジラ',
+    'ミュウツー', 'ミュウ', 'ラティアス', 'ラティオス', 'ツボツボ', 'ミカルゲ', 'ルチャブル', 'トゲデマル', 'ジジーロン',
+  ]
+  const forms = [
+    ['ガーディ', 'ヒスイ', '0058-hisui'],
+    ['ウインディ', 'ヒスイ', '0059-hisui'],
+    ['ピカチュウ', 'キャプテン', '0025-captain'],
+    ['タマザラシ', 'ホリデー', '0363-holiday'],
+    ['リオル', 'ホリデー', '0447-holiday'],
+  ]
 
+  function convert(ingredientOwner = 'フシギダネ') {
     const dir = mkdtempSync(join(tmpdir(), 'convert-master-'))
-    const outDir = mkdtempSync(join(tmpdir(), 'convert-master-out-'))
-    writeFileSync(
-      join(dir, 'pokemons.json'),
-      JSON.stringify([
-        {
-          id: 1,
-          pokedexNumber: 1,
-          name: 'フシギダネ',
-          helpType: '食材',
-          type: 'くさ',
-        },
-        {
-          id: 2,
-          pokedexNumber: 2,
-          name: pending!.species,
-          helpType: 'きのみ',
-          type: 'ドラゴン',
-        },
-      ]),
-    )
-    writeFileSync(join(dir, 'ingredients.json'), JSON.stringify([{ id: 1, name: 'あまいミツ' }]))
-    writeFileSync(
-      join(dir, 'pokemon-specialties.json'),
-      JSON.stringify([
-        { pokemonId: 1, slot: 1, unlockLevel: 1, ingredientId: 1, quantity: 1 },
-        { pokemonId: 2, slot: 1, unlockLevel: 1, ingredientId: 1, quantity: 1 },
-      ]),
-    )
-    writeFileSync(
-      join(dir, 'pokemon-evolutions.json'),
-      JSON.stringify([{ fromPokemonId: 1, toPokemonId: 2 }]),
-    )
-    const observationsPath = join(dir, 'observations.json')
-    writeFileSync(observationsPath, JSON.stringify([pending]))
-
+    onTestFinished(() => rmSync(dir, { recursive: true, force: true }))
+    const output = join(dir, 'output')
+    mkdirSync(output)
+    const write = (file: string, data: unknown) => writeFileSync(join(dir, file), JSON.stringify(data))
+    // 未登録種の番号・タイプ・とくいはテスト用の仮値。実際の原本には依存しない。
+    const names = [
+      { name: 'フシギダネ', pokedexNumber: 1 },
+      { name: 'フシギソウ', pokedexNumber: 2 },
+      { name: 'ダークライ', pokedexNumber: 491 },
+      ...species.map((name, index) => ({ name, pokedexNumber: 8000 + index })),
+      ...forms.flatMap(([name, form, id]) => {
+        const pokedexNumber = Number(id.slice(0, 4))
+        const formName = name === 'ガーディ' ? 'ガーディ(ヒスイのすがた)' : `${name}（${form}）`
+        return [{ name, pokedexNumber }, { name: formName, pokedexNumber }]
+      }),
+    ]
+    const rows = names.map((entry, index) => ({ ...entry, id: index + 1, type: '仮', helpType: '仮' }))
+    write('pokemons.json', rows)
+    write('ingredients.json', [{ id: 1, name: 'あまいミツ' }])
+    const pokemonId = rows.find((entry) => entry.name === ingredientOwner)!.id
+    write('pokemon-specialties.json', [{ pokemonId, slot: 1, unlockLevel: 1, ingredientId: 1, quantity: 1 }])
+    write('pokemon-evolutions.json', [{ fromPokemonId: 1, toPokemonId: 2 }])
     const result = spawnSync(
       process.execPath,
-      [
-        'scripts/convert-master.mjs',
-        dir,
-        '2026-12-30',
-        '--verified',
-        `--out=${outDir}`,
-        `--observations=${observationsPath}`,
-      ],
+      ['scripts/convert-master.mjs', dir, '2026-12-31', '--verified', `--out=${output}`],
       { encoding: 'utf8' },
     )
+    return { result, output }
+  }
+
+  it('applies each observed screen name and date to the right synthetic row, including regional forms', () => {
+    const { result, output } = convert()
     expect(result.status, result.stderr || result.stdout).toBe(0)
-    const generated = JSON.parse(readFileSync(join(outDir, 'pokemon-master.json'), 'utf8')) as MasterSkillDocument
-    const added = generated.pokemon.find((row) => row.species === pending!.species && row.form === pending!.form)
-    expect(added?.mainSkill).toBe(pending!.mainSkill)
-    expect(added?.verifiedBy?.mainSkill).toEqual(['screen-2026-12-30'])
+    const generated = JSON.parse(readFileSync(join(output, 'pokemon-master.json'), 'utf8')) as MasterSkillDocument
+    const evolutions = JSON.parse(readFileSync(join(output, 'pokemon-evolutions.json'), 'utf8'))
+    const issues = validatePublishedData({ ...loadPublishedData(), master: generated, evolutions })
+    expect(issues, formatValidationIssues(issues)).toEqual([])
+
+    function check(name: string, form: string | null, id: string) {
+      const observation = observations.find((row) => row.species === name && row.form === form)
+      expect(observation, name).toBeDefined()
+      const row = generated.pokemon.find((entry) => entry.id === id)
+      expect(row, id).toMatchObject({
+        species: name, form, mainSkill: observation!.mainSkill,
+        verifiedBy: { mainSkill: [`screen-${observation!.checkedOn}`] },
+      })
+    }
+    species.forEach((name, index) => check(name, null, String(8000 + index)))
+    for (const [name, form, id] of forms) {
+      check(name, form, id)
+      check(name, null, id.slice(0, 4))
+    }
+  })
+
+  it.each(['ミュウ', 'ダークライ'])('rejects fixed ingredient quantities for %s', (name) => {
+    const { result } = convert(name)
+    expect(result.status).not.toBe(0)
+    expect(result.stderr).toContain('カスタマイズ可能な食材枠')
   })
 })

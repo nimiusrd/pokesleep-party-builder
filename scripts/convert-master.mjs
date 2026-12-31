@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import formIds from './master-forms.json' with { type: 'json' }
 
 const args = process.argv.slice(2)
 const flags = new Set(args.filter((arg) => arg.startsWith('--')))
@@ -24,10 +25,7 @@ function label(value) {
   assert(typeof value === 'string' && /^[ぁ-んァ-ヶー一-龠々Ａ-ＺA-Z0-9（）()・]+$/u.test(value), '表示名を確認してください')
   return value
 }
-const forms = new Map([
-  ['ホリデー', 'holiday'], ['ハロウィン', 'halloween'], ['アローラ', 'alola'],
-  ['パルデア', 'paldea'], ['ローなすがた', 'low-key'], ['ハイなすがた', 'amped'],
-])
+const forms = new Map(Object.entries(formIds))
 const key = 'manual-' + date
 const evidence = [key]
 const metadata = {
@@ -42,12 +40,14 @@ const metadata = {
 
 const byId = new Map()
 for (const x of read('pokemons.json')) {
-  const name = label(x.name).replace(/^パルデアウパー$/, 'ウパー（パルデア）')
+  const name = label(x.name)
+    .replace(/^パルデアウパー$/, 'ウパー（パルデア）')
+    .replace(/^([^()]+)\(([^()]+)\)$/, '$1（$2）')
   assert(!name.includes('ナイトキャップ'))
   const match = /^([^（）]+)(?:（([^（）]+)）)?$/.exec(name)
   assert(match)
   const species = match[1]
-  const form = match[2]?.replace(/^アローラのすがた$/, 'アローラ') ?? null
+  const form = match[2]?.replace(/^(アローラ|ヒスイ)のすがた$/, '$1') ?? null
   assert(!form || forms.has(form), 'すがたの対応表を更新してください')
   const dexNo = positive(x.pokedexNumber)
   const id = String(dexNo).padStart(4, '0') + (form ? '-' + forms.get(form) : '')
@@ -69,7 +69,10 @@ for (const x of read('ingredients.json')) {
   ingredients.set(x.id, label(x.name))
 }
 for (const x of read('pokemon-specialties.json')) {
-  const slot = byId.get(x.pokemonId)?.ingredientSlots[positive(x.slot) - 1]
+  const pokemon = byId.get(x.pokemonId)
+  assert(pokemon, '食材の種族が不明です')
+  assert(!['ダークライ', 'ミュウ'].includes(pokemon.species), 'カスタマイズ可能な食材枠は空欄にしてください')
+  const slot = pokemon.ingredientSlots[positive(x.slot) - 1]
   const name = ingredients.get(x.ingredientId)
   assert(slot && slot.unlockLevel === x.unlockLevel && name)
   assert(!slot.candidates.some(c => c.name === name), '同一枠に重複した食材があります')

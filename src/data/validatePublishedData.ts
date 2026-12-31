@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { Ajv2020, type AnySchema, type ErrorObject } from 'ajv/dist/2020.js'
+import formIds from '../../scripts/master-forms.json' with { type: 'json' }
 
 export const PUBLISHED_DATA_FILES = {
   master: 'pokemon-master.json',
@@ -19,14 +20,7 @@ export const SCHEMA_FILES = {
   features: 'ingredient-features.schema.json',
 } as const
 
-const FORM_ID_SUFFIX: Record<string, string> = {
-  ホリデー: 'holiday',
-  ハロウィン: 'halloween',
-  アローラ: 'alola',
-  パルデア: 'paldea',
-  ローなすがた: 'low-key',
-  ハイなすがた: 'amped',
-}
+const FORM_ID_SUFFIX = new Map(Object.entries(formIds))
 
 const DATA_DIR = dirname(fileURLToPath(import.meta.url))
 const SCHEMA_DIR = join(DATA_DIR, 'schema')
@@ -111,7 +105,7 @@ function expectedPublicId(dexNo: number, form: string | null): string | null {
   if (form === null) {
     return prefix
   }
-  const suffix = FORM_ID_SUFFIX[form]
+  const suffix = FORM_ID_SUFFIX.get(form)
   return suffix ? `${prefix}-${suffix}` : null
 }
 
