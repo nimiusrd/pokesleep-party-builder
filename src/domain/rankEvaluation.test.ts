@@ -1,469 +1,245 @@
 import { describe, expect, it } from 'vitest'
 import { publishedMasterCatalog } from '../data/masterCatalog.ts'
 import { evaluateIndividual } from './evaluation.ts'
+import { DEFAULT_EVALUATION_SETTINGS, type EvaluationSettings } from './evaluationSettings.ts'
 import { createEmptyDraft, createIndividual } from './individual.ts'
-import {
-  DEFAULT_EVALUATION_SETTINGS,
-  type EvaluationSettings,
-} from './evaluationSettings.ts'
 import { rankIndividual, resolveRankedMainSkill } from './rankEvaluation.ts'
-import { RANK_TABLE_VERSION } from './rankTable.ts'
+import { rankFromScore, RANK_TABLE_VERSION } from './rankTable.ts'
+import { compareSameSpecies } from './sameSpeciesCompare.ts'
+import { SUBSKILL_UNLOCK_LEVELS, type IndividualDraft } from './types.ts'
+
+const berry = 'きのみの数S'
+const speedM = 'おてつだいスピードM'
+const speedS = 'おてつだいスピードS'
+const ingredientM = '食材確率アップM'
+const ingredientS = '食材確率アップS'
+const skillM = 'スキル確率アップM'
+const skillS = 'スキル確率アップS'
+const bonus = 'おてつだいボーナス'
+const neutral = ['最大所持数アップS', '睡眠EXPボーナス', 'げんき回復ボーナス', 'リサーチEXPボーナス', '最大所持数アップM']
 
 function individual(
-  overrides: Partial<ReturnType<typeof createEmptyDraft>> & { id?: string } = {},
+  names: readonly (string | null)[] = [],
+  overrides: Partial<IndividualDraft> = {},
 ) {
-  const { id, ...draft } = overrides
-  return createIndividual({ ...createEmptyDraft(), ...draft }, id)
-}
-
-function trained(overrides: Partial<EvaluationSettings> = {}): EvaluationSettings {
-  return {
-    ...DEFAULT_EVALUATION_SETTINGS,
-    evolutionByIndividualId: {},
-    ...overrides,
-  }
-}
-
-function ingredientAce() {
-  return individual({
-    id: 'ing-ace',
+  return createIndividual({
+    ...createEmptyDraft(),
     species: 'クワッス',
-    nickname: 'しょくざい',
-    level: 12,
-    sp: 80,
     specialty: '食材',
-    nature: 'れいせい',
-    mainSkill: 'エナジーチャージM',
-    ingredients: [
-      { name: 'ワカクサ大豆', count: 2 },
-      { name: 'ワカクサ大豆', count: 2 },
-      { name: 'ワカクサ大豆', count: 6 },
-    ],
-    subskills: [
-      { unlockLevel: 10, name: '食材確率アップM' },
-      { unlockLevel: 25, name: 'おてつだいスピードM' },
-      { unlockLevel: 50, name: 'おてつだいボーナス' },
-      { unlockLevel: 70, name: '睡眠EXPボーナス' },
-      { unlockLevel: 80, name: 'スキルレベルアップM' },
-    ],
-  })
-}
-
-function berryAce() {
-  return individual({
-    id: 'berry-ace',
-    species: 'ピカチュウ',
-    nickname: 'きのみ',
+    nature: 'まじめ',
     level: 8,
-    specialty: 'きのみ',
-    nature: 'いじっぱり',
     ingredients: [
-      { name: 'とくせんリンゴ', count: 1 },
-      { name: 'あったかジンジャー', count: 2 },
-      { name: 'マメミート', count: 3 },
+      { name: 'A', count: 1 },
+      { name: 'A', count: 2 },
+      { name: 'A', count: 3 },
     ],
-    subskills: [
-      { unlockLevel: 10, name: 'きのみの数S' },
-      { unlockLevel: 25, name: 'おてつだいスピードM' },
-      { unlockLevel: 50, name: 'おてつだいスピードS' },
-      { unlockLevel: 70, name: null },
-      { unlockLevel: 80, name: null },
-    ],
-  })
+    subskills: SUBSKILL_UNLOCK_LEVELS.map((unlockLevel, index) => ({
+      unlockLevel,
+      name: index < names.length ? names[index] : neutral[index],
+    })),
+    ...overrides,
+  }, 'candidate')
 }
 
-function skillAce() {
-  return individual({
-    id: 'skill-ace',
-    species: 'プリン',
-    nickname: 'すきる',
-    level: 15,
-    specialty: 'スキル',
-    nature: 'なまいき',
-    mainSkill: 'ゆびをふる',
-    ingredients: [
-      { name: 'あまいミツ', count: 1 },
-      { name: 'ピュアなオイル', count: 2 },
-      { name: 'リラックスカカオ', count: 2 },
-    ],
-    subskills: [
-      { unlockLevel: 10, name: 'スキル確率アップM' },
-      { unlockLevel: 25, name: 'スキル確率アップS' },
-      { unlockLevel: 50, name: 'おてつだいスピードM' },
-      { unlockLevel: 70, name: 'スキルレベルアップM' },
-      { unlockLevel: 80, name: null },
-    ],
-  })
+function settings(overrides: Partial<EvaluationSettings> = {}): EvaluationSettings {
+  return { ...DEFAULT_EVALUATION_SETTINGS, ...overrides }
 }
 
-describe('role rank evaluation', () => {
-  it('ranks each role from trained assumptions without using current Lv or SP', () => {
-    const ingredient = rankIndividual(
-      ingredientAce(),
-      trained({ rankRole: 'ingredient', targetIngredient: 'ワカクサ大豆' }),
-    )
-    const berry = rankIndividual(berryAce(), trained({ rankRole: 'berry' }))
-    const skill = rankIndividual(skillAce(), trained({ rankRole: 'skill', targetLevel: 70 }))
+const abb: IndividualDraft['ingredients'] = [
+  { name: 'A', count: 1 },
+  { name: 'B', count: 2 },
+  { name: 'B', count: 3 },
+]
 
-    expect(ingredient.tableVersion).toBe(RANK_TABLE_VERSION)
-    expect(ingredient.rank).toBe('S')
-    expect(ingredient.evaluated.assumedSpecies).toBe('ウェーニバル')
-    expect(ingredient.evaluated.assumedLevel).toBe(60)
-    expect(ingredient.premises.some((line) => line.includes('ウェーニバル'))).toBe(true)
-    expect(ingredient.reasons.some((reason) => reason.text.includes('AAA'))).toBe(true)
-    expect(ingredient.helpingBonusNote).toContain('チーム貢献')
-
-    expect(berry.rank).toBe('S')
-    expect(berry.evaluated.assumedSpecies).toBe('ライチュウ')
-    expect(berry.reasons.some((reason) => reason.text.includes('きのみの数S'))).toBe(true)
-    expect(berry.reasons.some((reason) => reason.text.includes('AAAは必須ではない'))).toBe(false)
-
-    expect(skill.rank).toBe('S')
-    expect(skill.reasons.some((reason) => reason.text.includes('スキル確率アップM'))).toBe(true)
-    expect(skill.evaluated.recordedMainSkill).toBe('ゆびをふる')
-    expect(skill.mainSkill.display).toBe('げんきオールS')
-    expect(skill.mainSkill.source).toBe('master')
-    expect(skill.premises.some((line) => line.includes('げんきオールS'))).toBe(true)
-
-    const low = rankIndividual(
-      { ...ingredientAce(), level: 5, sp: 10 },
-      trained({ rankRole: 'ingredient', targetIngredient: 'ワカクサ大豆' }),
-    )
-    const high = rankIndividual(
-      { ...ingredientAce(), level: 55, sp: 900 },
-      trained({ rankRole: 'ingredient', targetIngredient: 'ワカクサ大豆' }),
-    )
-    expect(low.rank).toBe(high.rank)
-    expect(low.score).toBe(high.score)
-    expect(low.reasons.map((reason) => reason.text)).toEqual(high.reasons.map((reason) => reason.text))
+describe('rank table v2', () => {
+  it.each([
+    [-3, 'C'], [3, 'C'], [4, 'B'], [5, 'B'], [6, 'A'], [7, 'A'],
+    [8, 'S'], [9, 'S'], [10, 'SS'], [12, 'SS'], [13, 'SSS'], [14, 'SSS'],
+  ] as const)('maps %i points to %s before caps', (score, rank) => {
+    expect(rankFromScore(score)).toBe(rank)
   })
 
-  it('does not require AAA or berry finder for every role', () => {
-    const berryWithoutFinder = rankIndividual(
-      individual({
-        id: 'berry-speed',
-        species: 'ピカチュウ',
-        specialty: 'きのみ',
-        nature: 'いじっぱり',
-        ingredients: [
-          { name: 'とくせんリンゴ', count: 1 },
-          { name: 'あったかジンジャー', count: 2 },
-          { name: 'マメミート', count: 3 },
-        ],
-        subskills: [
-          { unlockLevel: 10, name: 'おてつだいスピードM' },
-          { unlockLevel: 25, name: 'おてつだいスピードS' },
-          { unlockLevel: 50, name: '最大所持数アップM' },
-          { unlockLevel: 70, name: null },
-          { unlockLevel: 80, name: null },
-        ],
-      }),
-      trained({ rankRole: 'berry' }),
-    )
-    expect(berryWithoutFinder.rank).not.toBe('pending')
-    expect(['S', 'A', 'B']).toContain(berryWithoutFinder.rank)
-    expect(berryWithoutFinder.reasons.some((reason) => reason.text.includes('AAA配列を必須にしていません'))).toBe(
-      true,
-    )
-
-    const ingredientAbc = rankIndividual(
-      individual({
-        id: 'ing-abc',
-        species: 'クワッス',
-        specialty: '食材',
-        nature: 'れいせい',
-        ingredients: [
-          { name: 'ワカクサ大豆', count: 2 },
-          { name: 'ふといながねぎ', count: 2 },
-          { name: 'ピュアなオイル', count: 6 },
-        ],
-        subskills: [
-          { unlockLevel: 10, name: '食材確率アップM' },
-          { unlockLevel: 25, name: '食材確率アップS' },
-          { unlockLevel: 50, name: 'おてつだいスピードM' },
-          { unlockLevel: 70, name: null },
-          { unlockLevel: 80, name: null },
-        ],
-      }),
-      trained({ rankRole: 'ingredient', targetIngredient: 'ワカクサ大豆' }),
-    )
-    expect(ingredientAbc.rank).not.toBe('pending')
-    expect(ingredientAbc.reasons.some((reason) => reason.text.includes('きのみの数Sを必須にしていません'))).toBe(
-      true,
-    )
-  })
-
-  it('cancels a nature drop when the matching subskill is already unlocked', () => {
-    const dropped = individual({
-      id: 'cancel',
-      species: 'クワッス',
-      specialty: '食材',
-      nature: 'ようき',
-      ingredients: [
-        { name: 'ワカクサ大豆', count: 2 },
-        { name: 'ワカクサ大豆', count: 2 },
-        { name: 'ワカクサ大豆', count: 6 },
-      ],
-      subskills: [
-        { unlockLevel: 10, name: '最大所持数アップS' },
-        { unlockLevel: 25, name: null },
-        { unlockLevel: 50, name: null },
-        { unlockLevel: 70, name: null },
-        { unlockLevel: 80, name: null },
-      ],
-    })
-    const cancelled = {
-      ...dropped,
-      subskills: [
-        { unlockLevel: 10, name: '食材確率アップM' },
-        { unlockLevel: 25, name: null },
-        { unlockLevel: 50, name: null },
-        { unlockLevel: 70, name: null },
-        { unlockLevel: 80, name: null },
-      ],
+  // #48 の12例。指定のない枠には確認済みの0点の効果を入れる。
+  it.each([
+    ['berry', 60, 'まじめ', [berry], null, 4, 'B', 4, 'B'],
+    ['berry', 60, 'まじめ', [berry, bonus], null, 4, 'B', 8, 'S'],
+    ['berry', 60, 'まじめ', [berry, speedM, bonus], null, 7, 'A', 11, 'SS'],
+    ['berry', 60, 'ゆうかん', [berry, speedM, bonus], null, 9, 'S', 13, 'SSS'],
+    ['berry', 60, 'ゆうかん', [speedM, bonus], null, 5, 'B', 9, 'B'],
+    ['ingredient', 60, 'まじめ', [], 'A', 4, 'B', 4, 'B'],
+    ['ingredient', 60, 'まじめ', [ingredientS, ingredientM, bonus], 'A', 9, 'S', 12, 'SS'],
+    ['ingredient', 60, 'ゆうかん', [bonus, ingredientS, '睡眠EXPボーナス', ingredientM], 'B', 6, 'A', 9, 'S'],
+    ['ingredient', 70, 'ゆうかん', [bonus, ingredientS, '睡眠EXPボーナス', ingredientM], 'B', 9, 'S', 12, 'SS'],
+    ['ingredient', 60, 'ようき', [ingredientM], 'A', 5, 'B', 5, 'B'],
+    ['skill', 60, 'なまいき', [skillM, speedS, berry], null, 10, 'SS', 10, 'SS'],
+    ['skill', 70, 'むじゃき', [skillM, speedM, berry, bonus], null, 5, 'B', 8, 'A'],
+  ] as const)('matches #48 example %# for %s Lv%i in both views', (
+    rankRole, targetLevel, nature, skills, targetIngredient, score, rank, teamScore, teamRank,
+  ) => {
+    const candidate = individual(skills, { nature, ...(targetIngredient === 'B' ? { ingredients: abb } : {}) })
+    for (const rankEmphasis of ['role', 'helpingBonus'] as const) {
+      const config = settings({ rankRole, rankEmphasis, targetIngredient, targetLevel })
+      const single = rankIndividual(candidate, config)
+      expect(single.tableVersion).toBe('2')
+      expect(single.results.role).toMatchObject({ score, rank })
+      expect(single.results.helpingBonus).toMatchObject({ score: teamScore, rank: teamRank })
+      expect(single).toMatchObject(single.results[rankEmphasis])
+      expect(compareSameSpecies(candidate, [candidate], config).aligned[0]?.ranked).toEqual(single)
     }
-
-    const withoutCancel = rankIndividual(dropped, trained({ rankRole: 'ingredient', targetIngredient: 'ワカクサ大豆' }))
-    const withCancel = rankIndividual(cancelled, trained({ rankRole: 'ingredient', targetIngredient: 'ワカクサ大豆' }))
-
-    expect(withoutCancel.reasons.some((reason) => reason.kind === 'minus' && reason.text.includes('食材おてつだい確率が下がる'))).toBe(
-      true,
-    )
-    expect(withCancel.reasons.some((reason) => reason.text.includes('相殺'))).toBe(true)
-    expect(withCancel.reasons.some((reason) => reason.kind === 'minus' && reason.text.includes('食材おてつだい確率が下がる'))).toBe(
-      false,
-    )
-    expect((withCancel.score ?? 0) > (withoutCancel.score ?? 0)).toBe(true)
   })
 
-  it('changes rank after a locked subskill unlocks and when the target level changes', () => {
-    const lockedBerry = individual({
-      id: 'unlock-berry',
-      species: 'ピカチュウ',
-      specialty: 'きのみ',
-      nature: 'いじっぱり',
-      ingredients: [
-        { name: 'とくせんリンゴ', count: 1 },
-        { name: 'あったかジンジャー', count: 2 },
-        { name: 'マメミート', count: 3 },
-      ],
-      subskills: [
-        { unlockLevel: 10, name: 'おてつだいスピードS' },
-        { unlockLevel: 25, name: '最大所持数アップS' },
-        { unlockLevel: 50, name: 'きのみの数S' },
-        { unlockLevel: 70, name: null },
-        { unlockLevel: 80, name: null },
-      ],
+  it('uses the assumed form, ignores SP and never reduces a level above the target', () => {
+    const low = individual([ingredientM, speedM, bonus], { sp: 10, specialty: 'きのみ' })
+    const result = rankIndividual(low, settings())
+    expect(RANK_TABLE_VERSION).toBe('2')
+    expect(result).toMatchObject({ role: 'ingredient', evaluated: { assumedSpecies: 'ウェーニバル', assumedLevel: 60 } })
+    expect(rankIndividual({ ...low, level: 55, sp: 900 }, settings()).results).toEqual(result.results)
+    const above = rankIndividual({ ...low, level: 71 }, settings())
+    expect(above.evaluated.assumedLevel).toBe(71)
+    expect(above.nextUnlock?.level).toBe(80)
+    expect(rankIndividual(low, settings({ mode: 'current' })).role).toBe('berry')
+  })
+
+  it('counts S and M once each, keeps both signs of nature and applies the team bonus only once', () => {
+    const config = settings({ rankRole: 'ingredient', targetLevel: 80 })
+    const result = rankIndividual(individual([speedS, speedM, speedS, bonus, bonus], { nature: 'ひかえめ' }), config)
+    expect(result.results.role).toMatchObject({ score: 4 + 1 + 2 + 2 - 1, rank: 'S' })
+    expect(result.results.helpingBonus.score).toBe(11)
+    expect(result.reasons.some(({ kind, text }) => kind === 'minus' && text.includes('スピード'))).toBe(true)
+    expect(result.nextUnlock).toBeNull()
+    expect(rankIndividual(individual([berry, speedS, speedM], { nature: 'ようき' }), settings({ rankRole: 'berry' })).score).toBe(8)
+  })
+
+  it('selects the maximum weighted unlocked match, breaking ties by earliest slot', () => {
+    const candidate = individual([], { ingredients: abb })
+    const early = rankIndividual(candidate, settings({ targetLevel: 50 }))
+    expect(early).toMatchObject({ targetIngredient: 'A', targetIngredientAssumed: true, score: 1 })
+    const full = rankIndividual(candidate, settings())
+    expect(full).toMatchObject({ targetIngredient: 'B', targetIngredientAssumed: true, score: 3 })
+    expect(early.nextUnlock?.results).toEqual(full.results)
+    expect(early.nextUnlock?.targetIngredient).toBe('B')
+    const aab = individual([], { ingredients: [abb[0], abb[0], abb[2]] })
+    expect(rankIndividual(aab, settings())).toMatchObject({ targetIngredient: 'A', score: 2 })
+    const explicit = rankIndividual(candidate, settings({ targetIngredient: 'A' }))
+    expect(explicit).toMatchObject({ targetIngredientAssumed: false, score: 1 })
+    expect(explicit.reasons.some(({ text }) => text.includes('B×3') && text.includes('0点'))).toBe(true)
+  })
+
+  it('shows a future matching slot without granting points before it opens', () => {
+    const candidate = individual([ingredientS, bonus], { ingredients: abb })
+    const result = rankIndividual(candidate, settings({ targetLevel: 24, targetIngredient: 'B' }))
+    expect(result).toMatchObject({ score: 2, rank: 'C' })
+    expect(result.nextUnlock?.level).toBe(25)
+    expect(result.unreleased.join('、')).toContain('目的のB）はLv30で解放')
+    expect(result.unreleased.join('、')).toContain('目的のB）はLv60で解放')
+  })
+
+  it('applies the strictest match and chance cap, retaining the provisional rank and both reasons', () => {
+    const candidate = individual([speedM, speedS, bonus], { ingredients: abb, nature: 'ゆうかん' })
+    const evaluate = (targetIngredient: string) =>
+      rankIndividual(candidate, settings({ targetIngredient, rankEmphasis: 'helpingBonus' }))
+    expect(evaluate('A')).toMatchObject({ score: 8, provisionalRank: 'S', rank: 'B' })
+    expect(evaluate('A').caps.map(({ limit }) => limit)).toEqual(['B', 'A'])
+    expect(evaluate('B')).toMatchObject({ score: 10, provisionalRank: 'SS', rank: 'A' })
+    expect(evaluate('C')).toMatchObject({ score: 7, provisionalRank: 'A', rank: 'C' })
+  })
+
+  it.each([
+    ['むじゃき', skillS, 'B'], ['まじめ', '最大所持数アップM', 'B'],
+    ['むじゃき', skillM, 'A'], ['まじめ', skillS, 'A'],
+    ['なまいき', '最大所持数アップM', 'A'], ['まじめ', skillM, 'SS'],
+  ] as const)('caps skill chance for %s and %s at %s', (nature, skill, rank) => {
+    const candidate = individual([speedM, berry, bonus, skill, speedS], { nature })
+    const result = rankIndividual(candidate, settings({ rankRole: 'skill', targetLevel: 80, rankEmphasis: 'helpingBonus' }))
+    expect(result.rank).toBe(rank)
+  })
+
+  it('separates skill levels and skill identity from activation suitability', () => {
+    const candidate = individual(['スキルレベルアップM', 'スキルレベルアップS', skillM])
+    const config = settings({ rankRole: 'skill', evolutionByIndividualId: { candidate: '0912' } })
+    const result = rankIndividual(candidate, config)
+    expect(result).toMatchObject({ score: 4, rank: 'B', mainSkill: { source: 'missing' } })
+    expect(result.reasons.filter(({ text }) => text.includes('育成コスト'))).toHaveLength(2)
+    expect(result.unconfirmed.join('、')).toContain('発動適性のみ')
+    const recorded = rankIndividual({ ...candidate, mainSkill: 'かいりきバサミ(食材セレクトS)' }, config)
+    expect(recorded.mainSkill).toEqual({
+      display: 'かいりきバサミ(食材セレクトS)', classified: '食材セレクトS', source: 'individual',
     })
-
-    const at49 = rankIndividual(lockedBerry, trained({ rankRole: 'berry', targetLevel: 49 }))
-    const at50 = rankIndividual(lockedBerry, trained({ rankRole: 'berry', targetLevel: 50 }))
-    expect(at49.unreleased.some((item) => item.includes('きのみの数S'))).toBe(true)
-    expect(at49.unconfirmed.some((item) => item.includes('きのみの数S'))).toBe(false)
-    expect(at50.reasons.some((reason) => reason.text.includes('きのみの数S'))).toBe(true)
-    expect(at49.rank).not.toBe(at50.rank)
-    expect(at49.nextUnlock?.level).toBe(50)
-    expect(at49.nextUnlock?.rankWouldChange).toBe(true)
-
-    const ingredientUnlock = individual({
-      id: 'unlock-ing',
-      species: 'クワッス',
-      specialty: '食材',
-      nature: 'れいせい',
-      ingredients: [
-        { name: 'ワカクサ大豆', count: 2 },
-        { name: 'ワカクサ大豆', count: 2 },
-        { name: 'ワカクサ大豆', count: 6 },
-      ],
-      subskills: [
-        { unlockLevel: 10, name: '食材確率アップS' },
-        { unlockLevel: 25, name: null },
-        { unlockLevel: 50, name: null },
-        { unlockLevel: 70, name: null },
-        { unlockLevel: 80, name: null },
-      ],
-    })
-    const at30 = rankIndividual(
-      ingredientUnlock,
-      trained({ rankRole: 'ingredient', targetLevel: 30, targetIngredient: 'ワカクサ大豆' }),
-    )
-    const at60 = rankIndividual(
-      ingredientUnlock,
-      trained({ rankRole: 'ingredient', targetLevel: 60, targetIngredient: 'ワカクサ大豆' }),
-    )
-    expect(at30.unreleased.some((item) => item.includes('食材3枠'))).toBe(true)
-    expect(at30.rank).not.toBe(at60.rank)
+    expect(recorded.results).toEqual(result.results)
   })
 
-  it('holds judgment when role-required information is missing and ignores unrelated gaps', () => {
-    const pendingNature = rankIndividual(
-      individual({
-        id: 'pending',
-        species: 'ピカチュウ',
-        specialty: 'きのみ',
-        nature: null,
-        ingredients: [
-          { name: 'とくせんリンゴ', count: 1 },
-          { name: 'あったかジンジャー', count: 2 },
-          { name: 'マメミート', count: 3 },
-        ],
-      }),
-      trained({ rankRole: 'berry' }),
-    )
-    expect(pendingNature.rank).toBe('pending')
-    expect(pendingNature.missing).toContain('性格')
-
-    const pendingBranch = rankIndividual(
-      individual({
-        id: 'eevee',
-        species: 'イーブイ',
-        specialty: 'スキル',
-        nature: 'なまいき',
-      }),
-      trained({ rankRole: 'skill' }),
-    )
-    expect(pendingBranch.rank).toBe('pending')
-    expect(pendingBranch.missing).toContain('進化先')
-
-    const berryWithoutSkill = rankIndividual(
-      {
-        ...berryAce(),
-        mainSkill: null,
-        sp: null,
-      },
-      trained({ rankRole: 'berry' }),
-    )
-    expect(berryWithoutSkill.rank).not.toBe('pending')
-    expect(berryWithoutSkill.missing).not.toContain('メインスキル')
-    expect(berryWithoutSkill.missing).not.toContain('SP')
+  it('uses the confirmed evolved skill and preserves the original record', () => {
+    const candidate = individual([], { species: 'プリン', mainSkill: 'ゆびをふる' })
+    const result = rankIndividual(candidate, settings({ rankRole: 'skill' }))
+    expect(result.evaluated.recordedMainSkill).toBe('ゆびをふる')
+    expect(result.mainSkill).toMatchObject({ display: 'げんきオールS', source: 'master' })
+    expect(result.premises.some((line) => line.includes('げんきオールS'))).toBe(true)
   })
 
-  it('uses the individual confirmed main skill when the evolved master skill is unregistered', () => {
+  it('uses the individual record when the evolved skill is unverified', () => {
     const catalog = structuredClone(publishedMasterCatalog)
     catalog.pokemonById.get('0914')!.mainSkill = null
-    const evaluated = evaluateIndividual(
-      individual({
-        id: 'recorded-skill',
-        species: 'クワッス',
-        specialty: '食材',
-        nature: 'れいせい',
-        mainSkill: 'かいりきバサミ(食材セレクトS)',
-        ingredients: [
-          { name: 'ワカクサ大豆', count: 2 },
-          { name: 'ふといながねぎ', count: 2 },
-          { name: 'ピュアなオイル', count: 6 },
-        ],
-      }),
-      trained({ rankRole: 'ingredient', targetIngredient: 'ワカクサ大豆' }),
-      catalog,
-    )
-
+    const candidate = individual([], { mainSkill: 'かいりきバサミ(食材セレクトS)' })
+    const evaluated = evaluateIndividual(candidate, settings(), catalog)
     expect(evaluated.mainSkill).toBeNull()
     expect(evaluated.notes).toContain('進化後のメインスキルはマスターで未確認です。')
     expect(resolveRankedMainSkill(evaluated)).toEqual({
-      display: 'かいりきバサミ(食材セレクトS)',
-      classified: '食材セレクトS',
-      source: 'individual',
+      display: 'かいりきバサミ(食材セレクトS)', classified: '食材セレクトS', source: 'individual',
     })
   })
+})
 
-  it('changes selection reasons between ingredient focus and helping-bonus focus', () => {
-    const ingredientFocused = ingredientAce()
-    const bonusFocused = individual({
-      id: 'bonus',
-      species: 'クワッス',
-      specialty: '食材',
-      nature: 'まじめ',
-      ingredients: [
-        { name: 'ワカクサ大豆', count: 2 },
-        { name: 'ふといながねぎ', count: 2 },
-        { name: 'ピュアなオイル', count: 6 },
-      ],
-      subskills: [
-        { unlockLevel: 10, name: 'おてつだいボーナス' },
-        { unlockLevel: 25, name: 'おてつだいボーナス' },
-        { unlockLevel: 50, name: '最大所持数アップS' },
-        { unlockLevel: 70, name: null },
-        { unlockLevel: 80, name: null },
-      ],
-    })
-
-    const roleIngredient = rankIndividual(
-      ingredientFocused,
-      trained({ rankRole: 'ingredient', rankEmphasis: 'role', targetIngredient: 'ワカクサ大豆' }),
-    )
-    const roleBonus = rankIndividual(
-      bonusFocused,
-      trained({ rankRole: 'ingredient', rankEmphasis: 'role', targetIngredient: 'ワカクサ大豆' }),
-    )
-    const helpIngredient = rankIndividual(
-      ingredientFocused,
-      trained({ rankRole: 'ingredient', rankEmphasis: 'helpingBonus', targetIngredient: 'ワカクサ大豆' }),
-    )
-    const helpBonus = rankIndividual(
-      bonusFocused,
-      trained({ rankRole: 'ingredient', rankEmphasis: 'helpingBonus', targetIngredient: 'ワカクサ大豆' }),
-    )
-
-    expect(roleIngredient.helpingBonusNote).toContain('役割特化のランク点には入れていません')
-    expect(helpIngredient.helpingBonusNote).toContain('ランク点にも入れています')
-    expect(helpIngredient.reasons.some((reason) => reason.text.includes('おてつだいボーナス'))).toBe(true)
-    expect(roleIngredient.reasons.some((reason) => reason.text.includes('解放済み「おてつだいボーナス」'))).toBe(false)
-    expect(roleBonus.helpingBonusNote).toContain('役割特化のランク点には入れていません')
-    expect(roleBonus.reasons.some((reason) => reason.text.includes('おてつだいボーナス'))).toBe(false)
-    expect(helpBonus.reasons.some((reason) => reason.text.includes('おてつだいボーナス'))).toBe(true)
-    expect(helpBonus.helpingBonusNote).toContain('ランク点にも入れています')
-    expect((roleIngredient.score ?? 0) > (roleBonus.score ?? 0)).toBe(true)
-    expect((helpBonus.score ?? 0) > (roleBonus.score ?? 0)).toBe(true)
-    expect(helpBonus.reasons.map((reason) => reason.text)).not.toEqual(
-      roleBonus.reasons.map((reason) => reason.text),
-    )
+describe('unlocks and unknown inputs', () => {
+  it('previews both results at Lv70 without using the new skill at Lv60', () => {
+    const candidate = individual([bonus, ingredientS, speedS, ingredientM], { ingredients: abb })
+    const lv60 = rankIndividual(candidate, settings())
+    const lv70 = rankIndividual(candidate, settings({ targetLevel: 70 }))
+    expect(lv60.results.role).toMatchObject({ score: 6, rank: 'A' })
+    expect(lv60.results.helpingBonus).toMatchObject({ score: 9, rank: 'S' })
+    expect(lv60.nextUnlock).toMatchObject({ level: 70, results: lv70.results, rankWouldChange: true })
+    expect(lv70.results.role).toMatchObject({ score: 9, rank: 'S' })
+    expect(lv70.results.helpingBonus).toMatchObject({ score: 12, rank: 'SS' })
+    expect(lv60.nextUnlock?.summary).toContain(ingredientM)
+    expect(lv60.reasons.some(({ text }) => text.includes(ingredientM))).toBe(false)
   })
 
-  it('keeps the current assumed form when previewing the next unlock', () => {
-    const eevee = individual({
-      id: 'eevee-current',
-      species: 'イーブイ',
-      nickname: 'ぶい',
-      level: 24,
-      specialty: 'スキル',
-      nature: 'なまいき',
-      ingredients: [
-        { name: 'モーモーミルク', count: 1 },
-        { name: 'リラックスカカオ', count: 1 },
-        { name: 'マメミート', count: 3 },
-      ],
-      subskills: [
-        { unlockLevel: 10, name: 'スキル確率アップS' },
-        { unlockLevel: 25, name: 'スキル確率アップM' },
-        { unlockLevel: 50, name: null },
-        { unlockLevel: 70, name: null },
-        { unlockLevel: 80, name: null },
-      ],
-    })
-
-    const ranked = rankIndividual(
-      eevee,
-      trained({ mode: 'current', rankRole: 'skill' }),
-    )
-
-    expect(ranked.rank).not.toBe('pending')
-    expect(ranked.evaluated.assumedSpecies).toBe('イーブイ')
-    expect(ranked.evaluated.assumedLevel).toBe(24)
-    expect(ranked.nextUnlock?.level).toBe(25)
-    expect(ranked.nextUnlock?.nextRank).not.toBe('pending')
-    expect(ranked.nextUnlock?.summary).not.toContain('判定保留')
-    expect(ranked.missing).not.toContain('進化先')
+  it.each(SUBSKILL_UNLOCK_LEVELS)('requires the subskill name only from Lv%i', (level) => {
+    const candidate = individual()
+    candidate.subskills = candidate.subskills.filter((slot) => slot.unlockLevel !== level)
+    const before = rankIndividual(candidate, settings({ rankRole: 'berry', targetLevel: level - 1 }))
+    expect(before).toMatchObject({ rank: 'C', score: 0 })
+    expect(before.nextUnlock).toMatchObject({ level, nextRank: 'pending' })
+    const after = rankIndividual(candidate, settings({ rankRole: 'berry', targetLevel: level }))
+    expect(after.missing).toEqual([`サブスキルLv${level}の名前`])
+    for (const result of Object.values(after.results)) {
+      expect(result).toEqual({ rank: 'pending', score: null, provisionalRank: 'pending' })
+    }
   })
 
-  it('returns the same rank and reasons for the same input and premises', () => {
-    const settings = trained({ rankRole: 'skill', rankEmphasis: 'role' })
-    const first = rankIndividual(skillAce(), settings)
-    const second = rankIndividual(skillAce(), settings)
-    expect(second.rank).toBe(first.rank)
-    expect(second.score).toBe(first.score)
-    expect(second.reasons).toEqual(first.reasons)
-    expect(second.premises).toEqual(first.premises)
-    expect(second.nextUnlock).toEqual(first.nextUnlock)
+  it('holds only the roles requiring an unknown unlocked ingredient, ignoring unknown counts', () => {
+    const candidate = individual([ingredientS, ingredientM, null], {
+      ingredients: [{ name: 'A', count: null }, { name: null, count: 5 }, abb[2]],
+    })
+    expect(rankIndividual(candidate, settings({ targetLevel: 29 }))).toMatchObject({ score: 6, rank: 'B' })
+    const pending = rankIndividual(candidate, settings({ targetLevel: 30 }))
+    expect(pending.missing).toEqual(['食材2枠の名前'])
+    expect(pending.rank).toBe('pending')
+    expect(rankIndividual(candidate, settings({ targetLevel: 30, rankRole: 'skill' })).score).toBe(0)
+    expect(rankIndividual(candidate, settings()).missing).toEqual(['食材2枠の名前', 'サブスキルLv50の名前'])
+  })
+
+  it('lists missing level, role, nature and evolution, allowing a manual role for オール', () => {
+    const candidate = individual([], { species: 'イーブイ', specialty: 'オール', nature: null, level: null })
+    const current = settings({ mode: 'current' })
+    expect(rankIndividual(candidate, current).missing).toEqual(['仮定するLv', '性格', '想定する役割'])
+    expect(rankIndividual(candidate, settings()).missing).toContain('進化先')
+    const stale = settings({ evolutionByIndividualId: { candidate: '0914' } })
+    expect(rankIndividual(candidate, stale).missing).toContain('進化先')
+    const valid = { ...candidate, nature: 'まじめ', level: 24 }
+    expect(rankIndividual(valid, current).rank).toBe('pending')
+    const manual = rankIndividual(valid, { ...current, rankRole: 'skill' })
+    expect(manual.rank).toBe('C')
+    expect(manual.nextUnlock).toMatchObject({ level: 25, nextRank: 'C' })
+    expect(rankIndividual({ ...valid, nature: '未登録' }, current).missing).toContain('性格の対応')
   })
 })

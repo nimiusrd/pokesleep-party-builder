@@ -23,6 +23,7 @@ import {
   type CompareSortKey,
   type ComparedIndividual,
 } from '../domain/sameSpeciesCompare.ts'
+import { RANK_EMPHASIS_LABELS } from '../domain/rankTable.ts'
 import type { Individual, Party } from '../domain/types.ts'
 import { useEvaluation } from '../evaluation/EvaluationContext.tsx'
 import { useStorage } from '../storage/StorageContext.tsx'
@@ -43,7 +44,7 @@ function CompareCard({
         {entry.place != null ? `${entry.place}位 / ` : ''}
         {entry.identity.label}
       </h4>
-      <p className="rank-line">ランク: {entry.ranked.rankLabel}</p>
+      <RankDetail ranked={entry.ranked} heading={`${entry.identity.label}の役割ランク`} />
       {entry.mismatchReasons.map((reason) => (
         <p key={reason} className="hint">
           {reason}
@@ -57,7 +58,6 @@ function CompareCard({
           </div>
         ))}
       </dl>
-      <RankDetail ranked={entry.ranked} heading={`${entry.identity.label}の役割ランク`} />
       <button type="button" className="secondary-button" onClick={() => onTrial(entry.identity.individualId)}>
         {displayNameFromLabel(entry)}を編成案で試す
       </button>
@@ -273,7 +273,7 @@ export function ComparePage() {
             </ul>
           </section>
 
-          <EvaluationSettingsPanel />
+          <EvaluationSettingsPanel comparing />
 
           {result ? (
             <section className="compare-block" aria-labelledby="shared-conditions-title">
@@ -304,6 +304,12 @@ export function ComparePage() {
               {settings.mode === 'trained' && result.sharedEvolutionLabel ? (
                 <p className="status">共通の進化先: {result.sharedEvolutionLabel}</p>
               ) : null}
+              {result.sharedIngredient ? (
+                <p className="status">
+                  共通の目的食材: {result.sharedIngredient}
+                  {result.ingredientReference ? `（${result.ingredientReference}から仮選択）` : ''}
+                </p>
+              ) : null}
               {result.cannotShareEvolution ? (
                 <p className="hint">選んだ個体で共通の進化先を揃えられません。すがたや分岐先の違いを確認してください。</p>
               ) : null}
@@ -328,7 +334,10 @@ export function ComparePage() {
           {result ? (
             <section className="compare-block" aria-labelledby="compare-rank-title">
               <h3 id="compare-rank-title">同条件の順位</h3>
-              <p>評価が同点なら同順位です。判定保留は最下位にせず、順位なしで別に示します。</p>
+              <p>
+                順位は{RANK_EMPHASIS_LABELS[settings.rankEmphasis]}の確定ランク順です。
+                同ランクでは点数の高い順に並び、同点なら同順位です。
+              </p>
               <div className="choice-set" role="radiogroup" aria-label="比較の並べ替え">
                 <label className="choice">
                   <input
