@@ -201,52 +201,12 @@ describe('IndexedDB repository', () => {
     expect(results.some((result) => result.status === 'fulfilled')).toBe(true)
   })
 
-  it('does not persist imported individuals when a later party slot is invalid', async () => {
+  it('rejects a party that references a missing individual', async () => {
     const repository = createIndexedDbRepository()
 
     await expect(
-      repository.saveImportedParty({
-        id: 'party-import',
-        name: '取り込み',
-        slots: [
-          {
-            type: 'create',
-            draft: { ...createEmptyDraft(), nickname: 'さき', level: 10 },
-          },
-          { type: 'link', id: 'missing-id' },
-          { type: 'empty' },
-          { type: 'empty' },
-          { type: 'empty' },
-        ],
-      }),
-    ).rejects.toThrow('紐付ける個体が見つかりません。')
-
-    expect(await repository.listIndividuals()).toEqual([])
-    expect(await repository.listParties()).toEqual([])
-  })
-
-  it('rejects imported parties that place the same individual twice', async () => {
-    const repository = createIndexedDbRepository()
-    const individual = await repository.createIndividual({
-      ...createEmptyDraft(),
-      species: 'イーブイ',
-      nickname: 'ぶい',
-    })
-
-    await expect(
-      repository.saveImportedParty({
-        id: 'dup-import',
-        name: '重複取り込み',
-        slots: [
-          { type: 'link', id: individual.id },
-          { type: 'link', id: individual.id },
-          { type: 'empty' },
-          { type: 'empty' },
-          { type: 'empty' },
-        ],
-      }),
-    ).rejects.toThrow('同じ個体は複数の枠に置けません。')
-
+      repository.saveParty(createParty('参照切れ', [null, 'missing-id', null, null, null])),
+    ).rejects.toThrow('編成が存在しない個体を参照しています。')
     expect(await repository.listParties()).toEqual([])
   })
 

@@ -231,33 +231,23 @@ describe('Party page', () => {
     expect(within(alternativeSummary).getByText(/ろく \/ ゼニガメ/)).toBeInTheDocument()
   })
 
-  it('edits an imported party on the same screen', async () => {
+  it('edits a previously saved party with empty slots', async () => {
     const user = userEvent.setup()
     const repository = createIndexedDbRepository()
     const { first, second } = await seedRoster(repository)
-    await repository.saveImportedParty({
-      id: 'imported-party',
-      name: '取り込み編成',
-      slots: [
-        { type: 'link', id: first.id },
-        { type: 'empty' },
-        { type: 'empty' },
-        { type: 'empty' },
-        { type: 'empty' },
-      ],
-    })
+    const saved = await repository.saveParty(createParty('朝の編成', [first.id, null, null, null, null]))
     renderParty(repository)
     await showCurrentEvaluation(user)
 
-    expect(await screen.findByRole('heading', { name: '取り込み編成' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: '朝の編成' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: '編集' }))
     await user.click(screen.getByRole('button', { name: '2枠に追加' }))
     await user.click(screen.getByRole('button', { name: 'にを2枠に入れる' }))
     await user.click(screen.getByRole('button', { name: '編成を保存' }))
 
     await waitFor(async () => {
-      const party = await repository.getParty('imported-party')
-      expect(party?.slots[1]).toBe(second.id)
+      const party = await repository.getParty(saved.id)
+      expect(party?.slots).toEqual([first.id, second.id, null, null, null])
     })
   })
 

@@ -65,10 +65,6 @@ export function parseIngredientCount(raw: string | null): number | null {
   return value
 }
 
-export function isLevelToken(text: string): boolean {
-  return /^(?:lv|LV|Lv)?\.?\s*\d{1,3}$/.test(text.normalize('NFKC').replace(/\s+/g, ''))
-}
-
 export function isSpToken(text: string): boolean {
   return /^(?:sp|SP)?\s*[\d,]{1,7}$/.test(text.normalize('NFKC'))
 }

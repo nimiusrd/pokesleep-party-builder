@@ -6,26 +6,13 @@ import { SpeciesSuggestions } from '../components/SpeciesSuggestions.tsx'
 import { MainSkillInput } from '../components/MainSkillInput.tsx'
 import { selectedSpecies, type SpeciesEvidence } from '../ocr/suggestSpecies.ts'
 import { suggestIngredients } from '../ocr/ingredientDictionary.ts'
-import type { ImportedPartySlot } from '../storage/repository.ts'
 import { rememberIngredientFeature } from '../ocr/featureStore.ts'
 import { recognizeScreenshot, type RecognitionOutput } from '../ocr/pipeline.ts'
 import { matchMainSkillAgainstMaster } from '../ocr/matchMainSkill.ts'
-import type { DetailExtraction, FieldStatus, PartyExtraction, ScreenKind } from '../ocr/types.ts'
+import type { DetailExtraction, FieldStatus } from '../ocr/types.ts'
 import { useStorage } from '../storage/StorageContext.tsx'
 
 type ProcessState = 'idle' | 'running' | 'review' | 'error'
-
-type PartySlotForm = {
-  occupancy: 'filled' | 'empty' | 'unread'
-  displayName: string
-  level: string
-  action: 'create' | 'link' | 'empty'
-  linkedId: string
-  rawName: string | null
-  nameStatus: FieldStatus
-  rawLevel: string | null
-  levelStatus: FieldStatus
-}
 
 type DetailForm = {
   species: string
@@ -51,36 +38,6 @@ type DetailForm = {
   action: 'create' | 'link'
   linkedId: string
   notes: string[]
-}
-
-function statusLabel(status: FieldStatus): string {
-  if (status === 'corrected') {
-    return '補正候補'
-  }
-  if (status === 'needs-review') {
-    return '要確認'
-  }
-  if (status === 'unread') {
-    return '未検出'
-  }
-  if (status === 'empty') {
-    return '空き'
-  }
-  return '読取'
-}
-
-function partyFormsFromExtraction(extraction: PartyExtraction): PartySlotForm[] {
-  return extraction.slots.map((slot) => ({
-    occupancy: slot.occupancy,
-    displayName: slot.displayName.value ?? '',
-    level: slot.level.value == null ? '' : String(slot.level.value),
-    action: slot.occupancy === 'empty' ? 'empty' : 'create',
-    linkedId: '',
-    rawName: slot.displayName.raw,
-    nameStatus: slot.displayName.status,
-    rawLevel: slot.level.raw,
-    levelStatus: slot.level.status,
-  }))
 }
 
 function detailFormFromExtraction(extraction: DetailExtraction): DetailForm {
@@ -160,20 +117,6 @@ function emptyDetailForm(): DetailForm {
     linkedId: '',
     notes: ['読み取りに失敗したため、手入力で続けられます。'],
   }
-}
-
-function emptyPartyForms(): PartySlotForm[] {
-  return [0, 1, 2, 3, 4].map(() => ({
-    occupancy: 'unread',
-    displayName: '',
-    level: '',
-    action: 'create',
-    linkedId: '',
-    rawName: null,
-    nameStatus: 'unread',
-    rawLevel: null,
-    levelStatus: 'unread',
-  }))
 }
 
 function toDraft(form: DetailForm): IndividualDraft {
@@ -425,13 +368,10 @@ export function ImportPage() {
   const savingRef = useRef(false)
   const detailBaselineRef = useRef<DetailForm | null>(null)
   const lastLinkedRef = useRef<Individual | null>(null)
-  const [kind, setKind] = useState<ScreenKind>('party')
   const [fileName, setFileName] = useState('')
   const [state, setState] = useState<ProcessState>('idle')
-  const [message, setMessage] = useState('編成画面または個体詳細のPNG/JPEGを選んでください。画像は端末内で処理し、処理後に破棄します。')
+  const [message, setMessage] = useState('画像を選んでください。読み取った内容は保存前に修正できます。')
   const [individuals, setIndividuals] = useState<Individual[]>([])
-  const [partyName, setPartyName] = useState('取り込んだ編成')
-  const [partySlots, setPartySlots] = useState<PartySlotForm[] | null>(null)
   const [detailForm, setDetailForm] = useState<DetailForm | null>(null)
   const [features, setFeatures] = useState<Array<number[] | null>>([])
   const [dictionaryError, setDictionaryError] = useState<string | null>(null)
@@ -462,7 +402,7 @@ export function ImportPage() {
     }
   }
 
-  async function processFile(file: File, screenKind: ScreenKind) {
+  async function processFile(file: File) {
     if (savingRef.current) {
       return
     }
@@ -475,7 +415,6 @@ export function ImportPage() {
     setFileName(file.name)
     setState('running')
     setSaveError(null)
-    setPartySlots(null)
     setDetailForm(null)
     detailBaselineRef.current = null
     lastLinkedRef.current = null
@@ -486,7 +425,7 @@ export function ImportPage() {
     setMessage('端末内で読み取っています…')
 
     try {
-      const result = await recognizeScreenshot(file, screenKind, { signal: controller.signal })
+      const result = await recognizeScreenshot(file, { signal: controller.signal })
       if (generation !== generationRef.current) {
         return
       }
@@ -498,16 +437,10 @@ export function ImportPage() {
       })
       fileRef.current = null
       setFeatures(result.features)
-      setDictionaryError(result.dictionaryError ?? null)
-      if (screenKind === 'party' && result.party) {
-        setPartySlots(partyFormsFromExtraction(result.party))
-      }
-      if (screenKind === 'detail' && result.detail) {
-        const nextForm = detailFormFromExtraction(result.detail)
-        detailBaselineRef.current = nextForm
-        lastLinkedRef.current = null
-        setDetailForm(nextForm)
-      }
+      setDictionaryError(result.dictionaryError)
+      const nextForm = detailFormFromExtraction(result.detail)
+      detailBaselineRef.current = nextForm
+      setDetailForm(nextForm)
       setState('review')
       setMessage('読み取り結果を確認し、必要な項目を直してから保存してください。')
     } catch (error) {
@@ -534,7 +467,6 @@ export function ImportPage() {
     generationRef.current += 1
     fileRef.current = null
     setFileName('')
-    setPartySlots(null)
     setDetailForm(null)
     detailBaselineRef.current = null
     lastLinkedRef.current = null
@@ -566,63 +498,12 @@ export function ImportPage() {
   function startManual() {
     fileRef.current = null
     setFeatures([])
-    if (kind === 'party') {
-      setPartySlots(emptyPartyForms())
-    } else {
-      const nextForm = emptyDetailForm()
-      detailBaselineRef.current = nextForm
-      lastLinkedRef.current = null
-      setDetailForm(nextForm)
-    }
+    const nextForm = emptyDetailForm()
+    detailBaselineRef.current = nextForm
+    lastLinkedRef.current = null
+    setDetailForm(nextForm)
     setState('review')
     setMessage('手入力で項目を埋めて保存できます。')
-  }
-
-  async function saveParty() {
-    if (!partySlots || savingRef.current) {
-      return
-    }
-    const generation = generationRef.current
-    savingRef.current = true
-    setSaving(true)
-    setSaveError(null)
-    try {
-      const slots = partySlots.map((slot, index) => {
-        if (slot.action === 'empty') {
-          return { type: 'empty' } satisfies ImportedPartySlot
-        }
-        if (slot.action === 'link') {
-          if (!slot.linkedId) {
-            throw new Error(`${index + 1}枠で紐付ける個体を選んでください。`)
-          }
-          return { type: 'link', id: slot.linkedId } satisfies ImportedPartySlot
-        }
-        return {
-          type: 'create',
-          draft: {
-            ...createEmptyDraft(),
-            nickname: blankToNull(slot.displayName),
-            level: parseOptionalNumber(slot.level),
-          },
-        } satisfies ImportedPartySlot
-      }) as [ImportedPartySlot, ImportedPartySlot, ImportedPartySlot, ImportedPartySlot, ImportedPartySlot]
-
-      await storage.saveImportedParty({
-        id: crypto.randomUUID(),
-        name: partyName,
-        slots,
-      })
-      await refreshIndividualsAfterSave()
-      if (generation === generationRef.current) {
-        onCancel()
-        setMessage('編成を保存しました。')
-      }
-    } catch (error) {
-      setSaveError(error instanceof Error ? error.message : '編成を保存できませんでした。')
-    } finally {
-      savingRef.current = false
-      setSaving(false)
-    }
   }
 
   async function saveDetail() {
@@ -703,32 +584,8 @@ export function ImportPage() {
     <section className="panel">
       <h2>取り込み</h2>
       <p>
-        編成画面や個体詳細のスクリーンショットを端末内で読み取ります。画像は外部へ送らず、処理後に破棄します。ゲーム画像は画面に表示しません。
+        個体詳細のスクリーンショットを端末内で読み取ります。画像は外部へ送らず、処理後に破棄します。ゲーム画像は画面に表示しません。
       </p>
-
-      <fieldset className="choice-set">
-        <legend>画面の種類</legend>
-        <label className="choice">
-          <input
-            type="radio"
-            name="screen-kind"
-            checked={kind === 'party'}
-            onChange={() => setKind('party')}
-            disabled={state === 'running' || saving}
-          />
-          編成画面
-        </label>
-        <label className="choice">
-          <input
-            type="radio"
-            name="screen-kind"
-            checked={kind === 'detail'}
-            onChange={() => setKind('detail')}
-            disabled={state === 'running' || saving}
-          />
-          個体詳細
-        </label>
-      </fieldset>
 
       <div className="file-field">
         <input
@@ -741,7 +598,7 @@ export function ImportPage() {
             const file = event.target.files?.[0]
             event.target.value = ''
             if (file) {
-              void processFile(file, kind)
+              void processFile(file)
             }
           }}
         />
@@ -773,7 +630,7 @@ export function ImportPage() {
             className="primary-button"
             onClick={() => {
               if (fileRef.current) {
-                void processFile(fileRef.current, kind)
+                void processFile(fileRef.current)
               }
             }}
           >
@@ -782,93 +639,6 @@ export function ImportPage() {
           <button type="button" className="secondary-button" onClick={startManual}>
             手入力で続ける
           </button>
-        </div>
-      ) : null}
-
-      {partySlots ? (
-        <div className="stack-form">
-          <label>
-            編成名
-            <input value={partyName} onChange={(event) => setPartyName(event.target.value)} />
-          </label>
-          {partySlots.map((slot, index) => {
-            const matches = similarIndividuals(individuals, slot.displayName, slot.level)
-            return (
-              <fieldset key={`party-slot-${index + 1}`}>
-                <legend>
-                  {index + 1}枠（
-                  {slot.occupancy === 'empty' ? '空き' : slot.occupancy === 'unread' ? '読み取り失敗' : '検出'}）
-                </legend>
-                <p className="hint">
-                  名前: {statusLabel(slot.nameStatus)}
-                  {slot.rawName ? ` / 読取「${slot.rawName}」` : ''}
-                  {' / '}
-                  Lv: {statusLabel(slot.levelStatus)}
-                  {slot.rawLevel ? ` / 読取「${slot.rawLevel}」` : ''}
-                </p>
-                <label>
-                  表示名
-                  <input
-                    value={slot.displayName}
-                    onChange={(event) => {
-                      const next = [...partySlots]
-                      next[index] = { ...slot, displayName: event.target.value }
-                      setPartySlots(next)
-                    }}
-                  />
-                </label>
-                <label>
-                  Lv
-                  <input
-                    inputMode="decimal"
-                    value={slot.level}
-                    onChange={(event) => {
-                      const next = [...partySlots]
-                      next[index] = { ...slot, level: event.target.value }
-                      setPartySlots(next)
-                    }}
-                  />
-                </label>
-                <label>
-                  保存方法
-                  <select
-                    value={slot.action}
-                    onChange={(event) => {
-                      const next = [...partySlots]
-                      next[index] = {
-                        ...slot,
-                        action: event.target.value as PartySlotForm['action'],
-                      }
-                      setPartySlots(next)
-                    }}
-                  >
-                    <option value="create">新規作成</option>
-                    <option value="link">既存個体に紐付け</option>
-                    <option value="empty">空き枠</option>
-                  </select>
-                </label>
-                {slot.action === 'link' ? (
-                  <label>
-                    既存個体
-                    <select
-                      value={slot.linkedId}
-                      onChange={(event) => {
-                        const next = [...partySlots]
-                        next[index] = { ...slot, linkedId: event.target.value }
-                        setPartySlots(next)
-                      }}
-                    >
-                      <option value="">選択してください</option>
-                      <IndividualSelectOptions individuals={individuals} matches={matches} />
-                    </select>
-                  </label>
-                ) : null}
-                {matches.length > 0 ? (
-                  <p className="hint">同名だけで上書きしません。紐付ける場合は個体IDを選んでください。</p>
-                ) : null}
-              </fieldset>
-            )
-          })}
         </div>
       ) : null}
 
@@ -1112,19 +882,13 @@ export function ImportPage() {
         </div>
       ) : null}
 
-      {partySlots || detailForm ? (
+      {detailForm ? (
         <div className="button-row">
           <button
             type="button"
             className="primary-button"
             disabled={saving}
-            onClick={() => {
-              if (partySlots) {
-                void saveParty()
-              } else {
-                void saveDetail()
-              }
-            }}
+            onClick={saveDetail}
           >
             {saving ? '保存しています…' : '保存'}
           </button>

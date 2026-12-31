@@ -2,9 +2,7 @@ import { describe, expect, it } from 'vitest'
 import observations from '../data/main-skill-observations.json'
 import { assignSubskillBoxesToSlots, extractDetail, findIngredientQuantityBoxes } from './extractDetail.ts'
 import { replaceBandBoxes } from './geometry.ts'
-import { planIngredientCrops } from './ingredientIcon.ts'
-import { extractParty } from './extractParty.ts'
-import { extractIngredientFeature, matchIngredientFeature } from './ingredientIcon.ts'
+import { extractIngredientFeature, matchIngredientFeature, planIngredientCrops } from './ingredientIcon.ts'
 import { parseIngredientCount } from './numbers.ts'
 import { correctAgainstDictionary } from './correct.ts'
 import { MAIN_SKILLS, NATURES, SUBSKILLS } from './dictionaries.ts'
@@ -28,41 +26,6 @@ function solidPixels(
   }
   return { width, height, data }
 }
-
-describe('synthetic party extraction', () => {
-  it('does not read digits in a party nickname as a level', () => {
-    const result = extractParty([box('ポリゴン2', 10, 300)], { width: 800, height: 500 })
-    expect(result.slots[0].displayName.value).toBe('ポリゴン2')
-    expect(result.slots[0].level.value).toBeNull()
-  })
-
-  it('keeps slot order and distinguishes empty slots from unread slots', () => {
-    const size = { width: 1000, height: 2000 }
-    const boxes = [
-      box('ピカチュウ', 40, 1400, 120),
-      box('Lv25', 50, 1460, 70),
-      box('イーブイ', 240, 1400, 100),
-      box('Lv18', 250, 1460, 70),
-      box('???', 820, 1410, 40),
-      box('Lv40', 830, 1460, 70),
-      box('カビゴン', 640, 1400, 100),
-      box('Lv33', 650, 1460, 70),
-    ]
-
-    const result = extractParty(boxes, size)
-    expect(result.slots.map((slot) => slot.displayName.value)).toEqual([
-      'ピカチュウ',
-      'イーブイ',
-      null,
-      'カビゴン',
-      null,
-    ])
-    expect(result.slots.map((slot) => slot.level.value)).toEqual([25, 18, null, 33, 40])
-    expect(result.slots[2].occupancy).toBe('empty')
-    expect(result.slots[4].occupancy).toBe('filled')
-    expect(result.slots[4].displayName.status).toBe('unread')
-  })
-})
 
 describe('synthetic detail extraction', () => {
   it('reads visible text, corrects unique dictionary hits, and leaves icon ingredients unconfirmed', () => {
