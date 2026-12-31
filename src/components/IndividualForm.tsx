@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { canonicalSubskillUnlockLevel, createEmptyDraft } from '../domain/individual.ts'
 import { blankToNull, numberToInput, parseOptionalNumber, textToInput } from '../domain/text.ts'
 import { SUBSKILL_UNLOCK_LEVELS, type Individual, type IndividualDraft } from '../domain/types.ts'
+import { MainSkillInput } from './MainSkillInput.tsx'
 
 type IndividualFormProps = {
   initial?: Individual
@@ -222,14 +223,12 @@ export function IndividualForm({
       </fieldset>
 
       <div className="field-grid">
-        <label>
-          メインスキル
-          <input
-            value={form.mainSkill}
-            onChange={(event) => update('mainSkill', event.target.value)}
-            autoComplete="off"
-          />
-        </label>
+        <MainSkillInput
+          species={form.species}
+          form={form.form}
+          value={form.mainSkill}
+          onChange={(value) => update('mainSkill', value)}
+        />
         <label>
           メインスキルLv
           <input

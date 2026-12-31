@@ -18,9 +18,11 @@ const catalog = master.pokemon.map((entry) => ({
   type: verified(entry.verifiedBy.type) ? entry.type : null,
   specialty: verified(entry.verifiedBy.specialty) ? entry.specialty : null,
   mainSkill: hasResolvableInGameSkillEvidence(entry, sources) ? entry.mainSkill : null,
-  slots: entry.ingredientSlots.map(({ unlockLevel, candidates }) => {
+  slots: entry.ingredientSlots.map((slot) => {
+    const { unlockLevel, candidates } = slot
+    const customizable = 'customizable' in slot && slot.customizable === true
     const known = candidates.filter((item) => verified(item.verifiedBy))
-    return { unlockLevel, known, complete: known.length > 0 && known.length === candidates.length }
+    return { unlockLevel, known, customizable, complete: known.length > 0 && known.length === candidates.length }
   }),
 }))
 
@@ -75,7 +77,9 @@ export function suggestSpeciesForms(input: SpeciesEvidence) {
     }
     if (types.has(type) && entry.type) compare('タイプ', type === entry.type, 3)
     if (specialties.has(specialty) && entry.specialty) compare('得意', specialty === entry.specialty, 2)
-    entry.slots.forEach(({ known, complete, unlockLevel }, i) => {
+    entry.slots.forEach(({ known, complete, unlockLevel, customizable }, i) => {
+      // 変更可能な枠は選択後の入力補助にだけ使う。
+      if (customizable) return
       const item = ingredients[i]
       if (!item || !known.length) return
       const { food, count } = item

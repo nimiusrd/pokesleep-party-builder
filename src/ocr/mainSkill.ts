@@ -1,4 +1,4 @@
-import { MAIN_SKILL_ALIASES, MAIN_SKILL_MASTER, MAIN_SKILLS } from './dictionaries.ts'
+import { MAIN_SKILL_ALIASES, MAIN_SKILL_MASTER, MAIN_SKILLS, MEW_SKILL_OPTIONS } from './dictionaries.ts'
 import { correctAgainstDictionary, type CorrectionResult } from './correct.ts'
 import { normalizeOcrText } from './normalize.ts'
 
@@ -9,6 +9,14 @@ function masterName(value: string): string | null {
 
 function putIdentification(map: Record<string, string>, from: string, to: string): void {
   map[normalizeOcrText(from)] = to
+}
+
+// 括弧内は個体の現在の設定。種族の分類や、ほかの固有名の括弧内とは扱いが異なる。
+export function parseMewSkill(value: string) {
+  const text = normalizeOcrText(value)
+  if (text !== 'オールマイティー' && !text.startsWith('オールマイティー(')) return null
+  const effect = MEW_SKILL_OPTIONS.find((name) => text === `オールマイティー(${name})`) ?? null
+  return { display: effect ? text : value, effect }
 }
 
 function buildMainSkillIdentification(): Record<string, string> {
@@ -27,6 +35,10 @@ function buildMainSkillIdentification(): Record<string, string> {
 
   for (const [screen, identified] of Object.entries(MAIN_SKILL_ALIASES)) {
     putIdentification(map, screen, identified)
+  }
+
+  for (const effect of MEW_SKILL_OPTIONS) {
+    putIdentification(map, `オールマイティー(${effect})`, 'オールマイティー')
   }
 
   return map
@@ -75,6 +87,7 @@ export function identifyMainSkill(raw: string): string {
   if (mapped) {
     return mapped
   }
+  if (parseMewSkill(raw)) return raw
 
   assembleFromMasterNames(normalized)
   return MAIN_SKILL_IDENTIFICATION[normalized] ?? raw
@@ -96,6 +109,9 @@ export function correctMainSkill(
   if (normalized === '') {
     return { raw, value: raw, corrected: false }
   }
+
+  const mew = parseMewSkill(raw)
+  if (mew) return { raw, value: mew.display, corrected: mew.display !== raw }
 
   const identified = identifyMainSkill(raw)
   if (masterName(identified) && normalizeOcrText(identified) !== normalized) {

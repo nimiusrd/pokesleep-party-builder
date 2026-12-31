@@ -124,6 +124,23 @@ export const MAIN_SKILL_MASTER = [
   'オールマイティー',
 ] as const
 
+// ミュウの設定候補。初期値を既存個体や読取不明の値には補完しない。
+export const MEW_INITIAL_SKILL = 'ゆびをふる'
+export const MEW_SKILL_OPTIONS = [
+  MEW_INITIAL_SKILL,
+  'エナジーチャージS',
+  'エナジーチャージM',
+  'ゆめのかけらゲットS',
+  '食材ゲットS',
+  'げんきエールS',
+  'げんきチャージS',
+  'げんきオールS',
+  '料理チャンスS',
+  '料理パワーアップS',
+  'おてつだいサポートS',
+  'きのみバースト',
+] as const satisfies readonly (typeof MAIN_SKILL_MASTER)[number][]
+
 // 観測済みの画面表記から識別名への対応。括弧は半角のまま持つ。
 export const MAIN_SKILL_ALIASES = {
   'ものまね(スキルコピー)': 'スキルコピー',
@@ -171,6 +188,7 @@ export const INGREDIENTS = [
   'めざましコーヒー',
   'ずっしりカボチャ',
   'つやつやアボカド',
+  'ひとくちナッツ',
 ] as const
 
 const SPECIES_NAMES = [

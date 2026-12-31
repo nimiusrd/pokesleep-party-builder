@@ -3,6 +3,7 @@ import { createEmptyDraft, displayName, displaySpecies, shortId } from '../domai
 import { blankToNull, numberToInput, parseOptionalNumber, textToInput } from '../domain/text.ts'
 import { SUBSKILL_UNLOCK_LEVELS, type Individual, type IndividualDraft } from '../domain/types.ts'
 import { SpeciesSuggestions } from '../components/SpeciesSuggestions.tsx'
+import { MainSkillInput } from '../components/MainSkillInput.tsx'
 import { selectedSpecies, type SpeciesEvidence } from '../ocr/suggestSpecies.ts'
 import { suggestIngredients } from '../ocr/ingredientDictionary.ts'
 import type { ImportedPartySlot } from '../storage/repository.ts'
@@ -958,7 +959,8 @@ export function ImportPage() {
             {detailForm.ingredientNames.map((name, index) => {
               const candidate = detailForm.ingredientCandidates[index]
               const count = detailForm.ingredientCounts[index].trim()
-              const options = selected?.slots[index].known ?? []
+              const slot = selected?.slots[index]
+              const options = slot?.known ?? []
               const matching = options.filter((item) => !count || item.count === Number(count))
               const confirmed = name.trim() && detailForm.ingredientSources[index] !== 'linked'
               return (
@@ -994,7 +996,7 @@ export function ImportPage() {
                   )}
                   {options.length > 0 && (
                     <p className="hint">
-                      {selected?.species}の{index === 0 ? '初期' : `Lv.${index * 30}`}候補　
+                      {selected?.species}の{index === 0 ? '初期' : `Lv.${index * 30}`}候補{slot?.customizable && '（変更可能）'}　
                       {options.map((option) => `${option.name} ×${option.count}`).join('、')}
                       {!matching.length && '（入力した個数と不一致）'}
                     </p>
@@ -1018,13 +1020,12 @@ export function ImportPage() {
             <p className="hint">メインスキルの識別名　{detailForm.ocrMainSkillValue}</p>
           )}
           <div className="field-grid">
-            <label>
-              メインスキル
-              <input
-                value={detailForm.mainSkill}
-                onChange={(event) => setDetailForm({ ...detailForm, mainSkill: event.target.value, skillFromMaster: false })}
-              />
-            </label>
+            <MainSkillInput
+              species={detailForm.species}
+              form={detailForm.form}
+              value={detailForm.mainSkill}
+              onChange={(value) => setDetailForm({ ...detailForm, mainSkill: value, skillFromMaster: false })}
+            />
             {suggestedSkill && suggestedSkill !== detailForm.mainSkill && (
               <button
                 type="button"

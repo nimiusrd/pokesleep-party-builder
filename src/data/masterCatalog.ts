@@ -8,6 +8,7 @@ export type MasterIngredientCandidate = {
 
 export type MasterIngredientSlot = {
   unlockLevel: number
+  customizable?: boolean
   candidates: MasterIngredientCandidate[]
 }
 

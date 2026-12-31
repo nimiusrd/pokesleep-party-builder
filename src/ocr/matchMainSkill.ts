@@ -5,7 +5,7 @@ import {
   type MasterSkillDocument,
 } from '../data/mainSkillReconciliation.ts'
 import { MAIN_SKILL_MASTER, MAIN_SKILLS } from './dictionaries.ts'
-import { identifyMainSkill } from './mainSkill.ts'
+import { identifyMainSkill, parseMewSkill } from './mainSkill.ts'
 import { normalizeOcrText } from './normalize.ts'
 
 const CHANGEABLE_SKILLS = new Set(['ゆびをふる', 'スキルコピー', 'へんしん', 'ものまね', 'オールマイティー'])
@@ -47,6 +47,7 @@ export function isChangeableMainSkill(skill: string | null): boolean {
   if (!skill) {
     return false
   }
+  if (parseMewSkill(skill)) return true
   const identified = identifyMainSkill(skill)
   return CHANGEABLE_SKILLS.has(skill) || CHANGEABLE_SKILLS.has(identified)
 }
@@ -56,6 +57,11 @@ export function collectMainSkillCandidates(ocrRaw: string | null, ocrValue: stri
   const found = new Set<string>()
 
   for (const seed of seeds) {
+    const mew = parseMewSkill(seed)
+    if (mew) {
+      if (mew.effect) found.add(mew.display)
+      continue
+    }
     const identified = identifyMainSkill(seed)
     found.add(identified)
     const normalized = normalizeOcrText(seed)

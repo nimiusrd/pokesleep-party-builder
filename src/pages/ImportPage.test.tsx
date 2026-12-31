@@ -786,10 +786,10 @@ describe('Import page', () => {
     expect(screen.getByLabelText('メインスキル')).toHaveValue('料理パワーアップS')
   })
 
-  it('keeps a pending species as a name hint and does not propose a fixed value for a changeable skill', async () => {
+  it('keeps a dictionary-only species as a hint and does not fix a changeable skill', async () => {
     const user = userEvent.setup()
     recognizeScreenshot.mockResolvedValue(detailResult(detailExtraction({
-      nickname: { raw: 'タツベイ', value: 'タツベイ', status: 'ok', score: 1 },
+      nickname: { raw: 'ジラーチ', value: 'ジラーチ', status: 'ok', score: 1 },
       mainSkill: { raw: '食材ゲットS', value: '食材ゲットS', status: 'ok', score: 1 },
     })))
     renderImport()
@@ -800,8 +800,34 @@ describe('Import page', () => {
     await user.type(screen.getByLabelText('種族'), 'ピッピ')
     expect(screen.getByText(/変更可能なスキル/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '候補「ゆびをふる」を使う' })).not.toBeInTheDocument()
-    expect(screen.getByLabelText('表示名')).toHaveValue('タツベイ')
+    expect(screen.getByLabelText('表示名')).toHaveValue('ジラーチ')
     expect(screen.getByLabelText('メインスキル')).toHaveValue('食材ゲットS')
+  })
+
+  it('offers Mew’s settings without filling an ingredient or overriding the current skill', async () => {
+    const user = userEvent.setup()
+    const skill = 'オールマイティー(食材ゲットS)'
+    recognizeScreenshot.mockResolvedValue(detailResult(detailExtraction({
+      nickname: { raw: 'ミュウ', value: 'ミュウ', status: 'ok', score: 1 },
+      mainSkill: { raw: skill, value: skill, status: 'ok', score: 1 },
+    })))
+    renderImport()
+    await user.click(screen.getByRole('radio', { name: '個体詳細' }))
+    await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), new File(['test'], 'detail.png', { type: 'image/png' }))
+    const choice = await screen.findByRole('button', { name: 'ミュウ（通常）を選択' })
+    expect(screen.getByLabelText('種族')).toHaveValue('')
+    await user.click(choice)
+    const input = screen.getByLabelText<HTMLInputElement>('メインスキル')
+    expect(input).toHaveValue(skill)
+    expect(input.list?.options[0].value).toBe('オールマイティー(ゆびをふる)')
+    expect(screen.getByText(/ミュウのLv.60候補（変更可能）.*おいしいシッポ ×2/)).toBeInTheDocument()
+    expect(screen.getByLabelText('食材1')).toHaveValue('')
+    expect(screen.queryByRole('button', { name: '候補「オールマイティー」を使う' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '保存' }))
+    await screen.findByText('個体を保存しました。')
+    const [saved] = await createIndexedDbRepository().listIndividuals()
+    expect(saved).toMatchObject({ species: 'ミュウ', mainSkill: skill })
+    expect(saved.ingredients.every((slot) => slot.name === null)).toBe(true)
   })
 
   it('suggests both forms before entry, keeps the name and only saves a selected form', async () => {

@@ -100,6 +100,19 @@ describe('published data schemas', () => {
     const issues = validatePublishedData(loadPublishedData())
     expect(issues, formatValidationIssues(issues)).toEqual([])
   })
+
+  it('rejects treating configurable slots as ordinary slots or vice versa', () => {
+    for (const species of ['ミュウ', 'フシギダネ']) {
+      const documents = cloneDocuments()
+      const master = documents.master as {
+        pokemon: Array<{ species: string; ingredientSlots: Array<{ customizable?: boolean }> }>
+      }
+      const slot = master.pokemon.find((row) => row.species === species)!.ingredientSlots[0]
+      if (species === 'ミュウ') delete slot.customizable
+      else slot.customizable = true
+      expectIssues(documents, PUBLISHED_DATA_FILES.master, '/ingredientSlots/0/customizable')
+    }
+  })
 })
 
 describe('published data allowed gaps', () => {

@@ -75,6 +75,7 @@
         "unlockLevel": {
           "const": 1
         },
+        "customizable": { "const": true },
         "candidates": {
           "type": "array",
           "items": {
@@ -91,6 +92,7 @@
         "unlockLevel": {
           "const": 30
         },
+        "customizable": { "const": true },
         "candidates": {
           "type": "array",
           "items": {
@@ -107,6 +109,7 @@
         "unlockLevel": {
           "const": 60
         },
+        "customizable": { "const": true },
         "candidates": {
           "type": "array",
           "items": {

@@ -1,6 +1,6 @@
 import { NATURES, SPECIES, SUBSKILLS } from './dictionaries.ts'
 import { correctAgainstDictionary } from './correct.ts'
-import { correctMainSkill, isIdentifiedMainSkill } from './mainSkill.ts'
+import { correctMainSkill, isIdentifiedMainSkill, parseMewSkill } from './mainSkill.ts'
 import {
   numberField,
   reviewIfLowScore,
@@ -93,6 +93,9 @@ function correctedMainSkill(box: OcrBox | null): ExtractedText {
     return textField(box.text, null, 'needs-review', box.score)
   }
   const correction = correctMainSkill(box.text, { allowExtraChar: true })
+  if (parseMewSkill(box.text)?.effect === null) {
+    return textField(box.text, box.text, 'needs-review', box.score)
+  }
   const status = correction.corrected
     ? 'corrected'
     : isIdentifiedMainSkill(correction.value)
