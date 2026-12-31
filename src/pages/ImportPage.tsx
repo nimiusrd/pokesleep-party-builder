@@ -573,13 +573,17 @@ export function ImportPage() {
     }
   }
 
+  function editEvidence(changes: Partial<DetailForm>) {
+    setDetailForm((current) => current && refreshSuggestion({ ...current, ...changes }))
+  }
+
   function setIngredient(index: number, value: string, source: 'manual' | 'master') {
     if (!detailForm) return
     const ingredientNames = [...detailForm.ingredientNames] as DetailForm['ingredientNames']
     const ingredientSources = [...detailForm.ingredientSources]
     ingredientNames[index] = value
     ingredientSources[index] = source
-    setDetailForm({ ...detailForm, ingredientNames, ingredientSources })
+    editEvidence({ ingredientNames, ingredientSources })
   }
 
   const selected = detailForm && selectedSpecies(detailForm.species, detailForm.form)
@@ -691,7 +695,7 @@ export function ImportPage() {
             表示名
             <input
               value={detailForm.nickname}
-              onChange={(event) => setDetailForm({ ...detailForm, nickname: event.target.value })}
+              onChange={(event) => editEvidence({ nickname: event.target.value })}
             />
           </label>
           <p className="hint">表示名の読取原文　{detailForm.rawName ?? '未検出'}</p>
@@ -728,9 +732,7 @@ export function ImportPage() {
               <input
                 inputMode="decimal"
                 value={detailForm.level}
-                onChange={(event) => setDetailForm(refreshSuggestion({
-                  ...detailForm, level: event.target.value, trustedLevel: true,
-                }))}
+                onChange={(event) => editEvidence({ level: event.target.value, trustedLevel: true })}
               />
             </label>
             <label>
@@ -745,14 +747,14 @@ export function ImportPage() {
               タイプ
               <input
                 value={traits.type}
-                onChange={(event) => setDetailForm({ ...detailForm, type: event.target.value })}
+                onChange={(event) => editEvidence({ type: event.target.value })}
               />
             </label>
             <label>
               得意
               <input
                 value={traits.specialty}
-                onChange={(event) => setDetailForm({ ...detailForm, specialty: event.target.value })}
+                onChange={(event) => editEvidence({ specialty: event.target.value })}
               />
             </label>
             <label>
@@ -771,18 +773,16 @@ export function ImportPage() {
                 <input
                   inputMode="numeric"
                   value={detailForm.observedInventory}
-                  onChange={(event) => setDetailForm(refreshSuggestion({
-                    ...detailForm, observedInventory: event.target.value,
-                  }))}
+                  onChange={(event) => editEvidence({ observedInventory: event.target.value })}
                 />
               </label>
               <label>
                 おやすみリボンの累計加算
                 <select
                   value={detailForm.ribbonBonus ?? ''}
-                  onChange={(event) => setDetailForm(refreshSuggestion({
-                    ...detailForm, ribbonBonus: event.target.value === '' ? null : Number(event.target.value),
-                  }))}
+                  onChange={(event) => editEvidence({
+                    ribbonBonus: event.target.value === '' ? null : Number(event.target.value),
+                  })}
                 >
                   <option value="">不明</option>
                   {RIBBON_BONUSES.map((bonus) => <option key={bonus} value={bonus}>+{bonus}個</option>)}
@@ -824,7 +824,7 @@ export function ImportPage() {
                       onChange={(event) => {
                         const next = [...detailForm.ingredientCounts] as DetailForm['ingredientCounts']
                         next[index] = event.target.value
-                        setDetailForm({ ...detailForm, ingredientCounts: next })
+                        editEvidence({ ingredientCounts: next })
                       }}
                     />
                   </label>
@@ -867,13 +867,13 @@ export function ImportPage() {
               species={detailForm.species}
               form={detailForm.form}
               value={traits.mainSkill}
-              onChange={(value) => setDetailForm({ ...detailForm, mainSkill: value, acceptedSkillFor: undefined })}
+              onChange={(value) => editEvidence({ mainSkill: value, acceptedSkillFor: undefined })}
             />
             {suggestedSkill && suggestedSkill !== traits.mainSkill && (
               <button
                 type="button"
                 className="secondary-button"
-                onClick={() => setDetailForm({ ...detailForm, mainSkill: undefined, acceptedSkillFor: selected?.id })}
+                onClick={() => editEvidence({ mainSkill: undefined, acceptedSkillFor: selected?.id })}
               >
                 候補「{suggestedSkill}」を使う
               </button>
@@ -899,7 +899,7 @@ export function ImportPage() {
                     next[index] = event.target.value
                     const trustedSubskills = [...detailForm.trustedSubskills]
                     trustedSubskills[index] = true
-                    setDetailForm(refreshSuggestion({ ...detailForm, subskills: next, trustedSubskills }))
+                    editEvidence({ subskills: next, trustedSubskills })
                   }}
                 />
               </label>

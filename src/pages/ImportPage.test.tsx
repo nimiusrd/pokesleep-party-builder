@@ -1211,6 +1211,71 @@ describe('Import page', () => {
     })
   })
 
+  it('refreshes the automatic species, derived traits and saved values when the name changes', async () => {
+    const user = userEvent.setup()
+    const extraction = detailExtraction({
+      nickname: { raw: 'ウパー', value: 'ウパー', score: 1, status: 'ok' },
+    })
+    extraction.ingredients.forEach((slot) => { slot.count.value = null })
+    recognizeScreenshot.mockResolvedValue(detailResult(extraction))
+    renderImport()
+    await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), new File(['test'], 'detail.png', { type: 'image/png' }))
+    const nickname = await screen.findByLabelText('表示名')
+    expect(screen.getByLabelText('種族')).toHaveValue('ウパー')
+    await user.clear(nickname)
+    expect(screen.getByLabelText('種族')).toHaveValue('')
+    expect(screen.getByLabelText('タイプ')).toHaveValue('')
+    await user.type(nickname, 'リザードン')
+    expect(screen.getByText(/第一候補「リザードン（通常）」を自動入力/)).toBeInTheDocument()
+    expect(screen.getByLabelText('タイプ')).toHaveValue('ほのお')
+    expect(screen.getByLabelText('メインスキル')).toHaveValue('食材ゲットS')
+    await user.click(screen.getByRole('button', { name: '保存' }))
+    await screen.findByText('個体を保存しました。')
+    const [saved] = await createIndexedDbRepository().listIndividuals()
+    expect(saved).toMatchObject({ species: 'リザードン', form: null, type: 'ほのお', mainSkill: '食材ゲットS' })
+  })
+
+  it.each([
+    ['タイプ', 'どく', 'ウパー（パルデア）'],
+    ['食材1', 'リラックスカカオ', 'ウパー（パルデア）'],
+    ['個数', '4', 'ウパー（パルデア）'],
+    ['メインスキル', '食材ゲットS', 'フシギダネ（通常）'],
+    ['得意', 'スキル', 'ヤドン（通常）'],
+  ])('follows the first candidate after correcting %s', async (label, value, expected) => {
+    const user = userEvent.setup()
+    recognizeScreenshot.mockResolvedValue(detailResult(label === '得意' ? detailExtraction() : wooperExtraction()))
+    renderImport()
+    await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), new File(['test'], 'detail.png', { type: 'image/png' }))
+    const species = await screen.findByLabelText('種族')
+    expect(species).toHaveValue(label === '得意' ? 'ディグダ' : 'ウパー')
+    const input = label === '個数' ? screen.getAllByLabelText(label)[1] : screen.getByLabelText(label)
+    await user.clear(input)
+    await user.type(input, value)
+    expect(screen.getByRole('button', { name: expected + 'を選択中' })).toBeInTheDocument()
+    expect(screen.getByText(new RegExp('第一候補「' + expected + '」'))).toBeInTheDocument()
+    expect(input).toHaveValue(value)
+  })
+
+  it('keeps the linked species and explicit deferral when the evidence changes', async () => {
+    const user = userEvent.setup()
+    const existing = await seedIndividual({ species: 'イーブイ' })
+    recognizeScreenshot.mockResolvedValue(detailResult(wooperExtraction()))
+    renderImport()
+    await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), new File(['test'], 'detail.png', { type: 'image/png' }))
+    const mode = await screen.findByLabelText('保存方法')
+    await user.selectOptions(mode, 'link')
+    await user.selectOptions(screen.getByLabelText('既存個体'), existing.id)
+    const type = screen.getByLabelText('タイプ')
+    await user.clear(type)
+    await user.type(type, 'どく')
+    expect(screen.getByLabelText('種族')).toHaveValue('イーブイ')
+    await user.selectOptions(mode, 'create')
+    expect(screen.getByLabelText('フォルム')).toHaveValue('パルデア')
+    await user.click(screen.getByRole('button', { name: '種族・すがたを保留' }))
+    await user.clear(type)
+    expect(screen.getByLabelText('種族')).toHaveValue('')
+  })
+
   it('uses edits for new suggestions and keeps the original OCR skill visible', async () => {
     const user = userEvent.setup()
     const extraction = detailExtraction({
