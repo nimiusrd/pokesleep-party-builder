@@ -1,6 +1,10 @@
 import { fillMissingFields, planDetailRegions } from './detailRegions.ts'
 import { suggestIngredients } from './ingredientDictionary.ts'
-import { extractDetail, findIngredientQuantityBoxes } from './extractDetail.ts'
+import { extractDetail, findIngredientQuantityBoxes, readBerryCount } from './extractDetail.ts'
+import { findBerryRow } from './ingredientLayout.ts'
+import { berryDictionaryUrl } from './assets.ts'
+import { berryAboveCard, berryByLabel, extractBerryFeature, matchBerryFeature, parseBerryDictionary, type BerryMatch } from './berryIcon.ts'
+import { readSubskillLocks } from './subskillLayout.ts'
 import {
   cropIngredientPixels,
   extractIngredientFeature,
@@ -19,6 +23,17 @@ export type RecognitionOutput = {
   elapsedMs: number
   width: number
   height: number
+}
+
+async function suggestBerry(feature: number[] | null, foundRegion: boolean, signal?: AbortSignal): Promise<BerryMatch> {
+  if (!feature) return { type: null, reason: foundRegion ? 'pixels' : 'region' }
+  try {
+    const response = await fetch(berryDictionaryUrl(), { signal })
+    if (response.ok) return matchBerryFeature(feature, parseBerryDictionary(await response.json()))
+  } catch {
+    signal?.throwIfAborted()
+  }
+  return { type: null, reason: 'dictionary' }
 }
 
 export async function recognizeScreenshot(
@@ -56,13 +71,22 @@ export async function recognizeScreenshot(
       : fillMissingFields(full, extractDetail(allBoxes, ocr.size))
     const quantities = findIngredientQuantityBoxes(detailBoxes, ocr.size)
     const { pixels } = loaded
+    const card = berryAboveCard(pixels)
+    const { label, quantity } = findBerryRow(allBoxes, ocr.size, card)
+    const region = card ?? (label && berryByLabel(pixels, label, quantity))
+    const berryFeature = region && extractBerryFeature(pixels, region, quantity)
+    detail.berryCount = readBerryCount(quantity)
+    detail.subskillLocks = readSubskillLocks(detailBoxes)
     const features = planIngredientCrops(ocr.size, quantities, detailBoxes).map((crop) => {
       const region = crop && cropIngredientPixels(pixels, crop)
       if (!region) return null
       const vector = extractIngredientFeature(region)
       return vector.some(Boolean) ? vector : null
     })
-    const { matches, error } = await suggestIngredients(features)
+    const [{ matches, error }, berry] = await Promise.all([
+      suggestIngredients(features), suggestBerry(berryFeature, !!region, options.signal),
+    ])
+    detail.berry = berry
     options.signal?.throwIfAborted()
     detail.ingredients.forEach((slot, i) => {
       const match = matches[i]

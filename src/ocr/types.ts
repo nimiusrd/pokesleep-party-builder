@@ -1,3 +1,5 @@
+import type { BerryMatch } from './berryIcon.ts'
+
 export type OcrBox = {
   text: string
   score: number
@@ -37,6 +39,9 @@ export type DetailExtraction = {
   level: ExtractedNumber
   sp: ExtractedNumber
   observedInventory: ExtractedNumber
+  berry?: BerryMatch
+  berryCount?: ExtractedNumber
+  subskillLocks?: (boolean | null)[]
   nature: ExtractedText
   mainSkill: ExtractedText
   mainSkillLevel: ExtractedNumber

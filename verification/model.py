@@ -1,4 +1,4 @@
-"""Issue #62. Symbolic inventory and bounded ranking, independent of the app."""
+"""Issue #62. Observation rules and bounded ranking, independent of the app."""
 import argparse
 import json
 import os
@@ -100,6 +100,61 @@ def inventory_checks(omit_eight=False):
     yield check("difference-seven", [*domain, shown == generate(7)], infer(grades, visible, False) == MISMATCH)
 
 
+def berry_type_checks():
+    # Maxima after grouping variants by type. Zero represents no usable type.
+    best, second = z.Reals("best second")
+    manual, inferred, target = z.Ints("manual inferred target")
+    usable, disabled = z.Bools("usable disabled")
+    domain = [best <= 1, best >= second, second >= 0, manual >= 0, manual <= 18,
+              inferred >= 1, inferred <= 18, target >= 1, target <= 18]
+    accepted = z.And(usable, z.Not(disabled), best * 10 >= 9,
+                     best - second > z.RealVal("1/1000000000000"))
+    selected = z.If(manual > 0, manual, z.If(accepted, inferred, 0))
+    delta = z.If(selected == 0, 0, z.If(selected == target, 3, -3))
+    yield check("type/manual-once", [*domain, manual > 0], delta == z.If(manual == target, 3, -3))
+    yield check("type/hold", [*domain, manual == 0, z.Or(best == second, best * 10 < 9,
+                z.Not(usable), disabled)], delta == 0)
+    yield check("type/threshold", [*domain, manual == 0, usable, z.Not(disabled),
+                best * 10 == 9, second * 10 <= 8], delta == z.If(inferred == target, 3, -3))
+
+
+def specialty_checks():
+    # Generation: four specialties, at most one Berry Finding S, any mask of missing readings.
+    kind, level, slot, shown = z.Ints("kind level slot shown")
+    has_level, has_b, has_f, conflict = z.Bools("has_level has_b has_f lock_conflict")
+    visible = [z.Bool(f"read{lv}") for lv in LEVELS]
+    berries = z.If(one_of(kind, [0, 3]), 2, 1)
+    food = z.If(one_of(kind, [1, 3]), 2, 1)
+    active = z.Or([z.And(slot == i, level >= lv) for i, lv in enumerate(LEVELS)])
+    domain = [one_of(kind, range(4)), level >= 1, level <= 100, slot >= -1, slot < len(LEVELS)]
+    generated = [*domain, shown == berries + z.If(active, 1, 0)]
+    # Observation: no subtraction, subtraction, or both are possible.
+    seen = z.And(has_level, z.Or([z.And(flag, slot == i, level >= lv)
+                                 for i, (flag, lv) in enumerate(zip(visible, LEVELS))]))
+    complete = z.And(has_level, *[z.Or(level < lv, flag) for flag, lv in zip(visible, LEVELS)])
+
+    def feasible(b):
+        return z.And(has_b, z.Not(conflict), z.Or(z.And(z.Not(seen), shown == b),
+                     z.And(z.Or(seen, z.Not(complete)), shown - 1 == b)))
+
+    hold = z.Not(z.Or(feasible(1), feasible(2)))
+    pairs = [(2, 1), (1, 2), (1, 1), (2, 2)]
+    candidates = [z.And(z.Or(hold, feasible(b)), z.Or(z.Not(has_f), food == f)) for b, f in pairs]
+    yield check("specialty/retain-truth", generated,
+                z.And([z.Implies(kind == i, c) for i, c in enumerate(candidates)]))
+    yield check("specialty/unique-complete", [*generated, complete, has_b, has_f, z.Not(conflict)],
+                z.And([c == (kind == i) for i, c in enumerate(candidates)]))
+    yield check("specialty/unknown-bonus-two", [*domain, shown == 2, has_b, z.Not(conflict),
+                z.Not(seen), z.Not(complete)], z.And(feasible(1), feasible(2)))
+    impossible = z.Or(z.And(shown == 1, seen), z.And(shown == 3, complete, z.Not(seen)))
+    yield check("specialty/hold-only-berries", [*domain, z.Or(conflict, impossible, z.Not(has_b))],
+                z.And(hold, *[c == z.Or(z.Not(has_f), f == food) for c, (_, f) in zip(candidates, pairs)]))
+    for i, lv in enumerate(LEVELS):
+        yield check(f"specialty/unlock-{lv}", [*generated, slot == i, level >= lv - 1, level <= lv + 1,
+                    has_b, complete, z.Not(conflict)],
+                    z.And(feasible(berries), z.Not(feasible(3 - berries)), seen == (level >= lv)))
+
+
 def ranking_checks():
     # Symbolic sorted prefix of length 0..RANK_BOUND. Each input index is a distinct identity.
     ids = range(RANK_BOUND)
@@ -150,14 +205,14 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--omit-eight", action="store_true", help="inject a test fault into the inference model")
     args = parser.parse_args()
-    checks = [*inventory_checks(args.omit_eight), *ranking_checks()]
+    checks = [*inventory_checks(args.omit_eight), *berry_type_checks(), *specialty_checks(), *ranking_checks()]
     failed = [c for c in checks if c["status"] != "proved"]
     report = {"z3": z.get_version_string(), "rankBound": RANK_BOUND, "omitEight": args.omit_eight, "checks": checks}
     OUTPUT.mkdir(exist_ok=True)
     (OUTPUT / "model.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-    summary = (f"## 最大所持数のZ3検査（{report['z3']}）\n\n"
+    summary = (f"## タイプ・得意・最大所持数のZ3検査（{report['z3']}）\n\n"
                f"前提が SAT、反例が UNSAT の性質は {len(checks)-len(failed)} / {len(checks)} 件。"
-               f"所持数補正・欠損・解放境界と、0〜{RANK_BOUND} 件の同順位処理を検査。\n")
+               f"タイプ採点、得意候補、所持数補正、欠損・解放境界と、0〜{RANK_BOUND} 件の同順位処理を検査。\n")
     for case in failed:
         summary += f"\n- {case['property']} — {case['status']}\n"
         print(json.dumps({k: v for k, v in case.items() if k != "smt2"}))

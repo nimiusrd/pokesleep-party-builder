@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { rememberIngredientFeature } from './featureStore.ts'
 import { DEFAULT_BACKGROUND, extractIngredientFeature } from './ingredientIcon.ts'
@@ -21,6 +22,34 @@ describe('detail pipeline on synthetic pixels', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
     vi.clearAllMocks()
+  })
+
+  it.each(['ok', 'offline', 'invalid'])('reads the berry count independently from the dictionary (%s)', async (mode) => {
+    const size = { width: 600, height: 800 }
+    const data = new Uint8ClampedArray(size.width * size.height * 4)
+    for (let y = 180; y < 215; y++) for (let x = 275; x < 305; x++) {
+      data.set([255, 0, 0, 255], (y * size.width + x) * 4)
+    }
+    const dictionary = JSON.parse(readFileSync('public/ocr/berry-features.json', 'utf8'))
+    dictionary.berries.キーのみ.vectors[4] = Array.from({ length: 216 }, (_, i) => i === 180 ? 255 : 0)
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (!url.endsWith('/ocr/berry-features.json')) return new Response(null, { status: 503 })
+      if (mode === 'offline') throw new Error('offline')
+      return Response.json(mode === 'invalid' ? {} : dictionary)
+    }))
+    vi.mocked(loadImageFile).mockResolvedValueOnce({
+      bitmap: {} as ImageBitmap, canvas: document.createElement('canvas'), pixels: { ...size, data },
+    })
+    vi.mocked(recognizeImage).mockResolvedValueOnce({ size, backend: 'wasm', elapsedMs: 1,
+      boxes: [box('きのみ', 130, 200), box('×2', 328, 233, 38), box('食材', 130, 300),
+        box('xl', 328, 333), box('×5', 426, 333), box('×7', 524, 333)] })
+    const { detail } = await recognizeScreenshot(new Blob())
+    expect(detail.berryCount?.value).toBe(2)
+    expect(detail.ingredients.map((item) => item.count.value)).toEqual([1, 5, 7])
+    expect(detail.berry).toMatchObject(mode === 'ok'
+      ? { type: 'ノーマル', candidate: { variant: 'top80' } }
+      : { type: null, reason: 'dictionary' })
+    expect(discardLoadedImage).toHaveBeenCalledOnce()
   })
 
   it.each([true, false])('reads the inventory crop unless overlapping values conflict (%s)', async (conflict) => {

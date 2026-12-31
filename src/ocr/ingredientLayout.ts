@@ -35,16 +35,18 @@ export function assignQuantityBoxesToSlots(boxes: OcrBox[], size: ImageSize): Qu
   return slots
 }
 
-export function findIngredientQuantityBoxes(boxes: OcrBox[], size: ImageSize): QuantitySlots {
+function quantityLayout(boxes: OcrBox[], size: ImageSize) {
   const ordered = dedupeOverlappingBoxes(boxes)
   const below = ordered.filter((box) =>
     /^(おてつだい時間|メインスキル|詳細ステータス)/.test(normalizeOcrText(box.text)))
   const bottom = Math.min(size.height, ...below.map((box) => box.y))
-  const tokens = ordered.filter((box) => boxCenter(box).y < bottom &&
-    /^[×x](?:\d{1,2}|[lL])?$|^\d{1,2}$/i.test(normalizeOcrText(box.text)))
+  const area = ordered.filter((box) => boxCenter(box).y < bottom)
+  const labels = (name: string) => area.filter((box) => normalizeOcrText(box.text) === name &&
+    box.score >= 0.7 && box.x + box.width < size.width * 0.46)
+  const tokens = area.filter((box) =>
+    /^(?:[×x](?:\d{1,2}|l)?|\d{1,2}|l)$/i.test(normalizeOcrText(box.text)))
   const rows = clusterBoxesBySharedY(tokens, median(tokens.map((box) => box.height)) * 0.85)
-  let best: QuantitySlots = [null, null, null]
-  for (const row of rows) {
+  const quantitiesByRow = rows.map((row) => {
     row.sort((a, b) => a.x - b.x)
     const quantities: OcrBox[] = []
     for (let i = 0; i < row.length; i++) {
@@ -52,17 +54,63 @@ export function findIngredientQuantityBoxes(boxes: OcrBox[], size: ImageSize): Q
       const text = normalizeOcrText(box.text)
       if (!/^[×x]/i.test(text)) continue
       const next = row[i + 1]
-      if (text.length === 1 && next && /^\d{1,2}$/.test(normalizeOcrText(next.text)) &&
+      if (text.length === 1 && next && /^(?:\d{1,2}|l)$/i.test(normalizeOcrText(next.text)) &&
           next.x - box.x - box.width < box.height) {
         box = unionBoxes([box, next])!
         i++
       }
-      if (parseIngredientCount(box.text)) quantities.push(box)
+      if (parseIngredientCount(box.text) != null) quantities.push(box)
     }
+    return quantities
+  }).filter((row) => row.length)
+  return { rows: quantitiesByRow, berries: labels('きのみ'), foods: labels('食材') }
+}
+
+// 個数はラベル中央より少し下の右端にある。食材列と同じ高さの数字は採用しない。
+function nearLabel(box: OcrBox, label: OcrBox, width: number) {
+  const dy = boxCenter(box).y - boxCenter(label).y
+  return dy >= -0.025 * width && dy <= 0.09 * width
+}
+
+export function findBerryRow(boxes: OcrBox[], size: ImageSize, card?: { top: number; bottom: number } | null) {
+  const { width } = size
+  const { rows, berries, foods } = quantityLayout(boxes, size)
+  const label = berries.length === 1 && !foods.some((food) => nearLabel(food, berries[0], width)) ? berries[0] : null
+  const eligible = rows.filter(([box]) => {
+    const y = boxCenter(box).y
+    if (foods.some((food) => nearLabel(box, food, width))) return false
+    return card ? y >= card.top && y < card.bottom : label && nearLabel(box, label, width)
+  })
+  const row = eligible.length === 1 ? eligible[0] : []
+  const quantity = row.length === 1 && Math.abs(boxCenter(row[0]).x / width - 0.545) < 0.055 ? row[0] : null
+  // 同位置で全画面と追加読取の個数が食い違う場合は、信頼度だけで決めない。
+  const conflict = quantity && boxes.some((box) => /^[×x](?:\d{1,2}|l)$/i.test(normalizeOcrText(box.text)) &&
+    Math.abs(boxCenter(box).x - boxCenter(quantity).x) < quantity.width / 2 &&
+    Math.abs(boxCenter(box).y - boxCenter(quantity).y) < quantity.height / 2 &&
+    parseIngredientCount(box.text) !== parseIngredientCount(quantity.text))
+  return { label, quantity: conflict ? null : quantity }
+}
+
+export function findIngredientQuantityBoxes(boxes: OcrBox[], size: ImageSize): QuantitySlots {
+  const { rows, berries, foods } = quantityLayout(boxes, size)
+  let best: QuantitySlots = [null, null, null]
+  let ambiguous = false
+  let bestCount = 0
+  for (const row of rows) {
+    if (berries.some((label) => nearLabel(row[0], label, size.width))) continue
+    if (foods.length && !foods.some((label) => nearLabel(row[0], label, size.width))) continue
+    const quantities = row.filter((box) => parseIngredientCount(box.text))
     const slots = assignQuantityBoxesToSlots(quantities, size)
-    if (slots.filter(Boolean).length > best.filter(Boolean).length) best = slots
+    if (row.length === 1 && foods.length === 1 &&
+        Math.abs(boxCenter(row[0]).x / size.width - 0.545) < 0.05) slots[0] = quantities[0] ?? null
+    const count = slots.filter(Boolean).length
+    if (count > bestCount) {
+      best = slots
+      bestCount = count
+      ambiguous = false
+    } else if (count > 0 && count === bestCount) ambiguous = true
   }
-  return best
+  return ambiguous ? [null, null, null] : best
 }
 
 export function ingredientGrid(size: ImageSize, slots: Array<OcrBox | null>) {

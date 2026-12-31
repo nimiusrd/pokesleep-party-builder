@@ -68,6 +68,8 @@ try {
   await expectOk('/ocr/placeholder-dict.txt', 'placeholder-dictionary')
   const dictionary = JSON.parse(await expectOk('/ocr/ingredient-features.json'))
   deepStrictEqual(dictionary, await buildIngredientDictionary(), 'Served OCR dictionary differs from validated source')
+  const berries = JSON.parse(await expectOk('/ocr/berry-features.json'))
+  deepStrictEqual(berries, JSON.parse(await readFile('public/ocr/berry-features.json', 'utf8')))
   await expectOk('/ocr/NOTICE.txt', 'SHA-256')
   await expectOk('/ocr/paddleocr-worker.js', 'worker-transport-request')
   await expectOk('/workers/asset-check.worker.js', 'asset-check-worker')
@@ -119,6 +121,9 @@ try {
   }
 
   const precache = JSON.parse(await expectOk('/precache-manifest.json', 'pokesleep-shell-'))
+  if (!precache.shell.includes('/pokesleep-party-builder/ocr/berry-features.json')) {
+    throw new Error('Berry dictionary is missing from the versioned shell')
+  }
   if (!precache.shell.includes('/pokesleep-party-builder/ocr/ingredient-features.json')) {
     throw new Error('Ingredient dictionary is missing from the versioned shell')
   }

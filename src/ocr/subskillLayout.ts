@@ -7,6 +7,26 @@ import type { ImageSize, OcrBox } from './types.ts'
 
 const unlock = /^Lv[.]?(10|25|50|70|80)$/i
 
+// 解放Lvに明記された状態だけを採用。ロックの文字が読めないことは解放の根拠にしない。
+export function readSubskillLocks(boxes: OcrBox[]) {
+  return SUBSKILL_UNLOCK_LEVELS.map((level) => {
+    const states = new Set<boolean>()
+    for (const box of boxes) {
+      if (box.score < 0.7) continue
+      const match = normalizeOcrText(box.text).match(/^Lv[.]?(\d+)(ロック|未解放|解放済み?)?$/i)
+      if (!match || Number(match[1]) !== level) continue
+      if (match[2]) states.add(!match[2].startsWith('解放'))
+      else for (const neighbor of boxes) {
+        const text = normalizeOcrText(neighbor.text)
+        if (neighbor.score >= 0.7 && /^(ロック|未解放|解放済み?)$/.test(text) &&
+            Math.abs(boxCenter(neighbor).y - boxCenter(box).y) < box.height * 0.7 &&
+            Math.abs(neighbor.x - box.x - box.width) < box.height) states.add(!text.startsWith('解放'))
+      }
+    }
+    return states.size === 1 ? [...states][0] : null
+  })
+}
+
 export function subskillBoxes(boxes: OcrBox[], main: OcrBox | null, status?: OcrBox) {
   const area = boxes.filter((box) =>
     (!main || boxCenter(box).y > boxCenter(main).y + main.height) && (!status || box.y < status.y))
