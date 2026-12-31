@@ -8,7 +8,7 @@ import { MAIN_SKILL_MASTER, MAIN_SKILLS } from './dictionaries.ts'
 import { identifyMainSkill } from './mainSkill.ts'
 import { normalizeOcrText } from './normalize.ts'
 
-const CHANGEABLE_SKILLS = new Set(['ゆびをふる', 'スキルコピー', 'へんしん', 'ものまね'])
+const CHANGEABLE_SKILLS = new Set(['ゆびをふる', 'スキルコピー', 'へんしん', 'ものまね', 'オールマイティー'])
 
 export type MainSkillMatchInput = {
   ocrRaw: string | null
@@ -142,7 +142,12 @@ export function matchMainSkillAgainstMaster(
     notes.push(
       `変更可能なスキル「${confirmed}」のため、自動確定しません。原文と手動修正を優先します。`,
     )
-    return { autoConfirm: false, candidates: [confirmed], notes, reason: 'changeable' }
+    return {
+      autoConfirm: false,
+      candidates: collectMainSkillCandidates(input.ocrRaw, input.ocrValue),
+      notes,
+      reason: 'changeable',
+    }
   }
 
   const ocrCandidates = collectMainSkillCandidates(input.ocrRaw, input.ocrValue)

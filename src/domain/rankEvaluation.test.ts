@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
+import { publishedMasterCatalog } from '../data/masterCatalog.ts'
+import { evaluateIndividual } from './evaluation.ts'
 import { createEmptyDraft, createIndividual } from './individual.ts'
 import {
   DEFAULT_EVALUATION_SETTINGS,
   type EvaluationSettings,
 } from './evaluationSettings.ts'
-import { rankIndividual } from './rankEvaluation.ts'
+import { rankIndividual, resolveRankedMainSkill } from './rankEvaluation.ts'
 import { RANK_TABLE_VERSION } from './rankTable.ts'
 
 function individual(
@@ -118,7 +120,10 @@ describe('role rank evaluation', () => {
 
     expect(skill.rank).toBe('S')
     expect(skill.reasons.some((reason) => reason.text.includes('スキル確率アップM'))).toBe(true)
-    expect(skill.mainSkill.display).toBe('ゆびをふる')
+    expect(skill.evaluated.recordedMainSkill).toBe('ゆびをふる')
+    expect(skill.mainSkill.display).toBe('げんきオールS')
+    expect(skill.mainSkill.source).toBe('master')
+    expect(skill.premises.some((line) => line.includes('げんきオールS'))).toBe(true)
 
     const low = rankIndividual(
       { ...ingredientAce(), level: 5, sp: 10 },
@@ -334,7 +339,9 @@ describe('role rank evaluation', () => {
   })
 
   it('uses the individual confirmed main skill when the evolved master skill is unregistered', () => {
-    const ranked = rankIndividual(
+    const catalog = structuredClone(publishedMasterCatalog)
+    catalog.pokemonById.get('0914')!.mainSkill = null
+    const evaluated = evaluateIndividual(
       individual({
         id: 'recorded-skill',
         species: 'クワッス',
@@ -348,15 +355,16 @@ describe('role rank evaluation', () => {
         ],
       }),
       trained({ rankRole: 'ingredient', targetIngredient: 'ワカクサ大豆' }),
+      catalog,
     )
 
-    expect(ranked.evaluated.mainSkill).toBeNull()
-    expect(ranked.mainSkill.display).toBe('かいりきバサミ(食材セレクトS)')
-    expect(ranked.mainSkill.display).toContain('(')
-    expect(ranked.mainSkill.display).not.toContain('（')
-    expect(ranked.mainSkill.classified).toBe('食材セレクトS')
-    expect(ranked.mainSkill.source).toBe('individual')
-    expect(ranked.premises.some((line) => line.includes('かいりきバサミ(食材セレクトS)'))).toBe(true)
+    expect(evaluated.mainSkill).toBeNull()
+    expect(evaluated.notes).toContain('進化後のメインスキルはマスターで未確認です。')
+    expect(resolveRankedMainSkill(evaluated)).toEqual({
+      display: 'かいりきバサミ(食材セレクトS)',
+      classified: '食材セレクトS',
+      source: 'individual',
+    })
   })
 
   it('changes selection reasons between ingredient focus and helping-bonus focus', () => {
