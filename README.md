@@ -98,6 +98,16 @@ npm run verify:pages
 
 Pull Request では型チェック・テスト・ビルドだけを実行し、Pages へはデプロイしません。
 
+## 参考資料・謝辞
+
+[マスターデータの生成](DATA_POLICY.md)にあたり、以下の資料を参考にしました。公開してくださった皆さまに感謝します。
+
+- [『Pokémon Sleep』公式サイト](https://www.pokemonsleep.net/)
+- [ポケモンずかん](https://zukan.pokemon.co.jp/)
+- [ポケモンスリープ攻略・検証Wiki](https://wikiwiki.jp/poke_sleep/)
+- [ポケスリ総合資料サイト（PokéSleep Super Wiki）](https://wiki.pokesleep.com/ja)
+- [nitoyon/pokesleep-tool](https://github.com/nitoyon/pokesleep-tool/tree/91a8afe043ca5ea7f0903c8172aede3cbb44bc9d)（[MIT License](https://github.com/nitoyon/pokesleep-tool/blob/91a8afe043ca5ea7f0903c8172aede3cbb44bc9d/LICENSE.md) / Copyright (c) 2023-2026 nitoyon）
+
 ## ライセンス
 
 MIT License

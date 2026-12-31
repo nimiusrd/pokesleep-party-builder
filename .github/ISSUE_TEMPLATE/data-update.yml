@@ -1,12 +1,12 @@
 name: マスターデータ更新
-description: ゲーム内で確認した情報の追加・訂正や、未確認項目の調査を依頼する
+description: ゲーム上で確認できる情報の追加・訂正や、未確認項目の調査を依頼する
 title: "[データ更新] "
 body:
   - type: markdown
     attributes:
       value: |
         [データ収集・更新方針](https://github.com/nimiusrd/pokesleep-party-builder/blob/main/DATA_POLICY.md)を確認してください。
-        公開Issueです。ゲーム画像、個人情報、非公開資料のリンクは添付せず、読めた値だけを記載してください。
+        公開Issueです。ゲーム画像、個人情報、非公開資料のリンクは添付せず、通常のプレイで確認できる情報を記載してください。
   - type: dropdown
     id: change
     attributes:
@@ -41,14 +41,15 @@ body:
       options:
         - ゲーム画面で目視確認
         - 公式告知のみ（実機未確認）
+        - 攻略サイト・Wikiなどの公開資料を参照（実機未確認）
         - 未確認・資料間の相違
     validations:
       required: true
   - type: textarea
     id: details
     attributes:
-      label: 確認日・確認した画面・根拠
-      description: 実機なら画面名と確認日、公式告知なら公開URLを記載してください。不明点や読み取れなかった箇所も記載できます。
+      label: 参照した公開資料・実機での確認内容
+      description: 公開資料を参照した場合はサイト名、該当ページの公開URL、調べた項目を記載してください。実機で確認した項目には画面名と確認日を添えてください。
     validations:
       required: true
   - type: checkboxes
