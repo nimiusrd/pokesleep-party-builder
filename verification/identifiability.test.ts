@@ -3,6 +3,7 @@ import master from '../src/data/pokemon-master.json'
 import { identifyMainSkill } from '../src/ocr/mainSkill.ts'
 import { analyzeMaster, type Entry } from './identifiability.ts'
 import { evaluateRanking, recordRanking } from './ranking.ts'
+import { evaluateBerryRanking } from './berryRanking.ts'
 import { suggestSpeciesForms } from '../src/ocr/suggestSpecies.ts'
 
 function entry(id: string, overrides: Partial<Entry> = {}): Entry {
@@ -23,6 +24,22 @@ function scenario(entries: Entry[], specialty = 'off', inventory = false, type =
 }
 
 describe('species/form identifiability', () => {
+  it('separates dictionary self-matches, missing counts, uncertain bonus and the retained answer', () => {
+    const target = master.pokemon.find((row) => row.species === 'チルタリス')!
+    const result = evaluateBerryRanking([target, entry('missing', { mainSkill: null })])
+    expect(result.skipped).toEqual(['missing'])
+    expect(result.dictionary).toEqual({ samples: 162, correct: 162, incorrect: 0, held: 0 })
+    expect(result.typeComparison.map((row) => row.cases)).toEqual([1, 1])
+    expect(result.comparisons).toHaveLength(12)
+    for (const row of result.comparisons) {
+      expect(row).toMatchObject({ cases: 2, dropped: 0, absent: 0 })
+      if (row.mode === 'off') continue
+      if (!row.berry && !row.food) expect(row.held).toBe(2)
+      if (row.berry && !row.food && row.mode === 'unknown') expect(row.held).toBe(1)
+      if (row.berry && row.food && row.mode === 'known') expect(row.ambiguous + row.held).toBe(0)
+    }
+  })
+
   it('counts first, top three, ties and withheld ranks separately on real candidates', () => {
     const target = master.pokemon.find((row) => row.species === 'チルタリス')!
     const single = { ...target, ingredientSlots: target.ingredientSlots.map((slot) =>
@@ -30,6 +47,7 @@ describe('species/form identifiability', () => {
     const ranking = evaluateRanking([single, entry('missing')])
     expect(ranking.skipped).toEqual(['missing'])
     const [baseline, inventory] = ranking.scenarios
+    expect(ranking.scenarios.at(-1)).toMatchObject({ type: true, inventory: true, specialty: true, absent: 0, cases: 5 })
     expect(baseline).toMatchObject({ cases: 5, exact: { first: 0, topThree: 5, uniqueFirst: 0 } })
     expect(inventory).toMatchObject({ cases: 5, deferred: 0, exact: { first: 4, topThree: 5, uniqueFirst: 4 } })
     const unknown = suggestSpeciesForms({

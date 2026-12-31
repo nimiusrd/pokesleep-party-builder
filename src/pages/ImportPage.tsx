@@ -11,6 +11,7 @@ import { rememberIngredientFeature } from '../ocr/featureStore.ts'
 import { recognizeScreenshot, type RecognitionOutput } from '../ocr/pipeline.ts'
 import { matchMainSkillAgainstMaster } from '../ocr/matchMainSkill.ts'
 import { reviewIfLowScore } from '../ocr/fields.ts'
+import { inferSpecialty } from '../ocr/specialty.ts'
 import { inventoryAfterSkills, RIBBON_BONUSES, type InventoryObservation } from '../ocr/inventory.ts'
 import type { DetailExtraction, FieldStatus } from '../ocr/types.ts'
 import { useStorage } from '../storage/StorageContext.tsx'
@@ -25,6 +26,12 @@ type DetailForm = SpeciesFields & {
   ribbonBonus: number | null
   trustedLevel: boolean
   trustedSubskills: boolean[]
+  berry?: DetailExtraction['berry']
+  ignoreBerryType: boolean
+  berryCount: string
+  rawBerryCount?: string | null
+  trustedFirstCount: boolean
+  subskillLocks?: DetailExtraction['subskillLocks']
   sp: string
   nature: string
   ingredientCandidates: string[][]
@@ -71,6 +78,12 @@ function detailFormFromExtraction(extraction: DetailExtraction): DetailForm {
     speciesEdited: false,
     nickname: extraction.nickname.value ?? '',
     rawName: extraction.nickname.raw,
+    berry: extraction.berry,
+    ignoreBerryType: false,
+    rawBerryCount: extraction.berryCount?.raw,
+    berryCount: extraction.berryCount?.status === 'ok' ? numberToInput(extraction.berryCount.value) : '',
+    trustedFirstCount: extraction.ingredients[0].count.status === 'ok',
+    subskillLocks: extraction.subskillLocks,
     ingredientSources: ['unconfirmed', 'unconfirmed', 'unconfirmed'],
     level: extraction.level.value == null ? '' : String(extraction.level.value),
     observedInventory: extraction.observedInventory.status === 'ok' ? numberToInput(extraction.observedInventory.value) : '',
@@ -104,6 +117,9 @@ function emptyDetailForm(): DetailForm {
     speciesEdited: false,
     nickname: '',
     rawName: null,
+    ignoreBerryType: false,
+    berryCount: '',
+    trustedFirstCount: false,
     ingredientSources: ['unconfirmed', 'unconfirmed', 'unconfirmed'],
     level: '',
     observedInventory: '',
@@ -146,36 +162,56 @@ function toDraft(form: DetailForm): IndividualDraft {
   }
 }
 
+function observedSkills(form: DetailForm) {
+  return {
+    level: form.trustedLevel && /^\d+$/.test(form.level.trim()) ? Number(form.level) : null,
+    subskills: form.subskills.map((value, index) => form.trustedSubskills[index] ? value : null),
+  }
+}
+
 function inventoryEvidence(form: DetailForm): InventoryObservation | undefined {
   const observed = form.observedInventory.normalize('NFKC').trim()
   if (!observed) return undefined
   // 既存個体から補完した値は撮影時の観測に使わない。
   return {
     observedInventory: /^[1-9]\d*$/.test(observed) ? Number(observed) : null,
-    level: form.trustedLevel && /^\d+$/.test(form.level.trim()) ? Number(form.level) : null,
-    subskills: form.subskills.map((value, index) => form.trustedSubskills[index] ? value : null),
+    ...observedSkills(form),
     ribbonBonus: form.ribbonBonus,
   }
 }
 
+function observedCount(value: string | null) {
+  const text = value?.normalize('NFKC').trim()
+  return text && /^\d+$/.test(text) ? Number(text) : null
+}
+
 function speciesEvidence(form: DetailForm): SpeciesEvidence {
+  const inferred = inferSpecialty({
+    ...observedSkills(form), locks: form.subskillLocks,
+    displayed: observedCount(form.berryCount),
+    first: form.trustedFirstCount ? observedCount(form.ingredientCounts[0]) : null,
+  })
   return {
     inventory: inventoryEvidence(form),
     displayName: form.nickname,
     // マスターから補ったスキル・タイプ・得意は種族推定の根拠にしない。
     mainSkill: form.mainSkill ?? form.ocrMainSkillValue ?? '',
     type: form.type ?? '',
+    berryType: form.type === undefined && !form.ignoreBerryType ? form.berry?.type : null,
     specialty: form.specialty ?? '',
+    inferredSpecialty: form.specialty === undefined ? inferred : undefined,
     ingredients: form.ingredientCounts.map((count, i) => ({
       // 選択中の種族で絞り込む前の画像候補を使い、推定結果を根拠に戻さない。
       name: form.ingredientSources[i] === 'manual' ? form.ingredientNames[i] : form.ingredientCandidates[i]?.[0] ?? null,
-      count: count && /^[1-9]\d?$/.test(count.trim()) ? Number(count) : null,
+      count: i === 0 ? inferred.food : count && /^[1-9]\d?$/.test(count.trim()) ? Number(count) : null,
     })),
   }
 }
 
 function prefillSpecies(form: DetailForm): DetailForm {
-  const first = suggestSpeciesForms(speciesEvidence(form))[0]?.entry
+  const best = suggestSpeciesForms(speciesEvidence(form))[0]
+  // きのみの推定しか一致しない場合は候補表示にとどめ、選択を待つ。
+  const first = best?.directMatch ? best.entry : undefined
   return { ...form, species: first?.species ?? '', form: first?.form ?? '' }
 }
 
@@ -699,7 +735,31 @@ export function ImportPage() {
             />
           </label>
           <p className="hint">表示名の読取原文　{detailForm.rawName ?? '未検出'}</p>
+          <fieldset className="stack-form">
+            <legend>きのみからの推定</legend>
+            <label>
+              きのみの表示個数
+              <input inputMode="numeric" value={detailForm.berryCount}
+                onChange={(event) => editEvidence({ berryCount: event.target.value })} />
+            </label>
+            {detailForm.rawBerryCount && <p className="hint">個数の読取原文　{detailForm.rawBerryCount}</p>}
+            {detailForm.berry?.type && detailForm.type === undefined && (
+              <button type="button" className="secondary-button"
+                onClick={() => editEvidence({ ignoreBerryType: !detailForm.ignoreBerryType })}>
+                {detailForm.ignoreBerryType ? 'きのみのタイプ推定を使う' : 'きのみのタイプ推定を解除'}
+              </button>
+            )}
+            {detailForm.type !== undefined && (
+              <button type="button" className="secondary-button"
+                onClick={() => editEvidence({ type: undefined, ignoreBerryType: false })}>タイプの手入力を解除</button>
+            )}
+            {detailForm.specialty !== undefined && (
+              <button type="button" className="secondary-button"
+                onClick={() => editEvidence({ specialty: undefined })}>得意の手入力を解除</button>
+            )}
+          </fieldset>
           <SpeciesSuggestions
+            berry={detailForm.berry}
             evidence={speciesEvidence(detailForm)}
             species={detailForm.species}
             form={detailForm.form}
@@ -824,7 +884,7 @@ export function ImportPage() {
                       onChange={(event) => {
                         const next = [...detailForm.ingredientCounts] as DetailForm['ingredientCounts']
                         next[index] = event.target.value
-                        editEvidence({ ingredientCounts: next })
+                        editEvidence({ ingredientCounts: next, trustedFirstCount: index === 0 || detailForm.trustedFirstCount })
                       }}
                     />
                   </label>

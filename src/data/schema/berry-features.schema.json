@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "berry-features.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "feature", "binsPerChannel", "minChannelRange", "normalization", "quantizationScale", "metric", "threshold", "referenceWidth", "minScaledPixels", "variants", "berries"],
+  "properties": {
+    "version": { "const": 1 },
+    "feature": { "const": "rgb-hist-216" },
+    "binsPerChannel": { "const": 6 },
+    "minChannelRange": { "const": 50 },
+    "normalization": { "const": "sqrt-l2" },
+    "quantizationScale": { "const": 255 },
+    "metric": { "const": "cosine" },
+    "threshold": { "const": 0.9 },
+    "referenceWidth": { "const": 1206 },
+    "minScaledPixels": { "const": 500 },
+    "variants": { "const": ["full", "top20", "top40", "top60", "top80", "bottom20", "bottom40", "bottom60", "bottom80"] },
+    "berries": {
+      "type": "object",
+      "required": ["キーのみ", "ヒメリのみ", "オレンのみ", "ウブのみ", "ドリのみ", "チーゴのみ", "クラボのみ", "カゴのみ", "フィラのみ", "シーヤのみ", "マゴのみ", "ラムのみ", "オボンのみ", "ブリーのみ", "ヤチェのみ", "ウイのみ", "ベリブのみ", "モモンのみ"],
+      "maxProperties": 18,
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["type", "vectors"],
+        "properties": {
+          "type": { "type": "string", "minLength": 1 },
+          "vectors": {
+            "type": "array", "minItems": 9, "maxItems": 9,
+            "items": {
+              "type": "array", "minItems": 216, "maxItems": 216,
+              "items": { "type": "integer", "minimum": 0, "maximum": 255 },
+              "contains": { "type": "integer", "minimum": 1 }
+            }
+          }
+        }
+      }
+    }
+  }
+}

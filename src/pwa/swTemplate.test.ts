@@ -34,6 +34,39 @@ describe('service worker template', () => {
     expect(source).toContain('if (!isContentHashedAsset(request))')
   })
 
+  it('serves the installed berry dictionary offline from the current shell', async () => {
+    const origin = 'https://example.test'
+    const path = '/pokesleep-party-builder/ocr/berry-features.json'
+    const source = (await readFile(resolve('src/pwa/sw.template.js'), 'utf8'))
+      .replaceAll('__SHELL_CACHE__', 'pokesleep-shell-new')
+      .replaceAll('__SCOPE_PATH__', '/pokesleep-party-builder/')
+      .replaceAll('__SHELL_URLS__', JSON.stringify([path]))
+      .replaceAll('__OCR_URLS__', '[]')
+    const handlers: Record<string, (event: unknown) => void> = {}
+    const data = new Map<string, Response>()
+    let online = true
+    runInNewContext(source, {
+      URL,
+      self: {
+        location: { origin },
+        addEventListener: (type: string, listener: (event: unknown) => void) => { handlers[type] = listener },
+      },
+      caches: { open: async (name: string) => {
+        expect(name).toBe('pokesleep-shell-new')
+        return { put: (key: string, response: Response) => data.set(key, response), match: (key: string) => data.get(key) }
+      } },
+      fetch: async () => {
+        if (!online) throw new Error('offline')
+        return new Response(await readFile('public/ocr/berry-features.json', 'utf8'))
+      },
+    })
+    await new Promise<void>((waitUntil) => handlers.install({ waitUntil }))
+    online = false
+    const result = await new Promise<Response>((respondWith) =>
+      handlers.fetch({ request: new Request(origin + path), respondWith }))
+    expect(Object.keys((await result.json()).berries)).toHaveLength(18)
+  })
+
   it('keeps a previous empty dictionary out of the new shell and refreshes the current copy on explicit retry', async () => {
     const path = '/pokesleep-party-builder/ocr/ingredient-features.json'
     const origin = 'https://example.test'

@@ -1,5 +1,6 @@
 import { readInventory } from '../src/ocr/detailText.ts'
 import { isChangeableMainSkill, isIdentifiedMainSkill } from '../src/ocr/mainSkill.ts'
+import { inferSpecialty } from '../src/ocr/specialty.ts'
 import { suggestSpeciesForms } from '../src/ocr/suggestSpecies.ts'
 import type { Entry } from './identifiability.ts'
 
@@ -7,8 +8,8 @@ function counts() {
   return { first: 0, topThree: 0, uniqueFirst: 0 }
 }
 
-function scenario(type: boolean, inventory: boolean) {
-  return { type, inventory, cases: 0, deferred: 0, species: counts(), exact: counts() }
+export function scenario(type: boolean, inventory: boolean, specialty = false) {
+  return { type, inventory, specialty, cases: 0, deferred: 0, tied: 0, absent: 0, species: counts(), exact: counts() }
 }
 
 export function recordRanking(
@@ -18,10 +19,12 @@ export function recordRanking(
 ) {
   const [first, second] = candidates
   row.cases++
+  if (!candidates.some(({ entry }) => entry.id === answer.id)) row.absent++
   if (!first) return
   if (first.inventoryRank === 'unknown') row.deferred++
   const tied = second && first.score === second.score && first.conflicts.length === second.conflicts.length &&
     first.inventoryRank === second.inventoryRank
+  if (tied) row.tied++
   for (const key of ['id', 'species'] as const) {
     const metrics = key === 'id' ? row.exact : row.species
     if (candidates.slice(0, 3).some(({ entry }) => entry[key] === answer[key])) metrics.topThree++
@@ -47,7 +50,9 @@ function syntheticInventory(base: number, ribbon: number) {
 }
 
 export function evaluateRanking(entries: readonly Entry[]) {
-  const scenarios = [scenario(false, false), scenario(false, true), scenario(true, false), scenario(true, true)]
+  const scenarios = [
+    scenario(false, false), scenario(false, true), scenario(true, false), scenario(true, true), scenario(true, true, true),
+  ]
   const skipped = []
   for (const entry of entries) {
     const { mainSkill, baseInventory, ingredientSlots } = entry
@@ -64,7 +69,11 @@ export function evaluateRanking(entries: readonly Entry[]) {
         for (const row of scenarios) {
           const ranked = suggestSpeciesForms({
             displayName: '', mainSkill, ingredients: [a, b, c], specialty: '',
-            type: row.type ? entry.type : '', inventory: row.inventory ? inventory : undefined,
+            type: '', berryType: row.type ? entry.type : null, inventory: row.inventory ? inventory : undefined,
+            inferredSpecialty: row.specialty ? inferSpecialty({
+              displayed: ['きのみ', 'オール'].includes(entry.specialty) ? 2 : 1,
+              first: a.count, level: inventory.level, subskills: inventory.subskills,
+            }) : undefined,
           })
           const correct = ranked.find((item) => item.entry.id === entry.id)
           if (!correct || (row.inventory && correct.inventoryRank !== 'match' && correct.inventoryRank !== 'unknown')) {

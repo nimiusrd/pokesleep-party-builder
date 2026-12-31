@@ -12,8 +12,8 @@ import { boxCenter, dedupeOverlappingBoxes, sameRow, sortReadingOrder } from './
 import { parseIngredientCount, parseLevel, parseSkillLevel, parseSp } from './numbers.ts'
 import { looksLikeIconOnly, normalizeOcrText } from './normalize.ts'
 import { detailAnchors, readHeader, readInventory, readMainSkill } from './detailText.ts'
-import { findIngredientQuantityBoxes } from './ingredientLayout.ts'
-import { assignSubskillBoxesToSlots, subskillBoxes } from './subskillLayout.ts'
+import { findBerryRow, findIngredientQuantityBoxes } from './ingredientLayout.ts'
+import { assignSubskillBoxesToSlots, readSubskillLocks, subskillBoxes } from './subskillLayout.ts'
 import type { DetailExtraction, ExtractedNumber, ExtractedText, ImageSize, IngredientDraft, OcrBox } from './types.ts'
 
 export { findIngredientQuantityBoxes, assignQuantityBoxesToSlots } from './ingredientLayout.ts'
@@ -134,6 +134,12 @@ function numeric(box: OcrBox | null, parse: (raw: string) => number | null): Ext
   return numberField(box.text, value, value == null ? 'needs-review' : reviewIfLowScore(box.score, 'ok'), box.score)
 }
 
+export function readBerryCount(box: OcrBox | null) {
+  const count = numeric(box, parseIngredientCount)
+  if (count.value != null && (count.value < 1 || count.value > 3)) count.status = 'needs-review'
+  return count
+}
+
 export function extractDetail(input: OcrBox[], size: ImageSize): DetailExtraction {
   const boxes = dedupeOverlappingBoxes(input)
   const anchors = detailAnchors(boxes)
@@ -155,6 +161,8 @@ export function extractDetail(input: OcrBox[], size: ImageSize): DetailExtractio
     level: numeric(level, parseLevel),
     sp: numeric(points, parseSp),
     observedInventory: readInventory(input, size),
+    berryCount: readBerryCount(findBerryRow(input, size).quantity),
+    subskillLocks: readSubskillLocks(boxes),
     nature: correctedText(nature, NATURES, { ignoreDakuten: true }),
     mainSkill: correctedMainSkill(skill),
     mainSkillLevel: numeric(skillLevel, parseSkillLevel),

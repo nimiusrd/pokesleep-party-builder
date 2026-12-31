@@ -1,17 +1,28 @@
 import { useState } from 'react'
 import { evolutionStage, publishedMasterCatalog } from '../data/masterCatalog.ts'
 import { SPECIES } from '../ocr/dictionaries.ts'
+import type { BerryMatch } from '../ocr/berryIcon.ts'
 import { suggestSpeciesForms, type SpeciesEvidence } from '../ocr/suggestSpecies.ts'
 
 type Props = {
   evidence: SpeciesEvidence
+  berry?: BerryMatch
   onSelect: (species: string, form: string) => void
   species: string
   form: string
   autoFilled: boolean
 }
 
-export function SpeciesSuggestions({ evidence, onSelect, species, form, autoFilled }: Props) {
+const holds = {
+  region: 'きのみの位置を特定できません',
+  pixels: '見えている範囲が不足しています',
+  dictionary: 'きのみ辞書を読み込めません',
+  tie: '複数のタイプが同点です',
+  similarity: '類似度が0.90未満です',
+}
+
+export function SpeciesSuggestions({ evidence, berry, onSelect, species, form, autoFilled }: Props) {
+  const { inferredSpecialty: inferred } = evidence
   const [limit, setLimit] = useState(3)
   const candidates = suggestSpeciesForms(evidence)
   const nameOnly = SPECIES.includes(evidence.displayName.trim()) && !candidates.some((item) => item.sameName)
@@ -20,6 +31,24 @@ export function SpeciesSuggestions({ evidence, onSelect, species, form, autoFill
   return (
     <fieldset className="stack-form">
       <legend>種族・すがたの候補（推定）</legend>
+      {berry && (
+        <p className="hint">
+          {berry.candidate && `きのみ画像　${berry.candidate.name}（${berry.candidate.type}、類似度 ${berry.candidate.score.toFixed(3)}）　`}
+          {berry.reason ? `タイプ推定を保留　${holds[berry.reason]}`
+            : evidence.berryType ? 'タイプ推定を使用中' : 'タイプ推定は使用していません'}
+        </p>
+      )}
+      {inferred ? (
+        <p className="hint">
+          得意の推定　{inferred.candidates.length === 4 ? '保留' : inferred.candidates.join('・')}
+          <br />
+          きのみの数S　{{ active: '解放済み（−1個）', inactive: '補正なし', unknown: '不明', conflict: '要確認' }[inferred.bonus]}
+          {'　'}補正後 {inferred.corrected.length ? inferred.corrected.join(' または ') + '個' : '不明'}
+          {'　'}初期食材 {inferred.food ? inferred.food + '個' : '不明'}
+          {inferred.reasons.length > 0 && <><br />{inferred.reasons.join('。')}</>}
+          {inferred.food === 1 && inferred.berryCandidates.includes('オール') && <><br />変更可能・未登録の初期枠ではオールも残します。</>}
+        </p>
+      ) : <p className="hint">得意は手入力を優先しています。</p>}
       <p className="hint">
         {autoFilled
           ? `第一候補「${species}（${form || '通常'}）」を自動入力しました。変更や保留ができます。`
