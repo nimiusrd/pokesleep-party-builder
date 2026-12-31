@@ -47,11 +47,11 @@ describe('detail pipeline on synthetic pixels', () => {
       const [, region] = vi.mocked(cropCanvas).mock.calls[0]
       return { ...full, boxes: success ? [box('×5', 424 - region.x, 225 - region.y)] : [] }
     })
-    const result = await recognizeScreenshot(new Blob(), 'detail')
+    const result = await recognizeScreenshot(new Blob())
     expect(recognizeImage).toHaveBeenCalledTimes(2)
-    expect(result.detail?.ingredients.map((s) => s.count.value)).toEqual([2, success ? 5 : null, 7])
-    expect(result.detail?.ingredients.map((s) => s.candidate)).toEqual(['合成0', '合成1', '合成2'])
-    expect(result.detail?.ingredients.every((s) => s.name.value == null)).toBe(true)
+    expect(result.detail.ingredients.map((s) => s.count.value)).toEqual([2, success ? 5 : null, 7])
+    expect(result.detail.ingredients.map((s) => s.candidate)).toEqual(['合成0', '合成1', '合成2'])
+    expect(result.detail.ingredients.every((s) => s.name.value == null)).toBe(true)
     expect(result.dictionaryError).toContain('503')
     expect(discardLoadedImage).toHaveBeenCalledOnce()
   })

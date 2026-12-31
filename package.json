@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "ポケモンスリープのスクリーンショットから手持ちとパーティを記録し、ブラウザ内で編成・保存・エクスポートできるツール。",
+  "description": "ポケモンスリープの個体詳細のスクリーンショットから手持ちを登録し、ブラウザ内でパーティを編成・保存・エクスポートできるツール。",
   "license": "MIT",
   "scripts": {
     "prepare:ocr": "node scripts/prepare-ocr-assets.mjs",

@@ -150,7 +150,6 @@ export function extractDetail(input: OcrBox[], size: ImageSize): DetailExtractio
   const species = SPECIES.find((entry) => entry === nickname.value)
 
   return {
-    kind: 'detail',
     nickname,
     speciesHint: species ? textField(nickname.raw, species, 'needs-review', nickname.score) : unreadText(),
     level: numeric(level, parseLevel),

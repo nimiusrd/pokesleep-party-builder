@@ -1,5 +1,3 @@
-export type ScreenKind = 'party' | 'detail'
-
 export type OcrBox = {
   text: string
   score: number
@@ -9,7 +7,7 @@ export type OcrBox = {
   height: number
 }
 
-export type FieldStatus = 'ok' | 'corrected' | 'needs-review' | 'unread' | 'empty'
+export type FieldStatus = 'ok' | 'corrected' | 'needs-review' | 'unread'
 
 export type ExtractedText = {
   raw: string | null
@@ -25,18 +23,6 @@ export type ExtractedNumber = {
   score: number | null
 }
 
-export type PartySlotDraft = {
-  index: number
-  occupancy: 'filled' | 'empty' | 'unread'
-  displayName: ExtractedText
-  level: ExtractedNumber
-}
-
-export type PartyExtraction = {
-  kind: 'party'
-  slots: [PartySlotDraft, PartySlotDraft, PartySlotDraft, PartySlotDraft, PartySlotDraft]
-}
-
 export type IngredientDraft = {
   name: ExtractedText
   count: ExtractedNumber
@@ -45,7 +31,6 @@ export type IngredientDraft = {
 }
 
 export type DetailExtraction = {
-  kind: 'detail'
   nickname: ExtractedText
   speciesHint: ExtractedText
   level: ExtractedNumber

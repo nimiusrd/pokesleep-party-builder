@@ -4,16 +4,8 @@ export function unreadText(): ExtractedText {
   return { raw: null, value: null, status: 'unread', score: null }
 }
 
-export function emptyText(): ExtractedText {
-  return { raw: null, value: null, status: 'empty', score: null }
-}
-
 export function unreadNumber(): ExtractedNumber {
   return { raw: null, value: null, status: 'unread', score: null }
-}
-
-export function emptyNumber(): ExtractedNumber {
-  return { raw: null, value: null, status: 'empty', score: null }
 }
 
 export function textField(

@@ -34,55 +34,8 @@ function renderImport(repository?: AppRepository) {
   )
 }
 
-function partyResult(): RecognitionOutput {
-  return {
-    kind: 'party',
-    backend: 'wasm',
-    elapsedMs: 12,
-    width: 1000,
-    height: 2000,
-    features: [],
-    party: {
-      kind: 'party',
-      slots: [
-        {
-          index: 0,
-          occupancy: 'filled',
-          displayName: { raw: 'ピカチュウ', value: 'ピカチュウ', status: 'ok', score: 0.9 },
-          level: { raw: 'Lv25', value: 25, status: 'ok', score: 0.9 },
-        },
-        {
-          index: 1,
-          occupancy: 'empty',
-          displayName: { raw: null, value: null, status: 'empty', score: null },
-          level: { raw: null, value: null, status: 'empty', score: null },
-        },
-        {
-          index: 2,
-          occupancy: 'unread',
-          displayName: { raw: null, value: null, status: 'unread', score: null },
-          level: { raw: null, value: null, status: 'unread', score: null },
-        },
-        {
-          index: 3,
-          occupancy: 'filled',
-          displayName: { raw: 'イーブイ', value: 'イーブイ', status: 'ok', score: 0.9 },
-          level: { raw: 'Lv10', value: 10, status: 'ok', score: 0.9 },
-        },
-        {
-          index: 4,
-          occupancy: 'filled',
-          displayName: { raw: 'カビゴン', value: 'カビゴン', status: 'ok', score: 0.9 },
-          level: { raw: 'Lv30', value: 30, status: 'ok', score: 0.9 },
-        },
-      ],
-    },
-  }
-}
-
 function detailExtraction(overrides: Partial<DetailExtraction> = {}): DetailExtraction {
   return {
-    kind: 'detail',
     nickname: { raw: 'すず', value: 'すず', status: 'ok', score: 0.9 },
     speciesHint: { raw: null, value: null, status: 'unread', score: null },
     level: { raw: '32', value: 32, status: 'ok', score: 0.9 },
@@ -130,7 +83,7 @@ function detailResult(
   ],
 ): RecognitionOutput {
   return {
-    kind: 'detail',
+    dictionaryError: null,
     backend: 'wasm',
     elapsedMs: 10,
     width: 1206,
@@ -160,18 +113,18 @@ describe('Import page', () => {
     rememberIngredientFeatureMock.mockImplementation(actual.rememberIngredientFeature)
   })
 
-  it('shows processing, review, and cancel without writing on cancel', async () => {
+  it('opens detail review directly and discards the result on cancel', async () => {
     const user = userEvent.setup()
-    recognizeScreenshot.mockResolvedValue(partyResult())
+    recognizeScreenshot.mockResolvedValue(detailResult())
     const repository = createIndexedDbRepository()
-    renderImport()
+    renderImport(repository)
 
-    const file = new File(['synthetic'], 'party.png', { type: 'image/png' })
+    const file = new File(['synthetic'], 'detail.png', { type: 'image/png' })
     await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), file)
 
-    expect(await screen.findByDisplayValue('ピカチュウ')).toBeInTheDocument()
-    expect(screen.getByText(/2枠（空き）/)).toBeInTheDocument()
-    expect(screen.getByText(/3枠（読み取り失敗）/)).toBeInTheDocument()
+    expect(await screen.findByLabelText('表示名')).toHaveValue('すず')
+    expect(screen.getByLabelText('Lv')).toHaveValue('32')
+    expect(screen.queryByLabelText('編成名')).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'キャンセル' }))
     expect(await screen.findByText('取り込みをキャンセルしました。保存データは変更していません。')).toBeInTheDocument()
@@ -184,7 +137,6 @@ describe('Import page', () => {
     recognizeScreenshot.mockRejectedValue(new Error('初期化に失敗しました。'))
     renderImport()
 
-    await user.click(screen.getByRole('radio', { name: '個体詳細' }))
     const file = new File(['synthetic'], 'detail.jpg', { type: 'image/jpeg' })
     await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), file)
 
@@ -201,23 +153,19 @@ describe('Import page', () => {
     })
   })
 
-  it('does not leave created individuals when a later party slot fails validation', async () => {
+  it('requires a selection before updating an existing individual', async () => {
     const user = userEvent.setup()
-    recognizeScreenshot.mockResolvedValue(partyResult())
+    recognizeScreenshot.mockResolvedValue(detailResult())
     const repository = createIndexedDbRepository()
-    renderImport()
+    renderImport(repository)
 
-    const file = new File(['synthetic'], 'party.png', { type: 'image/png' })
+    const file = new File(['synthetic'], 'detail.png', { type: 'image/png' })
     await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), file)
-    expect(await screen.findByDisplayValue('ピカチュウ')).toBeInTheDocument()
-
-    const saveMethods = screen.getAllByLabelText('保存方法')
-    await user.selectOptions(saveMethods[2], 'link')
+    await user.selectOptions(await screen.findByLabelText('保存方法'), 'link')
     await user.click(screen.getByRole('button', { name: '保存' }))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('3枠で紐付ける個体を選んでください。')
+    expect(await screen.findByRole('alert')).toHaveTextContent('紐付ける個体を選んでください。')
     expect(await repository.listIndividuals()).toHaveLength(0)
-    expect(await repository.listParties()).toHaveLength(0)
   })
 
   it('does not learn leftover ingredient features after a later detail read fails', async () => {
@@ -227,7 +175,6 @@ describe('Import page', () => {
       .mockRejectedValueOnce(new Error('読み取りに失敗しました。'))
 
     renderImport()
-    await user.click(screen.getByRole('radio', { name: '個体詳細' }))
     await user.upload(
       screen.getByLabelText('PNG / JPEG を選ぶ'),
       new File(['first'], 'detail-ok.png', { type: 'image/png' }),
@@ -255,7 +202,6 @@ describe('Import page', () => {
     const repository = createIndexedDbRepository()
     renderImport()
 
-    await user.click(screen.getByRole('radio', { name: '個体詳細' }))
     await user.upload(
       screen.getByLabelText('PNG / JPEG を選ぶ'),
       new File(['synthetic'], 'detail.png', { type: 'image/png' }),
@@ -289,7 +235,6 @@ describe('Import page', () => {
     recognizeScreenshot.mockResolvedValue(detailResult())
     renderImport()
 
-    await user.click(screen.getByRole('radio', { name: '個体詳細' }))
     await user.upload(
       screen.getByLabelText('PNG / JPEG を選ぶ'),
       new File(['synthetic'], 'detail.png', { type: 'image/png' }),
@@ -363,7 +308,6 @@ describe('Import page', () => {
     recognizeScreenshot.mockResolvedValue(detailResult())
     renderImport()
 
-    await user.click(screen.getByRole('radio', { name: '個体詳細' }))
     await user.upload(
       screen.getByLabelText('PNG / JPEG を選ぶ'),
       new File(['synthetic'], 'detail.png', { type: 'image/png' }),
@@ -435,7 +379,6 @@ describe('Import page', () => {
     )
     renderImport()
 
-    await user.click(screen.getByRole('radio', { name: '個体詳細' }))
     await user.upload(
       screen.getByLabelText('PNG / JPEG を選ぶ'),
       new File(['synthetic'], 'detail.png', { type: 'image/png' }),
@@ -464,51 +407,6 @@ describe('Import page', () => {
     expect(await repository.getIndividual(decoy.id)).toMatchObject({ nickname: 'べつ' })
   })
 
-  it('lets a party slot link to an individual outside the similar candidates', async () => {
-    const user = userEvent.setup()
-    const similar = await seedIndividual({
-      nickname: 'ピカチュウ',
-      level: 25,
-    })
-    const other = await seedIndividual({
-      nickname: '別個体',
-      species: 'イーブイ',
-      level: 8,
-    })
-    recognizeScreenshot.mockResolvedValue(partyResult())
-    renderImport()
-
-    await user.upload(
-      screen.getByLabelText('PNG / JPEG を選ぶ'),
-      new File(['synthetic'], 'party.png', { type: 'image/png' }),
-    )
-    expect(await screen.findByDisplayValue('ピカチュウ')).toBeInTheDocument()
-
-    const saveMethods = screen.getAllByLabelText('保存方法')
-    await user.selectOptions(saveMethods[0], 'link')
-    const slotSelect = (await screen.findAllByLabelText('既存個体'))[0]
-    await waitFor(() => {
-      expect(within(slotSelect).getByRole('option', { name: /ピカチュウ/ })).toBeInTheDocument()
-    })
-    expect(within(slotSelect).getByRole('option', { name: /別個体/ })).toBeInTheDocument()
-    expect(within(slotSelect).getByRole('group', { name: '候補' })).toBeInTheDocument()
-    expect(within(slotSelect).getByRole('group', { name: 'すべての個体' })).toBeInTheDocument()
-
-    await user.selectOptions(slotSelect, other.id)
-    await user.selectOptions(saveMethods[2], 'empty')
-    await user.selectOptions(saveMethods[3], 'empty')
-    await user.selectOptions(saveMethods[4], 'empty')
-    await user.click(screen.getByRole('button', { name: '保存' }))
-    expect(await screen.findByText('編成を保存しました。')).toBeInTheDocument()
-
-    const repository = createIndexedDbRepository()
-    const parties = await repository.listParties()
-    expect(parties).toHaveLength(1)
-    expect(parties[0]?.slots[0]).toBe(other.id)
-    expect(await repository.getIndividual(similar.id)).toBeDefined()
-    expect(await repository.listIndividuals()).toHaveLength(2)
-  })
-
   it('blocks a new screenshot import until the current save finishes', async () => {
     const user = userEvent.setup()
     const base = createIndexedDbRepository()
@@ -530,7 +428,6 @@ describe('Import page', () => {
     recognizeScreenshot.mockResolvedValue(detailResult())
     renderImport(repository)
 
-    await user.click(screen.getByRole('radio', { name: '個体詳細' }))
     await user.upload(
       screen.getByLabelText('PNG / JPEG を選ぶ'),
       new File(['first'], 'detail-a.png', { type: 'image/png' }),
@@ -544,42 +441,6 @@ describe('Import page', () => {
     expect(await screen.findByText('個体を保存しました。')).toBeInTheDocument()
     expect(screen.getByLabelText('PNG / JPEG を選ぶ')).toBeEnabled()
     expect(await base.listIndividuals()).toHaveLength(1)
-  })
-
-  it('blocks a new party import until the current save finishes', async () => {
-    const user = userEvent.setup()
-    const base = createIndexedDbRepository()
-    let releaseSave: (() => void) | undefined
-    const saveGate = new Promise<void>((resolve) => {
-      releaseSave = resolve
-    })
-    const repository: AppRepository = {
-      ...base,
-      async saveImportedParty(input) {
-        await saveGate
-        return base.saveImportedParty(input)
-      },
-      async listIndividuals() {
-        await new Promise((resolve) => setTimeout(resolve, 80))
-        return base.listIndividuals()
-      },
-    }
-    recognizeScreenshot.mockResolvedValue(partyResult())
-    renderImport(repository)
-
-    await user.upload(
-      screen.getByLabelText('PNG / JPEG を選ぶ'),
-      new File(['party'], 'party.png', { type: 'image/png' }),
-    )
-    expect(await screen.findByDisplayValue('ピカチュウ')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: '保存' }))
-    expect(await screen.findByRole('button', { name: '保存しています…' })).toBeInTheDocument()
-    expect(screen.getByLabelText('PNG / JPEG を選ぶ')).toBeDisabled()
-
-    releaseSave?.()
-    expect(await screen.findByText('編成を保存しました。')).toBeInTheDocument()
-    expect(screen.getByLabelText('PNG / JPEG を選ぶ')).toBeEnabled()
-    expect(await base.listParties()).toHaveLength(1)
   })
 
   it('finalizes a saved individual even if reloading the roster fails', async () => {
@@ -599,7 +460,6 @@ describe('Import page', () => {
     recognizeScreenshot.mockResolvedValue(detailResult())
     renderImport(repository)
 
-    await user.click(screen.getByRole('radio', { name: '個体詳細' }))
     await user.upload(
       screen.getByLabelText('PNG / JPEG を選ぶ'),
       new File(['detail'], 'detail.png', { type: 'image/png' }),
@@ -612,38 +472,6 @@ describe('Import page', () => {
     expect(screen.queryByRole('button', { name: '保存' })).not.toBeInTheDocument()
     expect(screen.getByLabelText('PNG / JPEG を選ぶ')).toBeEnabled()
     expect(await base.listIndividuals()).toHaveLength(1)
-  })
-
-  it('finalizes a saved party even if reloading the roster fails', async () => {
-    const user = userEvent.setup()
-    const base = createIndexedDbRepository()
-    let listCalls = 0
-    const repository: AppRepository = {
-      ...base,
-      async listIndividuals() {
-        listCalls += 1
-        if (listCalls > 1) {
-          throw new Error('手持ちを読み込めませんでした。')
-        }
-        return base.listIndividuals()
-      },
-    }
-    recognizeScreenshot.mockResolvedValue(partyResult())
-    renderImport(repository)
-
-    await user.upload(
-      screen.getByLabelText('PNG / JPEG を選ぶ'),
-      new File(['party'], 'party.png', { type: 'image/png' }),
-    )
-    expect(await screen.findByDisplayValue('ピカチュウ')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: '保存' }))
-
-    expect(await screen.findByText('編成を保存しました。')).toBeInTheDocument()
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: '保存' })).not.toBeInTheDocument()
-    expect(screen.getByLabelText('PNG / JPEG を選ぶ')).toBeEnabled()
-    expect(await base.listParties()).toHaveLength(1)
-    expect(await base.listIndividuals()).toHaveLength(4)
   })
 
   it('retries the latest failed screenshot after a canceled read settles later', async () => {
@@ -666,7 +494,6 @@ describe('Import page', () => {
       )
 
     renderImport()
-    await user.click(screen.getByRole('radio', { name: '個体詳細' }))
     await user.upload(
       screen.getByLabelText('PNG / JPEG を選ぶ'),
       new File(['first'], 'detail-a.png', { type: 'image/png' }),
@@ -712,7 +539,6 @@ describe('Import page', () => {
     const repository = createIndexedDbRepository()
     renderImport()
 
-    await user.click(screen.getByRole('radio', { name: '個体詳細' }))
     await user.upload(
       screen.getByLabelText('PNG / JPEG を選ぶ'),
       new File(['synthetic'], 'detail.png', { type: 'image/png' }),
@@ -743,7 +569,6 @@ describe('Import page', () => {
     )
     renderImport()
 
-    await user.click(screen.getByRole('radio', { name: '個体詳細' }))
     await user.upload(
       screen.getByLabelText('PNG / JPEG を選ぶ'),
       new File(['synthetic'], 'detail.png', { type: 'image/png' }),
@@ -773,7 +598,6 @@ describe('Import page', () => {
     )
     renderImport()
 
-    await user.click(screen.getByRole('radio', { name: '個体詳細' }))
     await user.upload(
       screen.getByLabelText('PNG / JPEG を選ぶ'),
       new File(['synthetic'], 'detail.png', { type: 'image/png' }),
@@ -793,7 +617,6 @@ describe('Import page', () => {
       mainSkill: { raw: '食材ゲットS', value: '食材ゲットS', status: 'ok', score: 1 },
     })))
     renderImport()
-    await user.click(screen.getByRole('radio', { name: '個体詳細' }))
     await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), new File(['test'], 'detail.png', { type: 'image/png' }))
     expect(await screen.findByText(/表示名は辞書の種族名と一致/)).toBeInTheDocument()
     expect(screen.getByLabelText('種族')).toHaveValue('')
@@ -812,7 +635,6 @@ describe('Import page', () => {
       mainSkill: { raw: skill, value: skill, status: 'ok', score: 1 },
     })))
     renderImport()
-    await user.click(screen.getByRole('radio', { name: '個体詳細' }))
     await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), new File(['test'], 'detail.png', { type: 'image/png' }))
     const choice = await screen.findByRole('button', { name: 'ミュウ（通常）を選択' })
     expect(screen.getByLabelText('種族')).toHaveValue('')
@@ -840,7 +662,6 @@ describe('Import page', () => {
     extraction.ingredients.forEach((slot, i) => { slot.count.value = [2, 5, 7][i] })
     recognizeScreenshot.mockResolvedValue(detailResult(extraction))
     renderImport()
-    await user.click(screen.getByRole('radio', { name: '個体詳細' }))
     await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), new File(['test'], 'detail.png', { type: 'image/png' }))
     expect(await screen.findByRole('button', { name: 'ウパー（通常）を選択' })).toBeInTheDocument()
     expect(screen.getByLabelText('種族')).toHaveValue('')
@@ -875,7 +696,6 @@ describe('Import page', () => {
     const extraction = detailExtraction({ nickname: { raw: 'ウパー', value: 'ウパー', status: 'ok', score: 1 } })
     recognizeScreenshot.mockResolvedValue(detailResult(extraction))
     renderImport()
-    await user.click(screen.getByRole('radio', { name: '個体詳細' }))
     await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), new File(['test'], 'detail.png', { type: 'image/png' }))
     await user.click(await screen.findByRole('button', { name: 'ウパー（通常）を選択' }))
     await user.selectOptions(screen.getByLabelText('保存方法'), 'link')
@@ -894,7 +714,6 @@ describe('Import page', () => {
     extraction.ingredients[0].candidate = 'マメミート'
     recognizeScreenshot.mockResolvedValue(detailResult(extraction))
     renderImport()
-    await user.click(screen.getByRole('radio', { name: '個体詳細' }))
     await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), new File(['test'], 'detail.png', { type: 'image/png' }))
     await user.type(await screen.findByLabelText('種族'), 'リザードン')
     expect(screen.getByText(/と矛盾するため/)).toBeInTheDocument()
@@ -917,7 +736,6 @@ describe('Import page', () => {
     })
     try {
       renderImport()
-      await user.click(screen.getByRole('radio', { name: '個体詳細' }))
       await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), new File(['test'], 'detail.png', { type: 'image/png' }))
       expect(await screen.findByRole('alert')).toHaveTextContent('空')
       await user.type(screen.getByLabelText('食材1'), '手修正')

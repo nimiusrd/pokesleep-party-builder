@@ -1,7 +1,6 @@
 import { fillMissingFields, planDetailRegions } from './detailRegions.ts'
 import { suggestIngredients } from './ingredientDictionary.ts'
 import { extractDetail, findIngredientQuantityBoxes } from './extractDetail.ts'
-import { extractPartySlot, partySlotBand } from './extractParty.ts'
 import {
   cropIngredientPixels,
   extractIngredientFeature,
@@ -10,19 +9,11 @@ import {
 import { replaceBandBoxes } from './geometry.ts'
 import { cropCanvas, discardCanvas, discardLoadedImage, loadImageFile, type LoadedImage } from './imageIo.ts'
 import { recognizeImage } from './engine.ts'
-import type {
-  DetailExtraction,
-  IngredientFeatureVector,
-  PartyExtraction,
-  PartySlotDraft,
-  ScreenKind,
-} from './types.ts'
+import type { DetailExtraction, IngredientFeatureVector } from './types.ts'
 
 export type RecognitionOutput = {
-  kind: ScreenKind
-  party?: PartyExtraction
-  detail?: DetailExtraction
-  dictionaryError?: string | null
+  detail: DetailExtraction
+  dictionaryError: string | null
   features: Array<IngredientFeatureVector | null>
   backend: string
   elapsedMs: number
@@ -32,43 +23,12 @@ export type RecognitionOutput = {
 
 export async function recognizeScreenshot(
   file: Blob,
-  kind: ScreenKind,
   options: { backend?: 'auto' | 'wasm'; signal?: AbortSignal } = {},
 ): Promise<RecognitionOutput> {
   const started = performance.now()
   let loaded: LoadedImage | null = null
   try {
     loaded = await loadImageFile(file)
-    if (kind === 'party') {
-      const slots: PartySlotDraft[] = []
-      let backend = 'unknown'
-      for (let index = 0; index < 5; index += 1) {
-        const crop = cropCanvas(loaded.canvas, partySlotBand(
-          { width: loaded.canvas.width, height: loaded.canvas.height },
-          index,
-        ))
-        try {
-          const ocr = await recognizeImage(crop, options)
-          backend = ocr.backend
-          slots.push(extractPartySlot(index, ocr.boxes))
-        } finally {
-          discardCanvas(crop)
-        }
-      }
-      return {
-        kind,
-        party: {
-          kind: 'party',
-          slots: slots as PartyExtraction['slots'],
-        },
-        features: [],
-        backend,
-        elapsedMs: performance.now() - started,
-        width: loaded.pixels.width,
-        height: loaded.pixels.height,
-      }
-    }
-
     const ocr = await recognizeImage(loaded.canvas, options)
     const full = extractDetail(ocr.boxes, ocr.size)
     let detailBoxes = ocr.boxes
@@ -110,7 +70,6 @@ export async function recognizeScreenshot(
       }
     })
     return {
-      kind,
       detail,
       features,
       dictionaryError: error,
