@@ -5,24 +5,20 @@ import type {
   OcrBox,
   PixelBuffer,
 } from './types.ts'
-import { boxCenter, scaleFromReference } from './geometry.ts'
+import { boxCenter } from './geometry.ts'
+import { ingredientGrid } from './ingredientLayout.ts'
+import { normalizeOcrText } from './normalize.ts'
 
 export const INGREDIENT_FEATURE_SIZE = 125
 export const INGREDIENT_MATCH_THRESHOLD = 0.985
 export const DEFAULT_BACKGROUND: [number, number, number] = [255, 252, 231]
-
-const REFERENCE_WIDTH = 1206
-const REFERENCE_HEIGHT = 2622
-const CROP_SIZE = 124
-const HEADER_Y = 361
-const QUANTITY_MASK_X = 84
-const QUANTITY_MASK_Y = 110
 
 export type IngredientCrop = {
   x: number
   y: number
   size: number
   slotIndex: number
+  headerLimit?: number
 }
 
 function l2Normalize(values: number[]): number[] {
@@ -99,21 +95,27 @@ export function restoreFeature(vector: number[]): IngredientFeatureVector {
 export function planIngredientCrops(
   size: ImageSize,
   quantityBoxes: Array<OcrBox | null>,
+  boxes: OcrBox[] = [],
 ): Array<IngredientCrop | null> {
-  const scale = scaleFromReference(size, REFERENCE_WIDTH, REFERENCE_HEIGHT)
-  const cropSize = Math.max(24, Math.round(CROP_SIZE * ((scale.x + scale.y) / 2)))
-
+  const grid = ingredientGrid(size, quantityBoxes)
+  if (!grid) return [null, null, null]
+  const { pitch, labelY, iconX } = grid
+  const cropSize = Math.round(pitch * 0.625)
+  const header = boxes.filter((box) => /^(SP|Lv[.]?\d+)/i.test(normalizeOcrText(box.text)) &&
+    box.x < iconX - pitch && box.y < labelY)
+  const headerLimit = Math.ceil(Math.max(0, ...header.map((box) => box.y + box.height + pitch * 0.15)))
   return [0, 1, 2].map((slotIndex) => {
-    const quantity = quantityBoxes[slotIndex]
-    if (!quantity) {
-      return null
-    }
-
-    const centerX = boxCenter(quantity).x
-    const centerY = boxCenter(quantity).y - 80 * scale.y
+    const centerX = iconX + slotIndex * pitch
+    const centerY = labelY - 0.405 * pitch
     const x = Math.round(centerX - cropSize / 2)
     const y = Math.round(centerY - cropSize / 2)
-    return { x, y, size: cropSize, slotIndex }
+    const locked = boxes.some((box) =>
+      /^(?:Lv[.]?(?:30|60)|ロック|未解放|🔒)$/i.test(normalizeOcrText(box.text)) &&
+      Math.abs(boxCenter(box).x - centerX) < pitch / 2 &&
+      Math.abs(boxCenter(box).y - centerY) < pitch / 2)
+    if (locked || x < 0 || x + cropSize > size.width || y < 0 || y + cropSize > size.height) return null
+    if (slotIndex === 0 && y + cropSize - headerLimit < cropSize / 6) return null
+    return { x, y, size: cropSize, slotIndex, headerLimit }
   })
 }
 
@@ -121,8 +123,7 @@ export function cropIngredientPixels(
   image: PixelBuffer,
   crop: IngredientCrop,
 ): PixelBuffer | null {
-  const scaleY = image.height / REFERENCE_HEIGHT
-  const headerLimit = HEADER_Y * scaleY
+  const headerLimit = crop.headerLimit ?? 0
   const startX = Math.max(0, crop.x)
   const startY = Math.max(0, crop.y)
   const endX = Math.min(image.width, crop.x + crop.size)
@@ -150,7 +151,7 @@ export function cropIngredientPixels(
       const dest = (y * width + x) * 4
       const localX = sourceX - crop.x
       const localY = sourceY - crop.y
-      const maskedQuantity = localX > QUANTITY_MASK_X * (crop.size / CROP_SIZE) && localY > QUANTITY_MASK_Y * (crop.size / CROP_SIZE)
+      const maskedQuantity = localX > crop.size * 0.68 && localY > crop.size * 0.89
       const maskedHeader = crop.slotIndex === 0 && sourceY < headerLimit
       if (maskedQuantity || maskedHeader) {
         data[dest] = DEFAULT_BACKGROUND[0]
@@ -202,10 +203,17 @@ export function mergeIngredientDictionaries(
   shipped: IngredientFeatureDictionary,
   local: Record<string, IngredientFeatureVector[]>,
 ): IngredientFeatureDictionary {
-  const ingredients: Record<string, IngredientFeatureVector[]> = { ...shipped.ingredients }
+  // 同点の場合は端末で確認した見本を優先する。
+  const ingredients: Record<string, IngredientFeatureVector[]> = Object.create(null)
   for (const [name, vectors] of Object.entries(local)) {
-    const current = ingredients[name] ?? []
-    ingredients[name] = [...current, ...vectors].slice(0, 2)
+    if (!Array.isArray(vectors)) continue
+    const confirmed = vectors.filter((vector) =>
+      Array.isArray(vector) && vector.length === INGREDIENT_FEATURE_SIZE && vector.every(Number.isFinite),
+    )
+    if (confirmed.length) ingredients[name] = confirmed.slice(-2)
+  }
+  for (const [name, vectors] of Object.entries(shipped.ingredients)) {
+    ingredients[name] = [...(ingredients[name] ?? []), ...vectors]
   }
   return { ...shipped, ingredients }
 }

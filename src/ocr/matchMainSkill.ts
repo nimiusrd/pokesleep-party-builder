@@ -86,7 +86,7 @@ export function collectMainSkillCandidates(ocrRaw: string | null, ocrValue: stri
   return [...found]
 }
 
-function skillsMatch(left: string, right: string): boolean {
+export function skillsMatch(left: string, right: string): boolean {
   return (
     normalizeOcrText(left) === normalizeOcrText(right) ||
     normalizeOcrText(identifyMainSkill(left)) === normalizeOcrText(identifyMainSkill(right))
@@ -103,13 +103,13 @@ export function matchMainSkillAgainstMaster(
   const ocrSkill = input.ocrValue ?? input.ocrRaw
   const notes: string[] = []
 
-  if (ocrSkill) {
-    notes.push(`メインスキルの読取原文は「${input.ocrRaw ?? ocrSkill}」です。`)
+  if (input.ocrRaw) {
+    notes.push(`メインスキルの読取原文は「${input.ocrRaw}」です。`)
   }
 
   if (species === '') {
     if (nickname.trim() !== '') {
-      notes.push('ニックネームのため、確認済みスキルでは自動確定しません。原文と手動修正を優先します。')
+      notes.push('表示名はニックネームの可能性があります。種族・すがたを選択するか、空欄で保留できます。')
       return { autoConfirm: false, candidates: [], notes, reason: 'nickname' }
     }
     notes.push('種族が未入力のため、確認済みスキルでは自動確定しません。原文と手動修正を優先します。')
@@ -160,7 +160,7 @@ export function matchMainSkillAgainstMaster(
 
   if (identifiedKnown && identifiedOcr && !skillsMatch(identifiedOcr, confirmed)) {
     notes.push(
-      `読取「${ocrSkill}」は確認済みスキル「${confirmed}」と矛盾するため、自動確定しません。原文と手動修正を優先します。`,
+      `入力「${ocrSkill}」は確認済みスキル「${confirmed}」と矛盾するため、自動確定しません。原文と手動修正を優先します。`,
     )
     return { autoConfirm: false, candidates: ocrCandidates, notes, reason: 'conflict' }
   }

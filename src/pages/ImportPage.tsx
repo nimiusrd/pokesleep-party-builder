@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createEmptyDraft, displayName, displaySpecies, shortId } from '../domain/individual.ts'
 import { blankToNull, numberToInput, parseOptionalNumber, textToInput } from '../domain/text.ts'
-import type { Individual, IndividualDraft } from '../domain/types.ts'
+import { SUBSKILL_UNLOCK_LEVELS, type Individual, type IndividualDraft } from '../domain/types.ts'
+import { SpeciesSuggestions } from '../components/SpeciesSuggestions.tsx'
+import { selectedSpecies, type SpeciesEvidence } from '../ocr/suggestSpecies.ts'
+import { suggestIngredients } from '../ocr/ingredientDictionary.ts'
 import type { ImportedPartySlot } from '../storage/repository.ts'
 import { rememberIngredientFeature } from '../ocr/featureStore.ts'
 import { recognizeScreenshot, type RecognitionOutput } from '../ocr/pipeline.ts'
@@ -26,6 +29,7 @@ type PartySlotForm = {
 type DetailForm = {
   species: string
   form: string
+  speciesEdited: boolean
   nickname: string
   level: string
   sp: string
@@ -34,7 +38,10 @@ type DetailForm = {
   nature: string
   ingredientNames: [string, string, string]
   ingredientCounts: [string, string, string]
-  ingredientCandidates: [string | null, string | null, string | null]
+  ingredientCandidates: Array<string | null>
+  ingredientSources: Array<'unconfirmed' | 'manual' | 'master' | 'linked'>
+  rawName: string | null
+  skillFromMaster: boolean
   mainSkill: string
   mainSkillLevel: string
   ocrMainSkillRaw: string | null
@@ -77,6 +84,16 @@ function partyFormsFromExtraction(extraction: PartyExtraction): PartySlotForm[] 
 
 function detailFormFromExtraction(extraction: DetailExtraction): DetailForm {
   const notes: string[] = []
+  const fields: Array<[string, { status: FieldStatus }]> = [
+    ['表示名', extraction.nickname], ['Lv', extraction.level], ['SP', extraction.sp],
+    ['性格', extraction.nature], ['メインスキル', extraction.mainSkill], ['メインスキルLv', extraction.mainSkillLevel],
+  ]
+  extraction.ingredients.forEach((slot, i) => fields.push([`食材${i + 1}の個数`, slot.count]))
+  extraction.subskills.forEach((slot, i) => fields.push([`Lv.${SUBSKILL_UNLOCK_LEVELS[i]}のサブスキル`, slot]))
+  const review = fields.filter(([, field]) => field.status === 'needs-review' || field.status === 'unread')
+  if (review.length) {
+    notes.push(`読み取り時に要確認の項目　${review.map(([label]) => label).join('、')}`)
+  }
   if (extraction.nature.status === 'corrected' && extraction.nature.raw) {
     notes.push(`性格の読取「${extraction.nature.raw}」を「${extraction.nature.value}」の候補にしました。`)
   }
@@ -85,23 +102,14 @@ function detailFormFromExtraction(extraction: DetailExtraction): DetailForm {
       notes.push(`サブスキル${index + 1}の読取「${slot.raw}」を「${slot.value}」の候補にしました。`)
     }
   })
-  extraction.ingredients.forEach((slot, index) => {
-    if (slot.candidate) {
-      notes.push(`食材${index + 1}の候補は「${slot.candidate}」です。確定前に確認してください。`)
-    } else {
-      notes.push(`食材${index + 1}はアイコンのみのため、種類は手入力してください。`)
-    }
-  })
-  if (extraction.speciesHint.value) {
-    notes.push(
-      `表示名が種族名と一致しています。ニックネームはそのまま残し、種族は必要なら手入力してください。`,
-    )
-  }
-
   return {
     species: '',
     form: '',
+    speciesEdited: false,
     nickname: extraction.nickname.value ?? '',
+    rawName: extraction.nickname.raw,
+    skillFromMaster: false,
+    ingredientSources: ['unconfirmed', 'unconfirmed', 'unconfirmed'],
     level: extraction.level.value == null ? '' : String(extraction.level.value),
     sp: extraction.sp.value == null ? '' : String(extraction.sp.value),
     type: '',
@@ -113,11 +121,7 @@ function detailFormFromExtraction(extraction: DetailExtraction): DetailForm {
       extraction.ingredients[1].count.value == null ? '' : String(extraction.ingredients[1].count.value),
       extraction.ingredients[2].count.value == null ? '' : String(extraction.ingredients[2].count.value),
     ],
-    ingredientCandidates: [
-      extraction.ingredients[0].candidate,
-      extraction.ingredients[1].candidate,
-      extraction.ingredients[2].candidate,
-    ],
+    ingredientCandidates: extraction.ingredients.map((slot) => slot.candidate),
     mainSkill: extraction.mainSkill.value ?? '',
     mainSkillLevel: extraction.mainSkillLevel.value == null ? '' : String(extraction.mainSkillLevel.value),
     ocrMainSkillRaw: extraction.mainSkill.raw,
@@ -133,7 +137,11 @@ function emptyDetailForm(): DetailForm {
   return {
     species: '',
     form: '',
+    speciesEdited: false,
     nickname: '',
+    rawName: null,
+    skillFromMaster: false,
+    ingredientSources: ['unconfirmed', 'unconfirmed', 'unconfirmed'],
     level: '',
     sp: '',
     type: '',
@@ -188,6 +196,20 @@ function toDraft(form: DetailForm): IndividualDraft {
     subskills: createEmptyDraft().subskills.map((slot, index) => ({
       unlockLevel: slot.unlockLevel,
       name: blankToNull(form.subskills[index] ?? ''),
+    })),
+  }
+}
+
+function speciesEvidence(form: DetailForm): SpeciesEvidence {
+  return {
+    displayName: form.nickname,
+    mainSkill: form.skillFromMaster ? form.ocrMainSkillValue ?? '' : form.mainSkill,
+    type: form.type,
+    specialty: form.specialty,
+    ingredients: form.ingredientCounts.map((count, i) => ({
+      // 種族から提案した値は、同じ種族を支持する根拠に戻さない。
+      name: form.ingredientSources[i] === 'manual' ? form.ingredientNames[i] : form.ingredientCandidates[i],
+      count: /^[1-9]\d?$/.test(count.trim()) ? Number(count) : null,
     })),
   }
 }
@@ -276,16 +298,18 @@ function applyLinkedIndividual(
     ...form,
     action: 'link',
     linkedId: existing.id,
-    species: pickLinkedText(form.species, baseline.species, previous?.species, existing.species),
-    form: pickLinkedText(form.form, baseline.form, previous?.form, existing.form),
+    species: form.speciesEdited ? form.species : pickLinkedText(form.species, baseline.species, previous?.species, existing.species),
+    form: form.speciesEdited ? form.form : pickLinkedText(form.form, baseline.form, previous?.form, existing.form),
     nickname: pickLinkedText(form.nickname, baseline.nickname, previous?.nickname, existing.nickname),
     level: pickLinkedText(form.level, baseline.level, numberToInput(previous?.level ?? null), numberToInput(existing.level)),
     sp: pickLinkedText(form.sp, baseline.sp, numberToInput(previous?.sp ?? null), numberToInput(existing.sp)),
     type: pickLinkedText(form.type, baseline.type, previous?.type, existing.type),
     specialty: pickLinkedText(form.specialty, baseline.specialty, previous?.specialty, existing.specialty),
     nature: pickLinkedText(form.nature, baseline.nature, previous?.nature, existing.nature),
+    ingredientSources: form.ingredientSources.map((source, i) =>
+      source === 'manual' || source === 'master' ? source : existing.ingredients[i].name ? 'linked' : 'unconfirmed'),
     ingredientNames: form.ingredientNames.map((name, index) =>
-      pickLinkedText(
+      form.ingredientSources[index] === 'manual' || form.ingredientSources[index] === 'master' ? name : pickLinkedText(
         name,
         baseline.ingredientNames[index],
         previous?.ingredients[index]?.name,
@@ -331,16 +355,17 @@ function clearLinkedAutofill(form: DetailForm, baseline: DetailForm, previous: I
   return {
     ...form,
     linkedId: '',
-    species: restoreLinkedText(form.species, baseline.species, previous.species),
-    form: restoreLinkedText(form.form, baseline.form, previous.form),
+    species: form.speciesEdited ? form.species : restoreLinkedText(form.species, baseline.species, previous.species),
+    form: form.speciesEdited ? form.form : restoreLinkedText(form.form, baseline.form, previous.form),
     nickname: restoreLinkedText(form.nickname, baseline.nickname, previous.nickname),
     level: restoreLinkedText(form.level, baseline.level, numberToInput(previous.level)),
     sp: restoreLinkedText(form.sp, baseline.sp, numberToInput(previous.sp)),
     type: restoreLinkedText(form.type, baseline.type, previous.type),
     specialty: restoreLinkedText(form.specialty, baseline.specialty, previous.specialty),
     nature: restoreLinkedText(form.nature, baseline.nature, previous.nature),
+    ingredientSources: form.ingredientSources.map((source) => source === 'linked' ? 'unconfirmed' : source),
     ingredientNames: form.ingredientNames.map((name, index) =>
-      restoreLinkedText(name, baseline.ingredientNames[index], previous.ingredients[index]?.name),
+      form.ingredientSources[index] !== 'linked' ? name : restoreLinkedText(name, baseline.ingredientNames[index], previous.ingredients[index]?.name),
     ) as DetailForm['ingredientNames'],
     ingredientCounts: form.ingredientCounts.map((count, index) =>
       restoreLinkedText(count, baseline.ingredientCounts[index], numberToInput(previous.ingredients[index]?.count ?? null)),
@@ -357,10 +382,11 @@ function clearLinkedAutofill(form: DetailForm, baseline: DetailForm, previous: I
   }
 }
 
-function mergeLinkedDraft(existing: Individual, draft: IndividualDraft): IndividualDraft {
+function mergeLinkedDraft(existing: Individual, draft: IndividualDraft, speciesEdited: boolean): IndividualDraft {
   return {
     species: draft.species ?? existing.species,
-    form: draft.form ?? existing.form,
+    // 明示的に選んだ通常のすがたは null。既存の地方のすがたで補わない。
+    form: speciesEdited && draft.species ? draft.form : draft.form ?? existing.form,
     nickname: draft.nickname ?? existing.nickname,
     level: draft.level ?? existing.level,
     sp: draft.sp ?? existing.sp,
@@ -407,19 +433,25 @@ export function ImportPage() {
   const [partySlots, setPartySlots] = useState<PartySlotForm[] | null>(null)
   const [detailForm, setDetailForm] = useState<DetailForm | null>(null)
   const [features, setFeatures] = useState<Array<number[] | null>>([])
+  const [dictionaryError, setDictionaryError] = useState<string | null>(null)
+  const [retrying, setRetrying] = useState(false)
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
   const [meta, setMeta] = useState<Pick<RecognitionOutput, 'backend' | 'elapsedMs' | 'width' | 'height'> | null>(
     null,
   )
 
+  useEffect(() => () => {
+    abortRef.current?.abort()
+    generationRef.current += 1
+    fileRef.current = null
+  }, [])
+
   useEffect(() => {
     void storage.listIndividuals().then(setIndividuals).catch(() => {
       setIndividuals([])
     })
   }, [storage])
-
-  const canRetry = state === 'error' && fileRef.current != null
 
   async function refreshIndividualsAfterSave() {
     try {
@@ -447,6 +479,8 @@ export function ImportPage() {
     detailBaselineRef.current = null
     lastLinkedRef.current = null
     setFeatures([])
+    setRetrying(false)
+    setDictionaryError(null)
     setMeta(null)
     setMessage('端末内で読み取っています…')
 
@@ -461,7 +495,9 @@ export function ImportPage() {
         width: result.width,
         height: result.height,
       })
+      fileRef.current = null
       setFeatures(result.features)
+      setDictionaryError(result.dictionaryError ?? null)
       if (screenKind === 'party' && result.party) {
         setPartySlots(partyFormsFromExtraction(result.party))
       }
@@ -502,13 +538,32 @@ export function ImportPage() {
     detailBaselineRef.current = null
     lastLinkedRef.current = null
     setFeatures([])
+    setRetrying(false)
+    setDictionaryError(null)
     setMeta(null)
     setSaveError(null)
     setState('idle')
     setMessage('取り込みをキャンセルしました。保存データは変更していません。')
   }
 
+  async function retryDictionary() {
+    const generation = generationRef.current
+    setRetrying(true)
+    try {
+      const { matches, error } = await suggestIngredients(features, true)
+      if (generation !== generationRef.current) return
+      setDictionaryError(error)
+      setDetailForm((current) => current && ({
+        ...current,
+        ingredientCandidates: matches.map((match) => match?.name ?? null),
+      }))
+    } finally {
+      if (generation === generationRef.current) setRetrying(false)
+    }
+  }
+
   function startManual() {
+    fileRef.current = null
     setFeatures([])
     if (kind === 'party') {
       setPartySlots(emptyPartyForms())
@@ -587,7 +642,7 @@ export function ImportPage() {
         if (!existing) {
           throw new Error('紐付ける個体が見つかりません。')
         }
-        await storage.saveIndividual({ ...mergeLinkedDraft(existing, draft), id: existing.id })
+        await storage.saveIndividual({ ...mergeLinkedDraft(existing, draft, detailForm.speciesEdited), id: existing.id })
       } else {
         await storage.createIndividual(draft)
       }
@@ -596,7 +651,7 @@ export function ImportPage() {
         await Promise.all(
           detailForm.ingredientNames.map(async (name, index) => {
             const feature = features[index]
-            if (name.trim() && feature) {
+            if (detailForm.ingredientSources[index] === 'manual' && name.trim() && feature) {
               await rememberIngredientFeature(name, feature)
             }
           }),
@@ -617,6 +672,26 @@ export function ImportPage() {
       setSaving(false)
     }
   }
+
+  function setIngredient(index: number, value: string, source: 'manual' | 'master') {
+    if (!detailForm) return
+    const ingredientNames = [...detailForm.ingredientNames] as DetailForm['ingredientNames']
+    const ingredientSources = [...detailForm.ingredientSources]
+    ingredientNames[index] = value
+    ingredientSources[index] = source
+    setDetailForm({ ...detailForm, ingredientNames, ingredientSources })
+  }
+
+  const selected = detailForm && selectedSpecies(detailForm.species, detailForm.form)
+  const skillMatch = detailForm && matchMainSkillAgainstMaster({
+    ocrRaw: detailForm.ocrMainSkillRaw,
+    ocrValue: detailForm.mainSkill,
+    species: detailForm.species,
+    form: detailForm.form,
+    nickname: detailForm.nickname,
+  })
+
+  const suggestedSkill = skillMatch?.reason === 'changeable' ? null : selected?.mainSkill
 
   const detailMatches = useMemo(
     () => (detailForm ? similarIndividuals(individuals, detailForm.nickname, detailForm.level) : []),
@@ -692,19 +767,17 @@ export function ImportPage() {
 
       {state === 'error' ? (
         <div className="button-row">
-          {canRetry ? (
-            <button
-              type="button"
-              className="primary-button"
-              onClick={() => {
-                if (fileRef.current) {
-                  void processFile(fileRef.current, kind)
-                }
-              }}
-            >
-              再試行
-            </button>
-          ) : null}
+          <button
+            type="button"
+            className="primary-button"
+            onClick={() => {
+              if (fileRef.current) {
+                void processFile(fileRef.current, kind)
+              }
+            }}
+          >
+            再試行
+          </button>
           <button type="button" className="secondary-button" onClick={startManual}>
             手入力で続ける
           </button>
@@ -805,37 +878,41 @@ export function ImportPage() {
               {note}
             </p>
           ))}
-          {matchMainSkillAgainstMaster({
-            ocrRaw: detailForm.ocrMainSkillRaw,
-            ocrValue: detailForm.ocrMainSkillValue ?? (detailForm.mainSkill || null),
-            species: detailForm.species,
-            form: detailForm.form,
-            nickname: detailForm.nickname,
-          }).notes.map((note) => (
-            <p className="hint" key={`skill-match-${note}`}>
-              {note}
-            </p>
-          ))}
+          {dictionaryError && (
+            <div className="error-banner" role="alert">
+              <p>{dictionaryError} 食材は手入力できます。</p>
+              <button type="button" className="secondary-button" onClick={retryDictionary} disabled={retrying || saving}>
+                {retrying ? '再試行中…' : '食材辞書を再試行'}
+              </button>
+            </div>
+          )}
+          <label>
+            表示名
+            <input
+              value={detailForm.nickname}
+              onChange={(event) => setDetailForm({ ...detailForm, nickname: event.target.value })}
+            />
+          </label>
+          <p className="hint">表示名の読取原文　{detailForm.rawName ?? '未検出'}</p>
+          <SpeciesSuggestions
+            evidence={speciesEvidence(detailForm)}
+            species={detailForm.species}
+            form={detailForm.form}
+            onSelect={(species, form) => setDetailForm({ ...detailForm, species, form, speciesEdited: true })}
+          />
           <div className="field-grid">
             <label>
               種族
               <input
                 value={detailForm.species}
-                onChange={(event) => setDetailForm({ ...detailForm, species: event.target.value })}
+                onChange={(event) => setDetailForm({ ...detailForm, species: event.target.value, speciesEdited: true })}
               />
             </label>
             <label>
               フォルム
               <input
                 value={detailForm.form}
-                onChange={(event) => setDetailForm({ ...detailForm, form: event.target.value })}
-              />
-            </label>
-            <label>
-              ニックネーム
-              <input
-                value={detailForm.nickname}
-                onChange={(event) => setDetailForm({ ...detailForm, nickname: event.target.value })}
+                onChange={(event) => setDetailForm({ ...detailForm, form: event.target.value, speciesEdited: true })}
               />
             </label>
             <label>
@@ -878,79 +955,85 @@ export function ImportPage() {
           </div>
           <fieldset>
             <legend>食材</legend>
-            {detailForm.ingredientNames.map((name, index) => (
-              <div className="ingredient-row" key={`import-ingredient-${index + 1}`}>
-                <label>
-                  食材{index + 1}
-                  <input
-                    value={name}
-                    onChange={(event) => {
-                      const next = [...detailForm.ingredientNames] as DetailForm['ingredientNames']
-                      next[index] = event.target.value
-                      setDetailForm({ ...detailForm, ingredientNames: next })
-                    }}
-                  />
-                </label>
-                <label>
-                  個数
-                  <input
-                    inputMode="decimal"
-                    value={detailForm.ingredientCounts[index]}
-                    onChange={(event) => {
-                      const next = [...detailForm.ingredientCounts] as DetailForm['ingredientCounts']
-                      next[index] = event.target.value
-                      setDetailForm({ ...detailForm, ingredientCounts: next })
-                    }}
-                  />
-                </label>
-                {detailForm.ingredientCandidates[index] ? (
-                  <button
-                    type="button"
-                    className="secondary-button"
-                    onClick={() => {
-                      const next = [...detailForm.ingredientNames] as DetailForm['ingredientNames']
-                      next[index] = detailForm.ingredientCandidates[index] ?? ''
-                      setDetailForm({ ...detailForm, ingredientNames: next })
-                    }}
-                  >
-                    候補「{detailForm.ingredientCandidates[index]}」を使う
-                  </button>
-                ) : (
-                  <p className="hint">要確認</p>
-                )}
-              </div>
-            ))}
+            {detailForm.ingredientNames.map((name, index) => {
+              const candidate = detailForm.ingredientCandidates[index]
+              const count = detailForm.ingredientCounts[index].trim()
+              const options = selected?.slots[index].known ?? []
+              const matching = options.filter((item) => !count || item.count === Number(count))
+              const confirmed = name.trim() && detailForm.ingredientSources[index] !== 'linked'
+              return (
+                <div className="ingredient-row" key={`import-ingredient-${index + 1}`}>
+                  <label>
+                    食材{index + 1}
+                    <input
+                      value={name}
+                      onChange={(event) => setIngredient(index, event.target.value, 'manual')}
+                    />
+                  </label>
+                  <label>
+                    個数
+                    <input
+                      inputMode="decimal"
+                      value={detailForm.ingredientCounts[index]}
+                      onChange={(event) => {
+                        const next = [...detailForm.ingredientCounts] as DetailForm['ingredientCounts']
+                        next[index] = event.target.value
+                        setDetailForm({ ...detailForm, ingredientCounts: next })
+                      }}
+                    />
+                  </label>
+                  <p className="hint">
+                    {confirmed ? '確認済み' : candidate || matching.length ? '候補あり・未採用' : '候補なし・要確認'}
+                    {candidate && `　画像候補「${candidate}」`}
+                    {name && detailForm.ingredientSources[index] === 'linked' && '　既存個体から入力・要確認'}
+                  </p>
+                  {candidate && candidate !== name && (
+                    <button type="button" className="secondary-button" onClick={() => setIngredient(index, candidate, 'manual')}>
+                      候補「{candidate}」を使う
+                    </button>
+                  )}
+                  {options.length > 0 && (
+                    <p className="hint">
+                      {selected?.species}の{index === 0 ? '初期' : `Lv.${index * 30}`}候補　
+                      {options.map((option) => `${option.name} ×${option.count}`).join('、')}
+                      {!matching.length && '（入力した個数と不一致）'}
+                    </p>
+                  )}
+                  {matching.map((option) => option.name !== name && option.name !== candidate && (
+                    <button
+                      type="button"
+                      className="secondary-button"
+                      key={option.name}
+                      onClick={() => setIngredient(index, option.name, 'master')}
+                    >
+                      種族候補から「{option.name}」を使う
+                    </button>
+                  ))}
+                </div>
+              )
+            })}
           </fieldset>
+          {skillMatch?.notes.map((note) => <p className="hint" key={note}>{note}</p>)}
+          {detailForm.ocrMainSkillValue && detailForm.ocrMainSkillValue !== detailForm.ocrMainSkillRaw && (
+            <p className="hint">メインスキルの識別名　{detailForm.ocrMainSkillValue}</p>
+          )}
           <div className="field-grid">
             <label>
               メインスキル
               <input
                 value={detailForm.mainSkill}
-                onChange={(event) => setDetailForm({ ...detailForm, mainSkill: event.target.value })}
+                onChange={(event) => setDetailForm({ ...detailForm, mainSkill: event.target.value, skillFromMaster: false })}
               />
             </label>
-            {(() => {
-              const match = matchMainSkillAgainstMaster({
-                ocrRaw: detailForm.ocrMainSkillRaw,
-                ocrValue: detailForm.ocrMainSkillValue ?? (detailForm.mainSkill || null),
-                species: detailForm.species,
-                form: detailForm.form,
-                nickname: detailForm.nickname,
-              })
-              const candidate = match.reason === 'narrowed' ? match.candidates[0] : undefined
-              if (!candidate || candidate === detailForm.mainSkill) {
-                return <p className="hint">要確認</p>
-              }
-              return (
-                <button
-                  type="button"
-                  className="secondary-button"
-                  onClick={() => setDetailForm({ ...detailForm, mainSkill: candidate })}
-                >
-                  候補「{candidate}」を使う
-                </button>
-              )
-            })()}
+            {suggestedSkill && suggestedSkill !== detailForm.mainSkill && (
+              <button
+                type="button"
+                className="secondary-button"
+                onClick={() => setDetailForm({ ...detailForm, mainSkill: suggestedSkill, skillFromMaster: true })}
+              >
+                候補「{suggestedSkill}」を使う
+              </button>
+            )}
             <label>
               メインスキルLv
               <input
@@ -964,7 +1047,7 @@ export function ImportPage() {
             <legend>サブスキル</legend>
             {detailForm.subskills.map((name, index) => (
               <label key={`import-subskill-${index + 1}`}>
-                枠{index + 1}
+                Lv.{SUBSKILL_UNLOCK_LEVELS[index]}
                 <input
                   value={name}
                   onChange={(event) => {

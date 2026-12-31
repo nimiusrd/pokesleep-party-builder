@@ -1,4 +1,4 @@
-import type { ImageSize, OcrBox } from './types.ts'
+import type { OcrBox } from './types.ts'
 
 export function boxCenter(box: OcrBox): { x: number; y: number } {
   return {
@@ -57,11 +57,8 @@ export function replaceBandBoxes(
   bandTop: number,
   bandBottom: number,
 ): OcrBox[] {
-  const kept = fullBoxes.filter((box) => {
-    const centerY = boxCenter(box).y
-    return centerY < bandTop || centerY >= bandBottom
-  })
-  return dedupeOverlappingBoxes([...kept, ...bandBoxes])
+  const inside = bandBoxes.filter((box) => boxCenter(box).y >= bandTop && boxCenter(box).y < bandBottom)
+  return dedupeOverlappingBoxes([...fullBoxes, ...inside])
 }
 
 export function dedupeOverlappingBoxes(boxes: OcrBox[], iouThreshold = 0.5): OcrBox[] {
@@ -74,6 +71,12 @@ export function dedupeOverlappingBoxes(boxes: OcrBox[], iouThreshold = 0.5): Ocr
     kept.push(box)
   }
   return kept
+}
+
+export function median(values: number[]): number {
+  const sorted = [...values].sort((a, b) => a - b)
+  const mid = Math.floor(sorted.length / 2)
+  return sorted.length ? (sorted[mid] + sorted[sorted.length - 1 - mid]) / 2 : 0
 }
 
 export function clusterBoxesBySharedY(boxes: OcrBox[], tolerance?: number): OcrBox[][] {
@@ -102,13 +105,6 @@ export function clusterBoxesBySharedY(boxes: OcrBox[], tolerance?: number): OcrB
   }
 
   return rows
-}
-
-export function scaleFromReference(size: ImageSize, referenceWidth = 1206, referenceHeight = 2622) {
-  return {
-    x: size.width / referenceWidth,
-    y: size.height / referenceHeight,
-  }
 }
 
 export function boxesFromOcrItems(

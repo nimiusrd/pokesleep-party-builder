@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../App.tsx'
 import { createEmptyDraft } from '../domain/individual.ts'
 import { createIndexedDbRepository, type AppRepository } from '../storage/repository.ts'
+import * as dictionary from '../ocr/ingredientDictionary.ts'
 import { loadLocalIngredientFeatures } from '../ocr/featureStore.ts'
 import type { RecognitionOutput } from '../ocr/pipeline.ts'
 import type { DetailExtraction } from '../ocr/types.ts'
@@ -189,7 +190,7 @@ describe('Import page', () => {
 
     expect(await screen.findByRole('button', { name: '再試行' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: '手入力で続ける' }))
-    await user.type(screen.getByLabelText('ニックネーム'), 'て入力')
+    await user.type(screen.getByLabelText('表示名'), 'て入力')
     await user.click(screen.getByRole('button', { name: '保存' }))
 
     await waitFor(async () => {
@@ -748,7 +749,7 @@ describe('Import page', () => {
       new File(['synthetic'], 'detail.png', { type: 'image/png' }),
     )
     expect(await screen.findByDisplayValue('食材ゲットS')).toBeInTheDocument()
-    expect(screen.getByText(/ニックネームのため/)).toBeInTheDocument()
+    expect(screen.getByText(/ニックネームの可能性/)).toBeInTheDocument()
 
     await user.type(screen.getByLabelText('種族'), 'リザードン')
     expect(screen.getByText(/確認済みスキル「食材ゲットS」で候補を絞り込みました/)).toBeInTheDocument()
@@ -783,5 +784,125 @@ describe('Import page', () => {
     expect(screen.queryByRole('button', { name: '候補「料理パワーアップSS」を使う' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '候補「料理パワーアップS」を使う' })).not.toBeInTheDocument()
     expect(screen.getByLabelText('メインスキル')).toHaveValue('料理パワーアップS')
+  })
+
+  it('keeps a pending species as a name hint and does not propose a fixed value for a changeable skill', async () => {
+    const user = userEvent.setup()
+    recognizeScreenshot.mockResolvedValue(detailResult(detailExtraction({
+      nickname: { raw: 'タツベイ', value: 'タツベイ', status: 'ok', score: 1 },
+      mainSkill: { raw: '食材ゲットS', value: '食材ゲットS', status: 'ok', score: 1 },
+    })))
+    renderImport()
+    await user.click(screen.getByRole('radio', { name: '個体詳細' }))
+    await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), new File(['test'], 'detail.png', { type: 'image/png' }))
+    expect(await screen.findByText(/表示名は辞書の種族名と一致/)).toBeInTheDocument()
+    expect(screen.getByLabelText('種族')).toHaveValue('')
+    await user.type(screen.getByLabelText('種族'), 'ピッピ')
+    expect(screen.getByText(/変更可能なスキル/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '候補「ゆびをふる」を使う' })).not.toBeInTheDocument()
+    expect(screen.getByLabelText('表示名')).toHaveValue('タツベイ')
+    expect(screen.getByLabelText('メインスキル')).toHaveValue('食材ゲットS')
+  })
+
+  it('suggests both forms before entry, keeps the name and only saves a selected form', async () => {
+    const user = userEvent.setup()
+    const existing = await seedIndividual({ nickname: 'ウパー', species: 'ピカチュウ' })
+    const extraction = detailExtraction({
+      nickname: { raw: 'ウパー', value: 'ウパー', score: 0.99, status: 'ok' },
+      mainSkill: { raw: 'げんきチャージS', value: 'げんきチャージS', score: 0.99, status: 'ok' },
+    })
+    extraction.ingredients.forEach((slot, i) => { slot.count.value = [2, 5, 7][i] })
+    recognizeScreenshot.mockResolvedValue(detailResult(extraction))
+    renderImport()
+    await user.click(screen.getByRole('radio', { name: '個体詳細' }))
+    await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), new File(['test'], 'detail.png', { type: 'image/png' }))
+    expect(await screen.findByRole('button', { name: 'ウパー（通常）を選択' })).toBeInTheDocument()
+    expect(screen.getByLabelText('種族')).toHaveValue('')
+    expect(screen.getByLabelText('保存方法')).toHaveValue('create')
+    await user.click(screen.getByRole('button', { name: 'ウパー（パルデア）を選択' }))
+    expect(screen.getByLabelText('表示名')).toHaveValue('ウパー')
+    expect(screen.getByLabelText('フォルム')).toHaveValue('パルデア')
+    expect(screen.getByText(/Lv.60候補.*リラックスカカオ ×7.*めざましコーヒー ×7/)).toBeInTheDocument()
+    expect(screen.getByLabelText('食材3')).toHaveValue('')
+    await user.click(screen.getByRole('button', { name: '種族候補から「めざましコーヒー」を使う' }))
+    expect(screen.getByLabelText('食材3')).toHaveValue('めざましコーヒー')
+    expect(screen.queryByText(/Lv.60の食材と個数が一致/)).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '種族・すがたを保留' }))
+    expect(screen.getByLabelText('フォルム')).toHaveValue('')
+    expect(screen.getByLabelText('種族')).toHaveValue('')
+    await user.click(screen.getByRole('button', { name: 'ウパー（パルデア）を選択' }))
+    await user.type(screen.getByLabelText('表示名'), '2')
+    expect(screen.getByText(/表示名の読取原文.*ウパー$/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '保存' }))
+    await screen.findByText('個体を保存しました。')
+    const records = await createIndexedDbRepository().listIndividuals()
+    expect(records).toHaveLength(2)
+    expect(records.find((item) => item.id !== existing.id)).toMatchObject({
+      species: 'ウパー', form: 'パルデア', nickname: 'ウパー2',
+    })
+    expect(rememberIngredientFeatureMock).not.toHaveBeenCalled()
+  })
+
+  it('retains a selected regular form when explicitly updating a regional individual', async () => {
+    const user = userEvent.setup()
+    const existing = await seedIndividual({ species: 'ウパー', form: 'パルデア', nickname: '同名' })
+    const extraction = detailExtraction({ nickname: { raw: 'ウパー', value: 'ウパー', status: 'ok', score: 1 } })
+    recognizeScreenshot.mockResolvedValue(detailResult(extraction))
+    renderImport()
+    await user.click(screen.getByRole('radio', { name: '個体詳細' }))
+    await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), new File(['test'], 'detail.png', { type: 'image/png' }))
+    await user.click(await screen.findByRole('button', { name: 'ウパー（通常）を選択' }))
+    await user.selectOptions(screen.getByLabelText('保存方法'), 'link')
+    await user.selectOptions(await screen.findByLabelText('既存個体'), existing.id)
+    expect(screen.getByLabelText('フォルム')).toHaveValue('')
+    await user.click(screen.getByRole('button', { name: '保存' }))
+    await screen.findByText('個体を保存しました。')
+    expect(await createIndexedDbRepository().getIndividual(existing.id)).toMatchObject({ species: 'ウパー', form: null })
+  })
+
+  it('uses edits for new suggestions and keeps the original OCR skill visible', async () => {
+    const user = userEvent.setup()
+    const extraction = detailExtraction({
+      mainSkill: { raw: '料理パワーアップSS', value: '料理パワーアップS', score: 0.84, status: 'corrected' },
+    })
+    extraction.ingredients[0].candidate = 'マメミート'
+    recognizeScreenshot.mockResolvedValue(detailResult(extraction))
+    renderImport()
+    await user.click(screen.getByRole('radio', { name: '個体詳細' }))
+    await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), new File(['test'], 'detail.png', { type: 'image/png' }))
+    await user.type(await screen.findByLabelText('種族'), 'リザードン')
+    expect(screen.getByText(/と矛盾するため/)).toBeInTheDocument()
+    expect(screen.getByText(/候補あり・未採用.*マメミート/)).toBeInTheDocument()
+    await user.clear(screen.getByLabelText('メインスキル'))
+    await user.type(screen.getByLabelText('メインスキル'), '食材ゲットS')
+    expect(screen.queryByText(/と矛盾するため/)).not.toBeInTheDocument()
+    expect(screen.getByText(/読取原文.*料理パワーアップSS/)).toBeInTheDocument()
+    await user.type(screen.getByLabelText('食材1'), 'あじわいキノコ')
+    expect(screen.getAllByText(/初期の食材と個数が不一致/).length).toBeGreaterThan(0)
+    expect(screen.getByText(/確認済み.*画像候補/)).toBeInTheDocument()
+    expect(screen.getByLabelText('食材1')).toHaveValue('あじわいキノコ')
+  })
+
+  it('retries only the dictionary and retains a manual correction', async () => {
+    const user = userEvent.setup()
+    recognizeScreenshot.mockResolvedValue({ ...detailResult(), dictionaryError: '配信された食材辞書が空です。' })
+    const retry = vi.spyOn(dictionary, 'suggestIngredients').mockResolvedValue({
+      matches: [{ name: 'あまいミツ', score: 1 }, null, null], error: null,
+    })
+    try {
+      renderImport()
+      await user.click(screen.getByRole('radio', { name: '個体詳細' }))
+      await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), new File(['test'], 'detail.png', { type: 'image/png' }))
+      expect(await screen.findByRole('alert')).toHaveTextContent('空')
+      await user.type(screen.getByLabelText('食材1'), '手修正')
+      await user.click(screen.getByRole('button', { name: '食材辞書を再試行' }))
+      expect(await screen.findByText(/画像候補「あまいミツ」/)).toBeInTheDocument()
+      expect(screen.getByLabelText('食材1')).toHaveValue('手修正')
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      expect(recognizeScreenshot).toHaveBeenCalledOnce()
+      expect(retry).toHaveBeenCalledWith(detailResult().features, true)
+    } finally {
+      retry.mockRestore()
+    }
   })
 })

@@ -280,7 +280,8 @@ self.addEventListener('fetch', (event) => {
 
   event.respondWith(
     (async () => {
-      const cached = await matchFromCache(SHELL_CACHE, request)
+      const reloadDictionary = path === 'ocr/ingredient-features.json' && request.cache === 'reload'
+      const cached = !reloadDictionary && await matchFromCache(SHELL_CACHE, request)
       if (cached) {
         return cached
       }
