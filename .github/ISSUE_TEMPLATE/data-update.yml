@@ -14,7 +14,7 @@ body:
       options:
         - 新規追加
         - 既存値の訂正
-        - 実機確認の追加
+        - 出典・観測記録の追加
         - 要調査
     validations:
       required: true
@@ -31,17 +31,18 @@ body:
     attributes:
       label: 確認した項目と変更前後の値
       description: 食材は初期・Lv.30・Lv.60の枠ごとに食材名と個数を記載してください。進化は進化元と直後の進化先をすがたごとに記載してください。最大所持数はサブスキルとリボンの加算を除いた基準値のみ記載してください。未読箇所の推測は不要です。
-      placeholder: 初期枠 リラックスカカオ ×2（未確認から実機確認済みへ）
+      placeholder: 初期枠 リラックスカカオ ×2（候補を追加）
     validations:
       required: true
   - type: dropdown
     id: evidence
     attributes:
       label: 情報源
+      multiple: true
       options:
         - ゲーム画面で目視確認
-        - 公式告知のみ（実機未確認）
-        - 攻略サイト・Wikiなどの公開資料を参照（実機未確認）
+        - 公式告知
+        - 攻略サイト・Wikiなどの公開資料
         - 未確認・資料間の相違
     validations:
       required: true

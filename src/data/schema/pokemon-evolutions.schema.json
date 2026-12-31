@@ -3,19 +3,22 @@
   "$id": "pokemon-evolutions.schema.json",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schemaVersion", "asOf", "source", "verification", "evolutions"],
+  "required": ["schemaVersion", "asOf", "source", "evolutions"],
   "properties": {
     "schemaVersion": {
-      "const": 2
+      "const": 3
     },
     "asOf": {
-      "$ref": "verification.schema.json#/$defs/isoDate"
+      "$ref": "common.schema.json#/$defs/isoDate"
     },
     "source": {
-      "$ref": "verification.schema.json#/$defs/nonEmptyString"
-    },
-    "verification": {
-      "$ref": "verification.schema.json#/$defs/verification"
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["inputs", "references"],
+      "properties": {
+        "inputs": { "const": ["pokemons.json", "pokemon-evolutions.json"] },
+        "references": { "$ref": "common.schema.json#/$defs/references" }
+      }
     },
     "evolutions": {
       "type": "array",
@@ -32,16 +35,13 @@
     "evolution": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["from", "to", "verifiedBy"],
+      "required": ["from", "to"],
       "properties": {
         "from": {
           "$ref": "#/$defs/publicId"
         },
         "to": {
           "$ref": "#/$defs/publicId"
-        },
-        "verifiedBy": {
-          "$ref": "verification.schema.json#/$defs/sourceIds"
         }
       }
     }

@@ -118,7 +118,7 @@ describe('ranking independent observations', () => {
       expect(suggestSpeciesForms(input).some((item) => item.sameName)).toBe(displayName === 'ピカチュウ')
     }
   })
-  it('keeps the same inventory tie when only some forms have specialty sources', () => {
+  it('compares the registered specialty equally across forms before breaking ties by inventory', () => {
     const form = suggestSpeciesForms({ ...empty, displayName: 'ピカチュウ' })
       .find(({ entry }) => entry.id === '0025-halloween-orange')!.entry
     const observed = {
@@ -128,6 +128,9 @@ describe('ranking independent observations', () => {
     const ranked = suggestSpeciesForms({ ...observed, inferredSpecialty: inferSpecialty(base) })
     const sameForm = ranked.find((candidate) => candidate.entry.id === form.id)!
     const regular = ranked.find((candidate) => candidate.entry === selectedSpecies('ピカチュウ', ''))!
+    for (const item of [sameForm, regular]) {
+      expect(item.matches).toContain('得意ときのみ個数が一致')
+    }
     expect(sameForm.score).toBe(regular.score)
     expect(sameForm.inventoryRank).toBe('match')
     expect(ranked.slice(0, 3).map(({ entry }) => entry.id)).toContain(form.id)

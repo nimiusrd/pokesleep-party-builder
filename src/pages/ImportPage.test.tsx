@@ -982,7 +982,7 @@ describe('Import page', () => {
     expect(screen.getByText(/ニックネームの可能性/)).toBeInTheDocument()
 
     await user.type(screen.getByLabelText('種族'), 'リザードン{Enter}')
-    expect(screen.getByText(/確認済みスキル「食材ゲットS」で候補を絞り込みました/)).toBeInTheDocument()
+    expect(screen.getByText(/マスターのスキル「食材ゲットS」で候補を絞り込みました/)).toBeInTheDocument()
     expect(screen.getByLabelText('メインスキル')).toHaveValue('食材ゲットS')
   })
 
@@ -1010,7 +1010,7 @@ describe('Import page', () => {
     expect(await screen.findByDisplayValue('料理パワーアップS')).toBeInTheDocument()
     await user.clear(screen.getByLabelText('種族'))
     await user.type(screen.getByLabelText('種族'), 'リザードン{Enter}')
-    expect(screen.getByText(/確認済みスキル「食材ゲットS」と矛盾するため/)).toBeInTheDocument()
+    expect(screen.getByText(/マスターのスキル「食材ゲットS」と矛盾するため/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '候補「料理パワーアップSS」を使う' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '候補「料理パワーアップS」を使う' })).not.toBeInTheDocument()
     expect(screen.getByLabelText('メインスキル')).toHaveValue('料理パワーアップS')

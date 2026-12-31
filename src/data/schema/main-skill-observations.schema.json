@@ -12,12 +12,12 @@
       "required": ["species", "form", "mainSkill", "checkedOn"],
       "properties": {
         "species": {
-          "$ref": "verification.schema.json#/$defs/nonEmptyString"
+          "$ref": "common.schema.json#/$defs/nonEmptyString"
         },
         "form": {
           "oneOf": [
             {
-              "$ref": "verification.schema.json#/$defs/nonEmptyString"
+              "$ref": "common.schema.json#/$defs/nonEmptyString"
             },
             {
               "type": "null"
@@ -25,10 +25,10 @@
           ]
         },
         "mainSkill": {
-          "$ref": "verification.schema.json#/$defs/nonEmptyString"
+          "$ref": "common.schema.json#/$defs/nonEmptyString"
         },
         "checkedOn": {
-          "$ref": "verification.schema.json#/$defs/isoDate"
+          "$ref": "common.schema.json#/$defs/isoDate"
         }
       }
     }
