@@ -31,6 +31,20 @@ function trained(overrides: Partial<EvaluationSettings> = {}): EvaluationSetting
 }
 
 describe('trained evaluation', () => {
+  it.each([
+    ['ピカチュウ', 'ハロウィン', '0025-halloween'],
+    ['イーブイ', 'ハロウィン', '0133-halloween'],
+    ['バケッチャ', null, '0711'],
+    ['パンプジン', null, '0711'],
+  ] as const)('does not infer a hat color or size for a saved %s', (species, form, legacyId) => {
+    const saved = individual({ species, form })
+    const result = evaluateIndividual(saved, trained({ evolutionByIndividualId: { [saved.id]: legacyId } }))
+    expect(result.assumedSpecies).toBe(species)
+    expect(result.assumedForm).toBe(form)
+    expect(result.assumedMasterId).toBeNull()
+    expect(result.evolution.options).toEqual([])
+  })
+
   it('defaults to trained Lv60 and does not lower an individual already above the target', () => {
     const low = individual({
       id: 'low',

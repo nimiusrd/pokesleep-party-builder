@@ -195,25 +195,19 @@ describe('main skill reconciliation', () => {
     expect(synthetic.pokemon.find((row) => row.form === null)?.mainSkill).toBeNull()
   })
 
-  it('does not expand a size-undistinguished Gourgeist observation onto sized forms', () => {
-    const pumpkin = observations.find((row) => row.species === 'パンプジン' && row.form === null)
-    expect(pumpkin).toBeDefined()
-    expect(master.pokemon.filter((row) => row.species === 'パンプジン').map((row) => row.form)).toEqual([null])
-
-    const synthetic = applyMainSkillObservations(
-      {
-        verification: { sources: {} },
-        pokemon: [
-          { species: 'パンプジン', form: null, mainSkill: null, verifiedBy: {} },
-          { species: 'パンプジン', form: 'ちいさいサイズ', mainSkill: null, verifiedBy: {} },
-          { species: 'パンプジン', form: 'おおきいサイズ', mainSkill: null, verifiedBy: {} },
-        ],
-      },
-      [{ species: 'パンプジン', form: null, mainSkill: pumpkin!.mainSkill, checkedOn: pumpkin!.checkedOn }],
-    )
-    expect(synthetic.pokemon.find((row) => row.form === null)?.mainSkill).toBe(pumpkin!.mainSkill)
-    expect(synthetic.pokemon.find((row) => row.form === 'ちいさいサイズ')?.mainSkill).toBeNull()
-    expect(synthetic.pokemon.find((row) => row.form === 'おおきいサイズ')?.mainSkill).toBeNull()
+  it.each([
+    ['ピカチュウ', 'ハロウィン'],
+    ['イーブイ', 'ハロウィン'],
+    ['バケッチャ', null],
+    ['パンプジン', null],
+  ] as const)('keeps the old %s observation separate from the new forms', (species, form) => {
+    const old = observations.find((row) => row.species === species && row.form === form)
+    expect(old).toBeDefined()
+    const pokemon = master.pokemon.filter((row) => row.species === species)
+      .map((row) => ({ species: row.species, form: row.form, mainSkill: null, verifiedBy: {} }))
+    const input = { verification: { sources: {} }, pokemon }
+    expect(applyMainSkillObservations(input, [old!]).pokemon).toEqual(pokemon)
+    expect(labels(reconcileMainSkills(input, [old!]).pending)).toEqual([skillTargetLabel(species, form)])
   })
 })
 
@@ -262,6 +256,55 @@ describe('master conversion', () => {
     for (const id of ['0025-captain', '0363-holiday', '0447-holiday']) {
       expect(evolutionsFrom.has(id)).toBe(false)
       expect(evolutionsTo.has(id)).toBe(false)
+    }
+  })
+
+  it('publishes only the distinct hat colors and sizes with their food choices', () => {
+    const hats = { 'halloween-orange': 'ハロウィン・オレンジ', 'halloween-purple': 'ハロウィン・パープル' }
+    const sizes = { small: 'こだましゅ', medium: 'ちゅうだましゅ', large: 'おおだましゅ', jumbo: 'ギガだましゅ' }
+    const pumpkinFoods = [
+      ['ずっしりカボチャ×2'],
+      ['ずっしりカボチャ×5', 'ワカクサ大豆×11'],
+      ['ずっしりカボチャ×7', 'ワカクサ大豆×18', 'ほっこりポテト×15'],
+    ]
+    for (const [dex, species, variants, type, specialty, mainSkill, foods] of [
+      ['0025', 'ピカチュウ', hats, 'でんき', 'きのみ', 'エナジーチャージS', [
+        ['とくせんリンゴ×1'], ['とくせんリンゴ×2', 'あったかジンジャー×2'],
+        ['とくせんリンゴ×4', 'あったかジンジャー×3', 'とくせんエッグ×3'],
+      ]],
+      ['0133', 'イーブイ', hats, 'ノーマル', 'スキル', '食材ゲットS', [
+        ['ずっしりカボチャ×1'], ['ずっしりカボチャ×2', 'リラックスカカオ×4'],
+        ['ずっしりカボチャ×4', 'リラックスカカオ×6', 'モーモーミルク×9'],
+      ]],
+      ['0710', 'バケッチャ', sizes, 'ゴースト', '食材', 'エナジーチャージS', pumpkinFoods],
+      ['0711', 'パンプジン', sizes, 'ゴースト', '食材', 'エナジーチャージS', pumpkinFoods],
+    ] as const) {
+      const legacyId = dex === '0025' || dex === '0133' ? `${dex}-halloween` : dex
+      expect(publishedMasterCatalog.pokemonById.has(legacyId)).toBe(false)
+      for (const [suffix, form] of Object.entries(variants)) {
+        const row = publishedMasterCatalog.pokemonById.get(`${dex}-${suffix}`)!
+        expect(row).toMatchObject({ species, form, type, specialty, mainSkill })
+        expect(row.ingredientSlots.map((slot) => slot.candidates.map((item) => `${item.name}×${item.count}`)), row.id)
+          .toEqual(foods)
+      }
+    }
+  })
+
+  it('links only matching pumpkin sizes and keeps both hat colors out of evolutions', () => {
+    const { pokemonById, evolutionsFrom, evolutionsTo } = publishedMasterCatalog
+    for (const dex of ['0025', '0133']) {
+      for (const color of ['orange', 'purple']) {
+        const id = `${dex}-halloween-${color}`
+        expect(evolutionsFrom.has(id) || evolutionsTo.has(id)).toBe(false)
+      }
+    }
+    for (const size of ['small', 'medium', 'large', 'jumbo']) {
+      const from = `0710-${size}`
+      const to = `0711-${size}`
+      expect(pokemonById.get(from)?.form).toBe(pokemonById.get(to)?.form)
+      expect(evolutionsFrom.get(from)).toEqual([to])
+      expect(evolutionsTo.get(to)).toEqual([from])
+      expect(evolutionsTo.has(from) || evolutionsFrom.has(to)).toBe(false)
     }
   })
 

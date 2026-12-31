@@ -1,24 +1,24 @@
 # 2026年12月31日のマスター照合結果
 
-[Issue #18](https://github.com/nimiusrd/pokesleep-party-builder/issues/18) の47種と別のすがた5件について、タイプ・とくい・直接の進化関係と、各食材枠の候補・個数を調べ、ミュウを含む52件を登録した。
+[Issue #18](https://github.com/nimiusrd/pokesleep-party-builder/issues/18) の47種と別のすがた5件について、タイプ・とくい・直接の進化関係と、各食材枠の候補・個数を調べ、ミュウを含む52件を登録した。その後、[ハロウィンの帽子とサイズ](#帽子の色とサイズの区別)を区別して4行を12行に置き換えた。
 
-この更新時の変換処理は、原本4表に対して一括で `manual-` の出典を付けていた。この出典だけでは、個々の値を誰がどの画面で目視確認したかは分からない。メインスキルの目視記録は `screen-` の出典で区別している。
+52件の登録時は、原本4表に対して一括で `manual-` の出典を付けていた。この出典だけでは、個々の値を誰がどの画面で目視確認したかは分からない。メインスキルの目視記録は `screen-` の出典で区別している。
 
-| 公開データ | #51 より前 | 今回の更新前 | 今回の更新後 |
-| --- | ---: | ---: | ---: |
-| 全国図鑑番号の種類 | 192 | 192 | 239 |
-| すがた込みの行数 | 200 | 200 | 252 |
-| 食材候補 | 1,179 | 1,179 | 1,507 |
-| 直接の進化関係 | 108 | 108 | 131 |
-| マスターに反映済みのメインスキル | 20 | 200 | 252 |
-| 登録済みで観測が未反映 | 180 | 0 | 0 |
-| 種族・すがたの登録待ち | 52 | 52 | 0 |
+| 公開データ | #51 より前 | #51 | #53 | 色・サイズ分割後 |
+| --- | ---: | ---: | ---: | ---: |
+| 全国図鑑番号の種類 | 192 | 192 | 239 | 239 |
+| すがた込みの行数 | 200 | 200 | 252 | 260 |
+| 食材候補 | 1,179 | 1,179 | 1,507 | 1,555 |
+| 直接の進化関係 | 108 | 108 | 131 | 134 |
+| 目視記録と一致するメインスキル | 20 | 200 | 252 | 248 |
+| 登録済みで観測が未反映 | 180 | 0 | 0 | 0 |
+| 対応する種族・すがたがない目視記録 | 52 | 52 | 0 | 4 |
 
 [データ収集・更新方針](../DATA_POLICY.md) に従い、原本4表と[メインスキルの目視記録](../src/data/main-skill-observations.json)から更新前の2ファイルを再現した。確認分を原本に追加して再生成し、既存200件の公開ID・各項目・出典と、既存の進化108件がすべて同じことを照合した。
 
 - ミュウ以外の51件について、初期・Lv.30・Lv.60の順に1・2・3候補を照合した。計306候補にミュウの22候補を加え、合計328候補を追加した。つやつやアボカドとひとくちナッツを含む20種類すべてが[特徴量辞書](../src/data/ingredient-features.json)と[配信用辞書](../public/ocr/ingredient-features.json)にある。評価画面の目的食材にもひとくちナッツを追加した。
 - 直接の進化は通常の22組とヒスイの1組を追加した。キャプテンのピカチュウ、ホリデーのタマザラシとリオルには進化関係を付けていない。
-- [#17](https://github.com/nimiusrd/pokesleep-party-builder/issues/17) のタツベイ、カヌチャン、チゴラス、ポッチャマ、ヒコザル、フライゴン、エルフーンを含め、[公開データと変換テスト](../src/data/mainSkillReconciliation.test.ts)でメインスキルの画面表記と照合日を検査する。未確認・不一致・未反映・登録待ちは各0件。
+- [#17](https://github.com/nimiusrd/pokesleep-party-builder/issues/17) のタツベイ、カヌチャン、チゴラス、ポッチャマ、ヒコザル、フライゴン、エルフーンを含め、[公開データと変換テスト](../src/data/mainSkillReconciliation.test.ts)でメインスキルの画面表記と照合日を検査する。#53 時点では未確認・不一致・未反映・登録待ちは各0件。
 
 ## 調査した47種
 
@@ -76,8 +76,33 @@ OCRでは一般の「固有名(分類名)」より先にこの形式を判定す
 ## すがたと衣装
 
 - [ガーディ・ウインディ（ヒスイ）](https://www.pokemonsleep.net/news/343537393738363838353333363932343138/)、[ピカチュウ（キャプテン）](https://www.pokemonsleep.net/news/343238373030393435373332333337363635/)、[タマザラシ（ホリデー）](https://www.pokemonsleep.net/news/333432343138383031313633323339343236/)、[リオル（ホリデー）](https://www.pokemonsleep.net/news/343734363633303739343630373332393334/)の5件は通常のすがたと区別する。通常のすがたの進化関係も流用しない。
-- [ピカチュウ](https://www.pokemonsleep.net/news/313930353735303136323039383039343039/)と[イーブイ](https://www.pokemonsleep.net/news/343433383634343334313633353830393330/)にはハロウィン帽子の色違いがある。原本で色を識別できないため、各1行のまま保留する。
-- [バケッチャとパンプジン](https://www.pokemonsleep.net/news/333232343531363436393338333439353639/)は各4サイズ。原本の2行はサイズ未区別で、各サイズへの分割や重複追加は行わない。
+
+### 帽子の色とサイズの区別
+
+2026年12月31日に公式告知で[ピカチュウ](https://www.pokemonsleep.net/news/313930353735303136323039383039343039/)と[イーブイ](https://www.pokemonsleep.net/news/343433383634343334313633353830393330/)の帽子の色、衣装での進化の可否、[バケッチャとパンプジン](https://www.pokemonsleep.net/news/333232343531363436393338333439353639/)の4サイズを調べた。下表のポケモンスリープ攻略・検証Wiki（種族名）とポケスリ総合資料サイト（各すがた）で、タイプ・とくい・メインスキル、食材の枠・個数と直接の進化関係を照合した。
+
+| 種族 | 置き換えた旧ID | 新しいすがたの照合先 |
+| --- | --- | --- |
+| [ピカチュウ](https://wikiwiki.jp/poke_sleep/ピカチュウ%28ハロウィン%29) | `0025-halloween` | [オレンジ](https://wiki.pokesleep.com/ja/pokemon/pikachu-halloween-orange)・[パープル](https://wiki.pokesleep.com/ja/pokemon/pikachu-halloween-purple) |
+| [イーブイ](https://wikiwiki.jp/poke_sleep/イーブイ%28ハロウィン%29) | `0133-halloween` | [オレンジ](https://wiki.pokesleep.com/ja/pokemon/eevee-halloween)・[パープル](https://wiki.pokesleep.com/ja/pokemon/eevee-halloween-purple) |
+| [バケッチャ](https://wikiwiki.jp/poke_sleep/バケッチャ) | `0710` | [こだましゅ](https://wiki.pokesleep.com/ja/pokemon/pumpkaboo-medium-variety?size=small)・[ちゅうだましゅ](https://wiki.pokesleep.com/ja/pokemon/pumpkaboo-medium-variety)・[おおだましゅ](https://wiki.pokesleep.com/ja/pokemon/pumpkaboo-medium-variety?size=large)・[ギガだましゅ](https://wiki.pokesleep.com/ja/pokemon/pumpkaboo-medium-variety?size=jumbo) |
+| [パンプジン](https://wikiwiki.jp/poke_sleep/パンプジン) | `0711` | [こだましゅ](https://wiki.pokesleep.com/ja/pokemon/gourgeist-medium-variety?size=small)・[ちゅうだましゅ](https://wiki.pokesleep.com/ja/pokemon/gourgeist-medium-variety)・[おおだましゅ](https://wiki.pokesleep.com/ja/pokemon/gourgeist-medium-variety?size=large)・[ギガだましゅ](https://wiki.pokesleep.com/ja/pokemon/gourgeist-medium-variety?size=jumbo) |
+
+- [すがたと公開IDの対応](../scripts/master-forms.json)に従い、帽子は `ハロウィン・オレンジ` と `ハロウィン・パープル` に分け、進化元・進化先を付けない。バケッチャからパンプジンへは同じサイズ同士の4組だけを登録した。
+- 原本の色未区別のピカチュウ2行は同じ公開IDに集約されていた。行の順序から色を割り当てず、旧4件の食材24候補と進化1組を、新12件の食材72候補と進化4組に置き換えた。対象外の248件と進化130組は出典を含めて変更がない。
+- [#54](https://github.com/nimiusrd/pokesleep-party-builder/pull/54) の `--game-visible` で生成した。新12件は全件にスキル名を収録し、すがた別の実機確認の根拠は付けていない。旧4件の目視記録は色・サイズを特定できないため照合結果の「種族登録待ち」に残る。スキルの不一致・未反映は各0件。
+- 保存済みの個体や旧IDから色・サイズを推定しない。旧表記の個体はすがたを指定するまで、進化後のマスター値を適用しない。
+
+以下は照合時の補足で、原本4表の収録項目には含めていない。サイズの順序は上表と同じ。
+
+| 種族 | きのみ | 初期最大所持数 |
+| --- | --- | --- |
+| ピカチュウ（両色） | ウブのみ ×2 | 18個 |
+| イーブイ（両色） | キーのみ ×1 | 18個 |
+| バケッチャ | ブリーのみ ×1 | 7・11・15・21個 |
+| パンプジン | ブリーのみ ×1 | 15・19・24・30個 |
+
+パンプジンの所持数は上表の2サイトで一致した。[Game8](https://game8.jp/pokemonsleep/732674)では各サイズが5個ずつ少なく、[ポケらくのギガだましゅ](https://pokemongo-raku.com/post129771)も25個と記載されている。[公式のVer.2.9.0告知](https://www.pokemonsleep.net/news/323735303337333934353639323635313533/)に従い、進化後の姿で仲間にした場合も進化による増加を含めて比較した。
 
 ## 初期マスターの参考資料
 
