@@ -68,7 +68,7 @@ for (const x of read('pokemons.json')) {
   assert(!byId.has(positive(x.id)))
   byId.set(x.id, {
     id, dexNo, species, form, type: label(x.type), specialty: label(x.helpType),
-    mainSkill, verifiedBy,
+    mainSkill, baseInventory: x.baseInventory == null ? null : positive(x.baseInventory), verifiedBy,
     ingredientSlots: [1, 30, 60].map(unlockLevel => (
       species === 'ミュウ' && form === null
         ? { unlockLevel, customizable: true, candidates: [] }

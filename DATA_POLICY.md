@@ -4,7 +4,7 @@
 
 ## 収集できる情報
 
-- 種族、すがた、タイプ、とくい、メインスキル、各枠の食材名と個数、直接の進化関係を扱う。
+- 種族、すがた、タイプ、とくい、メインスキル、最大所持数の基準値、各枠の食材名と個数、直接の進化関係を扱う。
 - 公式告知や攻略サイト、Wiki、第三者の公開データを参照して、ゲーム上で確認できる事実を収集・照合できる。推測で欠落を補わない。
 - 非公開の確率や内部値、クライアントや通信の解析結果、データマイニング、リーク、未実装情報を使わない。
 - 公開対象は必要な事実と検証方法に限る。ゲーム画像、復元可能な画像データ、個人や個体の記録、非公開資料のURL・識別子をコミット、Issue、PR、ログに残さない。OCR辞書にも適用する。
@@ -23,7 +23,7 @@
 
 | ファイル | 必要な列 |
 | --- | --- |
-| pokemons.json | id, pokedexNumber, name, helpType, type（任意で mainSkill） |
+| pokemons.json | id, pokedexNumber, name, helpType, type（任意で mainSkill, baseInventory） |
 | ingredients.json | id, name |
 | pokemon-specialties.json | pokemonId, slot（1〜3）, unlockLevel（1, 30, 60）, ingredientId, quantity。ミュウの変更可能な候補には各行に `customizable: true` が必要 |
 | pokemon-evolutions.json | fromPokemonId, toPokemonId |
@@ -50,6 +50,7 @@ git diff -- src/data/pokemon-master.json src/data/pokemon-evolutions.json
 
 - `source` は入力の由来。`verifiedBy` が同じファイルの `verification.sources` にある `kind: in_game` を参照する値だけを実機確認済みとする。参照が空配列の場合や任意項目の参照を省略した場合は `unverified`（実機未確認）。存在しない出典への参照はエラーとする。項目の根拠を別の値に流用しない。
 - 種族の `id` は図鑑番号とすがたから作る公開用キー。入力ID・個体IDとは独立する。通常のすがたは `form: null`。[すがたの対応表](scripts/master-forms.json)でハロウィンの帽子は色別、バケッチャとパンプジンはサイズ別に扱う。旧記録の `ハロウィン` やサイズ未記録の `null` から色・サイズを推定しない。公開IDと全項目が一致する重複をまとめ、値が異なる場合や重複IDに進化関係がある場合は生成を止める。
+- [最大所持数の基準値](docs/inventory-61.md)は現在の種族・すがたの進化分を含み、サブスキルとリボンによる加算を除いた正の整数。原本で未記載・未確認なら `baseInventory: null` を出力する。補正の内訳が不明な個体の表示値は登録しない。
 - 食材の確認はその種族・すがた・枠・食材名・個数の組だけに有効。初期枠はLv.1。空の候補配列は未登録を示す。`mainSkill: null` も未確認。未登録、矛盾、未確認の値によるOCRの自動確定や候補除外を避け、原文と手動入力を優先する。
 - ミュウの各枠は `customizable: true` として、ゲーム上で選択できる食材と個数の候補を持つ。候補を個体の現在値に自動で入れたり、種族の推定に使ったりしない。ダークライの候補は別に確認するまで空欄にする。
 - ミュウの種族のメインスキルは `オールマイティー`。個体の現在の設定は `オールマイティー(設定中のスキル)` の形で保存し、種族の観測には転用しない。括弧内が不明なら初期値で補わない。

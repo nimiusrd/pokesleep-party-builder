@@ -392,7 +392,7 @@ describe('master conversion', () => {
     const row = { type: '仮', helpType: '仮', mainSkill: '仮スキル' }
     write('pokemons.json', [
       { ...row, id: 1, pokedexNumber: 1, name: 'テスト甲', inGameFields: ['species', 'type'] },
-      { ...row, id: 2, pokedexNumber: 2, name: 'テスト乙' },
+      { ...row, id: 2, pokedexNumber: 2, name: 'テスト乙', baseInventory: 19 },
       { ...row, id: 3, pokedexNumber: 3, name: 'テスト丙' },
     ])
     write('pokemon-specialties.json', [
@@ -412,6 +412,9 @@ describe('master conversion', () => {
     expect(issues, formatValidationIssues(issues)).toEqual([])
     const manual = ['manual-2026-12-31']
     const first = generated.pokemon[0]
+    expect(first.baseInventory).toBeNull()
+    expect(generated.pokemon[1].baseInventory).toBe(19)
+    expect(generated.pokemon[1].verifiedBy).not.toHaveProperty('baseInventory')
     expect(first.verifiedBy).toEqual({ species: manual, form: [], type: manual, specialty: [], mainSkill: [] })
     expect(first.ingredientSlots[0].candidates[0].verifiedBy).toEqual(manual)
     expect(first.ingredientSlots[1].candidates[0].verifiedBy).toEqual([])

@@ -20,6 +20,7 @@ export type MasterPokemon = {
   type: string
   specialty: string
   mainSkill: string | null
+  baseInventory: number | null
   ingredientSlots: [MasterIngredientSlot, MasterIngredientSlot, MasterIngredientSlot]
 }
 
@@ -51,7 +52,7 @@ function addEdge(map: Map<string, string[]>, from: string, to: string): void {
 }
 
 export function createMasterCatalog(
-  pokemon: readonly MasterPokemon[],
+  pokemon: readonly (Omit<MasterPokemon, 'baseInventory'> & { baseInventory?: number | null })[],
   evolutions: readonly MasterEvolution[],
 ): MasterCatalog {
   const pokemonById = new Map<string, MasterPokemon>()
@@ -59,7 +60,8 @@ export function createMasterCatalog(
   const evolutionsFrom = new Map<string, string[]>()
   const evolutionsTo = new Map<string, string[]>()
 
-  for (const entry of pokemon) {
+  for (const row of pokemon) {
+    const entry = { ...row, baseInventory: row.baseInventory ?? null }
     pokemonById.set(entry.id, entry)
     pokemonBySpeciesForm.set(speciesFormKey(entry.species, entry.form), entry)
   }
@@ -72,6 +74,19 @@ export function createMasterCatalog(
   return { pokemonById, pokemonBySpeciesForm, evolutionsFrom, evolutionsTo }
 }
 
+// 登録された進化元だけをたどる。系列が未登録なら段階を断定しない。
+export function evolutionStage(catalog: MasterCatalog, id: string): number | null {
+  if (!catalog.evolutionsTo.has(id) && !catalog.evolutionsFrom.has(id)) return null
+  const seen = new Set<string>()
+  while (catalog.evolutionsTo.has(id)) {
+    const parents = catalog.evolutionsTo.get(id)!
+    if (parents.length !== 1 || seen.has(id)) return null
+    seen.add(id)
+    id = parents[0]
+  }
+  return seen.size + 1
+}
+
 export function findMasterPokemon(
   catalog: MasterCatalog,
   species: string | null,
@@ -81,6 +96,16 @@ export function findMasterPokemon(
     return undefined
   }
   return catalog.pokemonBySpeciesForm.get(speciesFormKey(species, form))
+}
+
+export function findIngredientCount(
+  pokemon: MasterPokemon | undefined,
+  slotIndex: number,
+  name: string | null,
+): number | null {
+  const slot = pokemon?.ingredientSlots[slotIndex]
+  if (!name || !slot || slot.customizable) return null
+  return slot.candidates.find((candidate) => candidate.name === name)?.count ?? null
 }
 
 export const publishedMasterCatalog = createMasterCatalog(
