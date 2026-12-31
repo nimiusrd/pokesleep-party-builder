@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import observations from '../data/main-skill-observations.json'
-import { MAIN_SKILL_ALIASES, MAIN_SKILL_MASTER, MAIN_SKILLS } from './dictionaries.ts'
+import { MAIN_SKILL_ALIASES, MAIN_SKILL_MASTER, MAIN_SKILLS, MEW_SKILL_OPTIONS } from './dictionaries.ts'
 import { extractDetail } from './extractDetail.ts'
 import { correctMainSkill, identifyMainSkill, MAIN_SKILL_IDENTIFICATION } from './mainSkill.ts'
 import { normalizeOcrText } from './normalize.ts'
@@ -189,6 +189,26 @@ describe('main skill identification', () => {
 })
 
 describe('main skill OCR correction', () => {
+  it('preserves Mew’s display and classifies the outer skill for every setting', () => {
+    expect(new Set(MEW_SKILL_OPTIONS).size).toBe(12)
+    for (const skill of MEW_SKILL_OPTIONS) {
+      const display = `オールマイティー(${skill})`
+      expect(identifyMainSkill(display)).toBe('オールマイティー')
+      expect(correctMainSkill(display)).toEqual({ raw: display, value: display, corrected: false })
+    }
+    const raw = 'オールマイティー（食材ゲットS）'
+    const detail = extractDetail([box('メインスキル', 0, 20), box(raw, 110, 20)], { width: 600, height: 900 })
+    expect(detail.mainSkill).toMatchObject({ raw, value: 'オールマイティー(食材ゲットS)' })
+  })
+
+  it.each(['オールマイティー', 'オールマイティー(不明)', 'オールマイティー(きのみゾーン)'])(
+    'preserves %s for review without filling the initial setting',
+    (raw) => {
+      const detail = extractDetail([box('メインスキル', 0, 20), box(raw, 110, 20)], { width: 600, height: 900 })
+      expect(detail.mainSkill).toMatchObject({ raw, value: raw, status: 'needs-review' })
+    },
+  )
+
   it('corrects a parenthetical unique name to the master skill', () => {
     expect(correctMainSkill('かいりきバサミ(食材セレクトS)')).toEqual({
       raw: 'かいりきバサミ(食材セレクトS)',

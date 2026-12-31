@@ -1179,6 +1179,21 @@
       ]
     },
     {
+      "id": "0151",
+      "dexNo": 151,
+      "species": "ミュウ",
+      "form": null,
+      "type": "エスパー",
+      "specialty": "オール",
+      "mainSkill": "オールマイティー",
+      "verifiedBy": {"species":["manual-2026-12-31"],"type":["manual-2026-12-31"],"specialty":["manual-2026-12-31"],"form":["manual-2026-12-31"],"mainSkill":["screen-2026-12-31"]},
+      "ingredientSlots": [
+        {"unlockLevel":1,"customizable":true,"candidates":[{"name":"ふといながねぎ","count":2,"verifiedBy":["manual-2026-12-31"]},{"name":"とくせんエッグ","count":2,"verifiedBy":["manual-2026-12-31"]},{"name":"げきからハーブ","count":2,"verifiedBy":["manual-2026-12-31"]},{"name":"マメミート","count":2,"verifiedBy":["manual-2026-12-31"]},{"name":"ピュアなオイル","count":2,"verifiedBy":["manual-2026-12-31"]},{"name":"ワカクサ大豆","count":2,"verifiedBy":["manual-2026-12-31"]},{"name":"つやつやアボカド","count":2,"verifiedBy":["manual-2026-12-31"]}]},
+        {"unlockLevel":30,"customizable":true,"candidates":[{"name":"ふといながねぎ","count":3,"verifiedBy":["manual-2026-12-31"]},{"name":"とくせんエッグ","count":4,"verifiedBy":["manual-2026-12-31"]},{"name":"げきからハーブ","count":4,"verifiedBy":["manual-2026-12-31"]},{"name":"マメミート","count":4,"verifiedBy":["manual-2026-12-31"]},{"name":"ピュアなオイル","count":4,"verifiedBy":["manual-2026-12-31"]},{"name":"ワカクサ大豆","count":5,"verifiedBy":["manual-2026-12-31"]},{"name":"つやつやアボカド","count":3,"verifiedBy":["manual-2026-12-31"]}]},
+        {"unlockLevel":60,"customizable":true,"candidates":[{"name":"ふといながねぎ","count":4,"verifiedBy":["manual-2026-12-31"]},{"name":"とくせんエッグ","count":6,"verifiedBy":["manual-2026-12-31"]},{"name":"げきからハーブ","count":5,"verifiedBy":["manual-2026-12-31"]},{"name":"マメミート","count":7,"verifiedBy":["manual-2026-12-31"]},{"name":"ピュアなオイル","count":6,"verifiedBy":["manual-2026-12-31"]},{"name":"ワカクサ大豆","count":7,"verifiedBy":["manual-2026-12-31"]},{"name":"つやつやアボカド","count":4,"verifiedBy":["manual-2026-12-31"]},{"name":"おいしいシッポ","count":2,"verifiedBy":["manual-2026-12-31"]}]}
+      ]
+    },
+    {
       "id": "0152",
       "dexNo": 152,
       "species": "チコリータ",

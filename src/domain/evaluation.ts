@@ -231,6 +231,7 @@ function lookupCount(
     return null
   }
   const slot = pokemon.ingredientSlots[slotIndex]
+  if (slot?.customizable) return null
   const match = slot?.candidates.find((candidate) => candidate.name === name)
   return match?.count ?? null
 }

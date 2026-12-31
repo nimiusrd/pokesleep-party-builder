@@ -1,6 +1,6 @@
 import { sameRow, sortReadingOrder, unionBoxes } from './geometry.ts'
 import { SUBSKILLS } from './dictionaries.ts'
-import { correctMainSkill, isIdentifiedMainSkill } from './mainSkill.ts'
+import { correctMainSkill, isIdentifiedMainSkill, parseMewSkill } from './mainSkill.ts'
 import { normalizeOcrText } from './normalize.ts'
 import { parseLevel, parseSkillLevel } from './numbers.ts'
 import type { OcrBox } from './types.ts'
@@ -116,7 +116,7 @@ export function readMainSkill(boxes: OcrBox[], { heading, status } = detailAncho
         return { skill, level }
       }
     }
-    if (!fallback && known && (heading || raw !== text)) fallback = skill
+    if (!fallback && (known || parseMewSkill(name)) && (heading || raw !== text)) fallback = skill
   }
   return { skill: fallback, level: null }
 }

@@ -57,4 +57,14 @@ describe('species and form suggestions', () => {
     expect(suggestSpeciesForms(empty)).toEqual([])
     expect(selectedSpecies('ウパー', '未収録')).toBeUndefined()
   })
+
+  it('shows Mew’s configurable foods without using them as species evidence', () => {
+    const ingredients = [{ name: 'とくせんエッグ', count: 2 }, { name: 'あまいミツ', count: 20 }]
+    const result = suggestSpeciesForms({ ...empty, mainSkill: 'オールマイティー(食材ゲットS)', ingredients })
+    const mew = result.find(({ entry }) => entry.id === '0151')!
+    expect(mew.matches).toEqual(['メインスキルが一致'])
+    expect(mew.conflicts).toEqual([])
+    expect(mew.entry.slots[0].known).toContainEqual(expect.objectContaining(ingredients[0]))
+    expect(suggestSpeciesForms({ ...empty, ingredients }).some(({ entry }) => entry.id === '0151')).toBe(false)
+  })
 })

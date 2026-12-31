@@ -254,6 +254,13 @@ function validateMasterIntegrity(master: unknown, issues: ValidationIssue[]): Ma
       if (!isObject(slot) || !Array.isArray(slot.candidates)) {
         return
       }
+      const customizable = species === 'ミュウ' && form === null
+      if ((slot.customizable === true) !== customizable) {
+        issues.push(issue(file, `${path}/ingredientSlots/${slotIndex}/customizable`, '変更可能な食材枠の指定が種族・すがたと一致しません'))
+      }
+      if (species === 'ダークライ' && slot.candidates.length) {
+        issues.push(issue(file, `${path}/ingredientSlots/${slotIndex}/candidates`, 'ダークライの食材枠に固定値は登録できません'))
+      }
       const seenNames = new Set<string>()
       slot.candidates.forEach((candidate, candidateIndex) => {
         if (!isObject(candidate)) {

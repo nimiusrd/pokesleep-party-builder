@@ -59,7 +59,11 @@ for (const x of read('pokemons.json')) {
   byId.set(x.id, {
     id, dexNo, species, form, type: label(x.type), specialty: label(x.helpType),
     mainSkill, verifiedBy,
-    ingredientSlots: [1, 30, 60].map(unlockLevel => ({ unlockLevel, candidates: [] })),
+    ingredientSlots: [1, 30, 60].map(unlockLevel => (
+      species === 'ミュウ' && form === null
+        ? { unlockLevel, customizable: true, candidates: [] }
+        : { unlockLevel, candidates: [] }
+    )),
   })
 }
 
@@ -71,10 +75,14 @@ for (const x of read('ingredients.json')) {
 for (const x of read('pokemon-specialties.json')) {
   const pokemon = byId.get(x.pokemonId)
   assert(pokemon, '食材の種族が不明です')
-  assert(!['ダークライ', 'ミュウ'].includes(pokemon.species), 'カスタマイズ可能な食材枠は空欄にしてください')
   const slot = pokemon.ingredientSlots[positive(x.slot) - 1]
   const name = ingredients.get(x.ingredientId)
   assert(slot && slot.unlockLevel === x.unlockLevel && name)
+  if (['ダークライ', 'ミュウ'].includes(pokemon.species)) {
+    assert(slot.customizable && x.customizable === true, 'カスタマイズ可能な食材枠に固定値を登録できません')
+  } else {
+    assert(x.customizable == null || x.customizable === false, '通常の食材枠に変更可能な候補を登録できません')
+  }
   assert(!slot.candidates.some(c => c.name === name), '同一枠に重複した食材があります')
   slot.candidates.push({ name, count: positive(x.quantity), verifiedBy: evidence })
 }

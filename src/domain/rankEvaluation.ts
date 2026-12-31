@@ -1,4 +1,4 @@
-import { identifyMainSkill } from '../ocr/mainSkill.ts'
+import { identifyMainSkill, parseMewSkill } from '../ocr/mainSkill.ts'
 import {
   evaluateIndividual,
   formatAssumedState,
@@ -91,9 +91,10 @@ export function resolveRankedMainSkill(evaluated: EvaluatedIndividual): RankedMa
   if (!display) {
     return { display: null, classified: null, source: 'missing' }
   }
+  const mew = parseMewSkill(display)
   return {
     display,
-    classified: identifyMainSkill(display),
+    classified: mew ? mew.effect : identifyMainSkill(display),
     source: evaluated.assumedMasterId !== evaluated.evolution.currentMasterId && evaluated.mainSkill
       ? 'master'
       : 'individual',
@@ -275,6 +276,9 @@ function checkInputs(
   }
   if (role === 'skill' && !evaluated.mainSkill) {
     unconfirmed.push('仮定した姿のメインスキル（発動適性のみ評価）')
+  }
+  if (evaluated.mainSkill && parseMewSkill(evaluated.mainSkill)?.effect === null) {
+    unconfirmed.push('オールマイティーの設定中のスキル')
   }
   return { missing, unreleased, unconfirmed, unlocked, unknownSkills, needsEvolutionChoice }
 }

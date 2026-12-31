@@ -17,7 +17,7 @@
 | --- | --- |
 | pokemons.json | id, pokedexNumber, name, helpType, type（任意で mainSkill） |
 | ingredients.json | id, name |
-| pokemon-specialties.json | pokemonId, slot（1〜3）, unlockLevel（1, 30, 60）, ingredientId, quantity |
+| pokemon-specialties.json | pokemonId, slot（1〜3）, unlockLevel（1, 30, 60）, ingredientId, quantity。ミュウの変更可能な候補には各行に `customizable: true` が必要 |
 | pokemon-evolutions.json | fromPokemonId, toPokemonId |
 
 メインスキルの補足には[個体詳細画面から目視した記録](src/data/main-skill-observations.json)を使用する。種族・すがた・スキル名・照合日だけを記録し、個体のレベルや画像を含めない。スキルを確認し直したら同じ種族・すがたの行を更新する。サイズ未区別のパンプジンは種族単位の記録とし、サイズ別の行には適用しない。
@@ -38,4 +38,6 @@ git diff -- src/data/pokemon-master.json src/data/pokemon-evolutions.json
 - `source` は入力の由来。`verifiedBy` が同じファイルの `verification.sources` にある `kind: in_game` を参照する値だけを実機確認済みとする。参照なし・不明は `unverified`。項目の根拠を別の値に流用しない。
 - 種族の `id` は図鑑番号とすがたから作る公開用キー。入力ID・個体IDとは独立する。通常のすがたは `form: null`。サイズ未記録のバケッチャとパンプジンも null だが、form の確認は付けない。ハロウィンの衣装色は推測しない。公開IDと全項目が一致する重複をまとめ、値が異なる場合や重複IDに進化関係がある場合は生成を止める。
 - 食材の確認はその種族・すがた・枠・食材名・個数の組だけに有効。初期枠はLv.1。空の候補配列は未登録を示す。`mainSkill: null` も未確認。未登録、矛盾、未確認の値によるOCRの自動確定や候補除外を避け、原文と手動入力を優先する。
+- ミュウの各枠は `customizable: true` として、目視確認した変更可能な食材と個数の候補を持つ。候補を個体の現在値に自動で入れたり、種族の推定に使ったりしない。ダークライの候補は別に確認するまで空欄にする。
+- ミュウの種族のメインスキルは `オールマイティー`。個体の現在の設定は `オールマイティー(設定中のスキル)` の形で保存し、種族の観測には転用しない。括弧内が不明なら初期値で補わない。
 - 進化は `from` から `to` への直接の関係を1件ずつ記録する。分岐は同じ from の複数行で表す。進化条件やサイズ、衣装別の可否は推測しない。関係が未登録でも最終進化とは断定できない。

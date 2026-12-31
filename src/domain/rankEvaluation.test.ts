@@ -168,6 +168,18 @@ describe('rank table v2', () => {
     expect(recorded.results).toEqual(result.results)
   })
 
+  it('uses only the recorded effect for Mew and preserves its full display', () => {
+    const config = settings({ rankRole: 'skill' })
+    const mainSkill = 'オールマイティー(きのみバースト)'
+    const mew = individual([], { species: 'ミュウ', specialty: 'オール', mainSkill })
+    expect(rankIndividual(mew, config).mainSkill).toEqual({
+      display: mainSkill, classified: 'きのみバースト', source: 'individual',
+    })
+    const older = rankIndividual({ ...mew, mainSkill: 'オールマイティー' }, config)
+    expect(older.mainSkill.classified).toBeNull()
+    expect(older.unconfirmed).toContain('オールマイティーの設定中のスキル')
+  })
+
   it('uses the confirmed evolved skill and preserves the original record', () => {
     const candidate = individual([], { species: 'プリン', mainSkill: 'ゆびをふる' })
     const result = rankIndividual(candidate, settings({ rankRole: 'skill' }))

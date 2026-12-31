@@ -17,6 +17,26 @@ function renderApp(repository?: AppRepository) {
 }
 
 describe('Roster page', () => {
+  it('offers Mew’s initial skill without filling it in for an existing individual', async () => {
+    const user = userEvent.setup()
+    const repository = createIndexedDbRepository()
+    const mew = await repository.createIndividual({
+      ...createEmptyDraft(), species: 'ミュウ', mainSkill: 'オールマイティー',
+    })
+    renderApp(repository)
+    await user.click(await screen.findByRole('button', { name: '編集' }))
+    const input = screen.getByLabelText<HTMLInputElement>('メインスキル')
+    expect(input).toHaveValue('オールマイティー')
+    expect(input.list?.options).toHaveLength(12)
+    expect(input.list?.options[0].value).toBe('オールマイティー(ゆびをふる)')
+    await user.clear(input)
+    await user.type(input, 'オールマイティー(きのみバースト)')
+    await user.click(screen.getByRole('button', { name: '変更を保存' }))
+    await waitFor(async () => {
+      expect((await repository.getIndividual(mew.id))?.mainSkill).toBe('オールマイティー(きのみバースト)')
+    })
+  })
+
   it('saves, lists, edits, and keeps two same-species individuals', async () => {
     const user = userEvent.setup()
     renderApp()
@@ -132,7 +152,7 @@ describe('Roster page', () => {
     expect(screen.getByRole('button', { name: '変更を保存' })).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: '削除' }))
-    await user.click(screen.getByRole('button', { name: '削除する' }))
+    await user.click(await screen.findByRole('button', { name: '削除する' }))
 
     await waitFor(() => {
       expect(screen.queryByText('ぴっぴ')).not.toBeInTheDocument()
