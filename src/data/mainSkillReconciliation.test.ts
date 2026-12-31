@@ -6,11 +6,13 @@ import { spawnSync } from 'node:child_process'
 import { describe, expect, it, onTestFinished } from 'vitest'
 import observations from './main-skill-observations.json'
 import master from './pokemon-master.json'
+import { publishedMasterCatalog } from './masterCatalog.ts'
 import {
   applyMainSkillObservations,
   formatMainSkillReconciliation,
   mainSkillIntegrityIssues,
   reconcileMainSkills,
+  skillTargetLabel,
   type MainSkillObservation,
   type MasterSkillDocument,
 } from './mainSkillReconciliation.ts'
@@ -130,7 +132,7 @@ describe('main skill reconciliation', () => {
     expect(issues.some((issue) => issue.kind === 'null-with-evidence')).toBe(true)
   })
 
-  it('does not copy unregistered form confirmations onto regular forms', () => {
+  it('does not copy form confirmations onto regular forms', () => {
     const hisuiGrowlithe = observations.find((row) => row.species === 'ガーディ' && row.form === 'ヒスイ')
     const regularGrowlithe = observations.find((row) => row.species === 'ガーディ' && row.form === null)
     const captainPikachu = observations.find((row) => row.species === 'ピカチュウ' && row.form === 'キャプテン')
@@ -234,13 +236,41 @@ describe('master conversion', () => {
     ['リオル', 'ホリデー', '0447-holiday'],
   ]
 
+  it('publishes the confirmed skills and food slots for the additions in #18', () => {
+    const targets = [
+      ...species.filter((name) => name !== 'ミュウ').map((name) => ({ name, form: null })),
+      ...forms.map(([name, form]) => ({ name, form })),
+    ]
+    for (const { name, form } of targets) {
+      const row = master.pokemon.find((p) => p.species === name && p.form === form)
+      const observation = observations.find((p) => p.species === name && p.form === form)
+      const label = skillTargetLabel(name, form)
+      expect(observation, label).toBeDefined()
+      expect(row, label).toMatchObject({
+        mainSkill: observation!.mainSkill,
+        verifiedBy: { mainSkill: expect.arrayContaining([`screen-${observation!.checkedOn}`]) },
+      })
+      expect(row!.ingredientSlots.map((slot) => slot.candidates.length), label).toEqual([1, 2, 3])
+    }
+  })
+
+  it('keeps Hisuian evolutions separate and leaves costumes without evolution links', () => {
+    const { evolutionsFrom, evolutionsTo } = publishedMasterCatalog
+    expect(evolutionsFrom.get('0058-hisui')).toEqual(['0059-hisui'])
+    expect(evolutionsFrom.get('0058')).toEqual(['0059'])
+    for (const id of ['0025-captain', '0363-holiday', '0447-holiday']) {
+      expect(evolutionsFrom.has(id)).toBe(false)
+      expect(evolutionsTo.has(id)).toBe(false)
+    }
+  })
+
   function convert(ingredientOwner = 'フシギダネ') {
     const dir = mkdtempSync(join(tmpdir(), 'convert-master-'))
     onTestFinished(() => rmSync(dir, { recursive: true, force: true }))
     const output = join(dir, 'output')
     mkdirSync(output)
     const write = (file: string, data: unknown) => writeFileSync(join(dir, file), JSON.stringify(data))
-    // 未登録種の番号・タイプ・とくいはテスト用の仮値。実際の原本には依存しない。
+    // 種族の番号・タイプ・とくいはテスト用の仮値。実際の原本には依存しない。
     const names = [
       { name: 'フシギダネ', pokedexNumber: 1 },
       { name: 'フシギソウ', pokedexNumber: 2 },

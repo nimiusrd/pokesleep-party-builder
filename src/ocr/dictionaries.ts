@@ -171,6 +171,7 @@ export const INGREDIENTS = [
   'めざましコーヒー',
   'ずっしりカボチャ',
   'つやつやアボカド',
+  'ひとくちナッツ',
 ] as const
 
 const SPECIES_NAMES = [

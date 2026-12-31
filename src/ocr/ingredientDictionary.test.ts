@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import source from '../data/ingredient-features.json'
+import master from '../data/pokemon-master.json'
+import { INGREDIENTS } from './dictionaries.ts'
 import { parseIngredientDictionary, suggestIngredients } from './ingredientDictionary.ts'
 import { rememberIngredientFeature } from './featureStore.ts'
 import { matchIngredientFeature, restoreFeature } from './ingredientIcon.ts'
@@ -15,6 +17,13 @@ const shipped = {
 
 describe('ingredient dictionary', () => {
   afterEach(() => vi.unstubAllGlobals())
+
+  it('covers every master ingredient in OCR and the evaluation options', () => {
+    const names = new Set(master.pokemon.flatMap((pokemon) =>
+      pokemon.ingredientSlots.flatMap((slot) => slot.candidates.map((item) => item.name))))
+    expect(Object.keys(shipped.ingredients)).toEqual(expect.arrayContaining([...names]))
+    expect(INGREDIENTS).toEqual(expect.arrayContaining([...names]))
+  })
 
   it('matches the shipped representatives on first use and retains two additional confirmed vectors per food', async () => {
     const fetch = vi.fn(async () => Response.json(shipped))

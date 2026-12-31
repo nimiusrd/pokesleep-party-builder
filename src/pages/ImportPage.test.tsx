@@ -789,7 +789,7 @@ describe('Import page', () => {
   it('keeps a pending species as a name hint and does not propose a fixed value for a changeable skill', async () => {
     const user = userEvent.setup()
     recognizeScreenshot.mockResolvedValue(detailResult(detailExtraction({
-      nickname: { raw: 'タツベイ', value: 'タツベイ', status: 'ok', score: 1 },
+      nickname: { raw: 'ミュウ', value: 'ミュウ', status: 'ok', score: 1 },
       mainSkill: { raw: '食材ゲットS', value: '食材ゲットS', status: 'ok', score: 1 },
     })))
     renderImport()
@@ -800,7 +800,7 @@ describe('Import page', () => {
     await user.type(screen.getByLabelText('種族'), 'ピッピ')
     expect(screen.getByText(/変更可能なスキル/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '候補「ゆびをふる」を使う' })).not.toBeInTheDocument()
-    expect(screen.getByLabelText('表示名')).toHaveValue('タツベイ')
+    expect(screen.getByLabelText('表示名')).toHaveValue('ミュウ')
     expect(screen.getByLabelText('メインスキル')).toHaveValue('食材ゲットS')
   })
 
