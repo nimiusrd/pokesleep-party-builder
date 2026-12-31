@@ -286,7 +286,7 @@
       "type": "でんき",
       "specialty": "きのみ",
       "mainSkill": "エナジーチャージS",
-      "verifiedBy": {"species":[],"type":[],"specialty":[],"form":[],"mainSkill":[]},
+      "verifiedBy": {"species":[],"type":[],"specialty":[],"form":[],"mainSkill":["screen-2026-12-31"]},
       "ingredientSlots": [
         {"unlockLevel":1,"candidates":[{"name":"とくせんリンゴ","count":1,"verifiedBy":[]}]},
         {"unlockLevel":30,"candidates":[{"name":"とくせんリンゴ","count":2,"verifiedBy":[]},{"name":"あったかジンジャー","count":2,"verifiedBy":[]}]},
@@ -301,7 +301,7 @@
       "type": "でんき",
       "specialty": "きのみ",
       "mainSkill": "エナジーチャージS",
-      "verifiedBy": {"species":[],"type":[],"specialty":[],"form":[],"mainSkill":[]},
+      "verifiedBy": {"species":[],"type":[],"specialty":[],"form":[],"mainSkill":["screen-2026-12-31"]},
       "ingredientSlots": [
         {"unlockLevel":1,"candidates":[{"name":"とくせんリンゴ","count":1,"verifiedBy":[]}]},
         {"unlockLevel":30,"candidates":[{"name":"とくせんリンゴ","count":2,"verifiedBy":[]},{"name":"あったかジンジャー","count":2,"verifiedBy":[]}]},
@@ -1081,7 +1081,7 @@
       "type": "ノーマル",
       "specialty": "スキル",
       "mainSkill": "食材ゲットS",
-      "verifiedBy": {"species":[],"type":[],"specialty":[],"form":[],"mainSkill":[]},
+      "verifiedBy": {"species":[],"type":[],"specialty":[],"form":[],"mainSkill":["screen-2026-12-31"]},
       "ingredientSlots": [
         {"unlockLevel":1,"candidates":[{"name":"ずっしりカボチャ","count":1,"verifiedBy":[]}]},
         {"unlockLevel":30,"candidates":[{"name":"ずっしりカボチャ","count":2,"verifiedBy":[]},{"name":"リラックスカカオ","count":4,"verifiedBy":[]}]},
@@ -1096,7 +1096,7 @@
       "type": "ノーマル",
       "specialty": "スキル",
       "mainSkill": "食材ゲットS",
-      "verifiedBy": {"species":[],"type":[],"specialty":[],"form":[],"mainSkill":[]},
+      "verifiedBy": {"species":[],"type":[],"specialty":[],"form":[],"mainSkill":["screen-2026-12-31"]},
       "ingredientSlots": [
         {"unlockLevel":1,"candidates":[{"name":"ずっしりカボチャ","count":1,"verifiedBy":[]}]},
         {"unlockLevel":30,"candidates":[{"name":"ずっしりカボチャ","count":2,"verifiedBy":[]},{"name":"リラックスカカオ","count":4,"verifiedBy":[]}]},
@@ -3256,7 +3256,7 @@
       "type": "ゴースト",
       "specialty": "食材",
       "mainSkill": "エナジーチャージS",
-      "verifiedBy": {"species":[],"type":[],"specialty":[],"form":[],"mainSkill":[]},
+      "verifiedBy": {"species":[],"type":[],"specialty":[],"form":[],"mainSkill":["screen-2026-12-31"]},
       "ingredientSlots": [
         {"unlockLevel":1,"candidates":[{"name":"ずっしりカボチャ","count":2,"verifiedBy":[]}]},
         {"unlockLevel":30,"candidates":[{"name":"ずっしりカボチャ","count":5,"verifiedBy":[]},{"name":"ワカクサ大豆","count":11,"verifiedBy":[]}]},
@@ -3271,7 +3271,7 @@
       "type": "ゴースト",
       "specialty": "食材",
       "mainSkill": "エナジーチャージS",
-      "verifiedBy": {"species":[],"type":[],"specialty":[],"form":[],"mainSkill":[]},
+      "verifiedBy": {"species":[],"type":[],"specialty":[],"form":[],"mainSkill":["screen-2026-12-31"]},
       "ingredientSlots": [
         {"unlockLevel":1,"candidates":[{"name":"ずっしりカボチャ","count":2,"verifiedBy":[]}]},
         {"unlockLevel":30,"candidates":[{"name":"ずっしりカボチャ","count":5,"verifiedBy":[]},{"name":"ワカクサ大豆","count":11,"verifiedBy":[]}]},
@@ -3286,7 +3286,7 @@
       "type": "ゴースト",
       "specialty": "食材",
       "mainSkill": "エナジーチャージS",
-      "verifiedBy": {"species":[],"type":[],"specialty":[],"form":[],"mainSkill":[]},
+      "verifiedBy": {"species":[],"type":[],"specialty":[],"form":[],"mainSkill":["screen-2026-12-31"]},
       "ingredientSlots": [
         {"unlockLevel":1,"candidates":[{"name":"ずっしりカボチャ","count":2,"verifiedBy":[]}]},
         {"unlockLevel":30,"candidates":[{"name":"ずっしりカボチャ","count":5,"verifiedBy":[]},{"name":"ワカクサ大豆","count":11,"verifiedBy":[]}]},
@@ -3301,7 +3301,7 @@
       "type": "ゴースト",
       "specialty": "食材",
       "mainSkill": "エナジーチャージS",
-      "verifiedBy": {"species":[],"type":[],"specialty":[],"form":[],"mainSkill":[]},
+      "verifiedBy": {"species":[],"type":[],"specialty":[],"form":[],"mainSkill":["screen-2026-12-31"]},
       "ingredientSlots": [
         {"unlockLevel":1,"candidates":[{"name":"ずっしりカボチャ","count":2,"verifiedBy":[]}]},
         {"unlockLevel":30,"candidates":[{"name":"ずっしりカボチャ","count":5,"verifiedBy":[]},{"name":"ワカクサ大豆","count":11,"verifiedBy":[]}]},
@@ -3316,7 +3316,7 @@
       "type": "ゴースト",
       "specialty": "食材",
       "mainSkill": "エナジーチャージS",
-      "verifiedBy": {"species":[],"type":[],"specialty":[],"form":[],"mainSkill":[]},
+      "verifiedBy": {"species":[],"type":[],"specialty":[],"form":[],"mainSkill":["screen-2026-12-31"]},
       "ingredientSlots": [
         {"unlockLevel":1,"candidates":[{"name":"ずっしりカボチャ","count":2,"verifiedBy":[]}]},
         {"unlockLevel":30,"candidates":[{"name":"ずっしりカボチャ","count":5,"verifiedBy":[]},{"name":"ワカクサ大豆","count":11,"verifiedBy":[]}]},
@@ -3331,7 +3331,7 @@
       "type": "ゴースト",
       "specialty": "食材",
       "mainSkill": "エナジーチャージS",
-      "verifiedBy": {"species":[],"type":[],"specialty":[],"form":[],"mainSkill":[]},
+      "verifiedBy": {"species":[],"type":[],"specialty":[],"form":[],"mainSkill":["screen-2026-12-31"]},
       "ingredientSlots": [
         {"unlockLevel":1,"candidates":[{"name":"ずっしりカボチャ","count":2,"verifiedBy":[]}]},
         {"unlockLevel":30,"candidates":[{"name":"ずっしりカボチャ","count":5,"verifiedBy":[]},{"name":"ワカクサ大豆","count":11,"verifiedBy":[]}]},
@@ -3346,7 +3346,7 @@
       "type": "ゴースト",
       "specialty": "食材",
       "mainSkill": "エナジーチャージS",
-      "verifiedBy": {"species":[],"type":[],"specialty":[],"form":[],"mainSkill":[]},
+      "verifiedBy": {"species":[],"type":[],"specialty":[],"form":[],"mainSkill":["screen-2026-12-31"]},
       "ingredientSlots": [
         {"unlockLevel":1,"candidates":[{"name":"ずっしりカボチャ","count":2,"verifiedBy":[]}]},
         {"unlockLevel":30,"candidates":[{"name":"ずっしりカボチャ","count":5,"verifiedBy":[]},{"name":"ワカクサ大豆","count":11,"verifiedBy":[]}]},
@@ -3361,7 +3361,7 @@
       "type": "ゴースト",
       "specialty": "食材",
       "mainSkill": "エナジーチャージS",
-      "verifiedBy": {"species":[],"type":[],"specialty":[],"form":[],"mainSkill":[]},
+      "verifiedBy": {"species":[],"type":[],"specialty":[],"form":[],"mainSkill":["screen-2026-12-31"]},
       "ingredientSlots": [
         {"unlockLevel":1,"candidates":[{"name":"ずっしりカボチャ","count":2,"verifiedBy":[]}]},
         {"unlockLevel":30,"candidates":[{"name":"ずっしりカボチャ","count":5,"verifiedBy":[]},{"name":"ワカクサ大豆","count":11,"verifiedBy":[]}]},

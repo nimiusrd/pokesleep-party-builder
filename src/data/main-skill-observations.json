@@ -250,5 +250,17 @@
   {"species":"ムウマージ","form":null,"mainSkill":"マジカルフレイム(料理アドバンスS)","checkedOn":"2026-12-31"},
   {"species":"モンメン","form":null,"mainSkill":"げんきチャージS","checkedOn":"2026-12-31"},
   {"species":"ユキハミ","form":null,"mainSkill":"げんきオールS","checkedOn":"2026-12-31"},
-  {"species":"モスノウ","form":null,"mainSkill":"げんきオールS","checkedOn":"2026-12-31"}
+  {"species":"モスノウ","form":null,"mainSkill":"げんきオールS","checkedOn":"2026-12-31"},
+  {"species":"ピカチュウ","form":"ハロウィン・オレンジ","mainSkill":"エナジーチャージS","checkedOn":"2026-12-31"},
+  {"species":"ピカチュウ","form":"ハロウィン・パープル","mainSkill":"エナジーチャージS","checkedOn":"2026-12-31"},
+  {"species":"イーブイ","form":"ハロウィン・オレンジ","mainSkill":"食材ゲットS","checkedOn":"2026-12-31"},
+  {"species":"イーブイ","form":"ハロウィン・パープル","mainSkill":"食材ゲットS","checkedOn":"2026-12-31"},
+  {"species":"バケッチャ","form":"こだましゅ","mainSkill":"エナジーチャージS","checkedOn":"2026-12-31"},
+  {"species":"バケッチャ","form":"ちゅうだましゅ","mainSkill":"エナジーチャージS","checkedOn":"2026-12-31"},
+  {"species":"バケッチャ","form":"おおだましゅ","mainSkill":"エナジーチャージS","checkedOn":"2026-12-31"},
+  {"species":"バケッチャ","form":"ギガだましゅ","mainSkill":"エナジーチャージS","checkedOn":"2026-12-31"},
+  {"species":"パンプジン","form":"こだましゅ","mainSkill":"エナジーチャージS","checkedOn":"2026-12-31"},
+  {"species":"パンプジン","form":"ちゅうだましゅ","mainSkill":"エナジーチャージS","checkedOn":"2026-12-31"},
+  {"species":"パンプジン","form":"おおだましゅ","mainSkill":"エナジーチャージS","checkedOn":"2026-12-31"},
+  {"species":"パンプジン","form":"ギガだましゅ","mainSkill":"エナジーチャージS","checkedOn":"2026-12-31"}
 ]

@@ -284,6 +284,7 @@ describe('master conversion', () => {
       for (const [suffix, form] of Object.entries(variants)) {
         const row = publishedMasterCatalog.pokemonById.get(`${dex}-${suffix}`)!
         expect(row).toMatchObject({ species, form, type, specialty, mainSkill })
+        expect(observations, row.id).toContainEqual(expect.objectContaining({ species, form, mainSkill }))
         expect(row.ingredientSlots.map((slot) => slot.candidates.map((item) => `${item.name}×${item.count}`)), row.id)
           .toEqual(foods)
       }
