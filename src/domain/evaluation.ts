@@ -336,7 +336,7 @@ export function evaluateIndividual(
     notes.push('進化先が分岐しています。仮定する姿を選んでください。')
   }
   if (evolved && assumedPokemon && assumedPokemon.mainSkill == null) {
-    notes.push('進化後のメインスキルはマスターで未確認です。')
+    notes.push('進化後のメインスキルはマスターに未登録です。')
   }
   notes.push('SPと非公開の確率は推計していません。')
 

@@ -10,9 +10,8 @@ const positional = args.filter((arg) => !arg.startsWith('--'))
 const [dir, date] = positional
 const outDir = [...flags].find((flag) => flag.startsWith('--out='))?.slice('--out='.length)
 const observationsPath = [...flags].find((flag) => flag.startsWith('--observations='))?.slice('--observations='.length)
-const allVerified = flags.has('--verified')
-assert(dir && allVerified !== flags.has('--game-visible'),
-  '入力ディレクトリと照合日を指定し、--game-visible または全項目を実機確認した場合のみ --verified を付けてください')
+assert(!flags.has('--verified'), '--verified は廃止しました。--game-visible を使用してください')
+assert(dir && flags.has('--game-visible'), '入力ディレクトリと照合日を指定し、--game-visible を付けてください')
 assert(/^\d{4}-\d{2}-\d{2}$/.test(date) && new Date(date).toISOString().startsWith(date))
 function read(file) {
   const rows = JSON.parse(readFileSync(join(dir, file), 'utf8'))
@@ -28,20 +27,6 @@ function label(value) {
   return value
 }
 const forms = new Map(Object.entries(formIds))
-const manualId = 'manual-' + date
-const masterSources = {}
-const evolutionSources = {}
-function evidence(sources, confirmed) {
-  if (!confirmed) return []
-  sources[manualId] ??= { kind: 'in_game', checkedOn: date, description: '目視記録の取込・照合' }
-  return [manualId]
-}
-function rowEvidence(sources, row) {
-  assert(row.inGame === undefined || typeof row.inGame === 'boolean', 'inGame は真偽値で指定してください')
-  assert(!allVerified || row.inGame === undefined, 'inGame を指定した原本には --game-visible を使ってください')
-  return evidence(sources, allVerified || row.inGame === true)
-}
-
 const byId = new Map()
 for (const x of read('pokemons.json')) {
   const name = label(x.name)
@@ -56,19 +41,11 @@ for (const x of read('pokemons.json')) {
   const dexNo = positive(x.pokedexNumber)
   const id = String(dexNo).padStart(4, '0') + (form ? '-' + forms.get(form) : '')
   const mainSkill = x.mainSkill == null ? null : label(x.mainSkill)
-  const fields = ['species', 'type', 'specialty']
-  if (form || !['バケッチャ', 'パンプジン'].includes(species)) fields.push('form')
-  if (mainSkill) fields.push('mainSkill')
-  const confirmed = x.inGameFields === undefined ? [] : x.inGameFields
-  assert(Array.isArray(confirmed) && confirmed.every(field => fields.includes(field)),
-    'inGameFields には実機確認した項目名だけを指定してください')
-  assert(!allVerified || x.inGameFields === undefined, 'inGameFields を指定した原本には --game-visible を使ってください')
-  const verifiedBy = Object.fromEntries(fields.map(field =>
-    [field, evidence(masterSources, allVerified || confirmed.includes(field))]))
   assert(!byId.has(positive(x.id)))
   byId.set(x.id, {
     id, dexNo, species, form, type: label(x.type), specialty: label(x.helpType),
-    mainSkill, baseInventory: x.baseInventory == null ? null : positive(x.baseInventory), verifiedBy,
+    mainSkill,
+    baseInventory: x.baseInventory == null ? null : positive(x.baseInventory),
     ingredientSlots: [1, 30, 60].map(unlockLevel => (
       species === 'ミュウ' && form === null
         ? { unlockLevel, customizable: true, candidates: [] }
@@ -94,7 +71,7 @@ for (const x of read('pokemon-specialties.json')) {
     assert(x.customizable == null || x.customizable === false, '通常の食材枠に変更可能な候補を登録できません')
   }
   assert(!slot.candidates.some(c => c.name === name), '同一枠に重複した食材があります')
-  slot.candidates.push({ name, count: positive(x.quantity), verifiedBy: rowEvidence(masterSources, x) })
+  slot.candidates.push({ name, count: positive(x.quantity) })
 }
 
 const unique = new Map()
@@ -115,7 +92,7 @@ const evolutions = read('pokemon-evolutions.json').map(x => {
   assert(from && to && !duplicateIds.has(from) && !duplicateIds.has(to), '進化先または進化元が不明です')
   assert(!parent.has(to), '進化元が重複しています')
   parent.set(to, from)
-  return { from, to, verifiedBy: rowEvidence(evolutionSources, x) }
+  return { from, to }
 })
 for (const id of parent.keys()) {
   const path = new Set()
@@ -143,32 +120,29 @@ for (const { species, form, mainSkill, checkedOn } of observations) {
   assert(matches.length === 1, '種族とすがたを一意に特定できません')
   const [row] = matches
   assert(!row.mainSkill || row.mainSkill === mainSkill, species + 'のメインスキルが目視記録と異なります')
-  const source = 'screen-' + checkedOn
-  masterSources[source] = { kind: 'in_game', checkedOn, description: '個体詳細画面のメインスキル名を目視確認' }
   row.mainSkill = mainSkill
-  row.verifiedBy.mainSkill = [...(row.verifiedBy.mainSkill ?? []), source]
 }
 
 function save(name, data) {
   const rows = data.pokemon ?? data.evolutions
   const field = data.pokemon ? 'pokemon' : 'evolutions'
   const info = {
-    schemaVersion: 2,
+    schemaVersion: 3,
     asOf: date,
-    source: allVerified ? '提供者がゲーム画面で目視確認した記録' : 'ゲーム上で確認できる情報を整理した原本4表',
-    verification: {
-      defaultStatus: 'unverified',
-      sources: data.pokemon ? masterSources : evolutionSources,
+    source: {
+      inputs: data.pokemon
+        ? ['pokemons.json', 'ingredients.json', 'pokemon-specialties.json', 'main-skill-observations.json']
+        : ['pokemons.json', 'pokemon-evolutions.json'],
+      references: 'docs/master-sources.md',
     },
   }
   const header = JSON.stringify(info, null, 2).slice(0, -2)
   const lines = rows.map(row => {
     if (!data.pokemon) return '    ' + JSON.stringify(row)
-    const { ingredientSlots, verifiedBy, ...fields } = row
+    const { ingredientSlots, ...fields } = row
     const start = JSON.stringify(fields, null, 2).slice(0, -2).replaceAll('\n', '\n    ')
     const slots = ingredientSlots.map(slot => '        ' + JSON.stringify(slot)).join(',\n')
-    return '    ' + start + ',\n      "verifiedBy": ' + JSON.stringify(verifiedBy) +
-      ',\n      "ingredientSlots": [\n' + slots + '\n      ]\n    }'
+    return '    ' + start + ',\n      "ingredientSlots": [\n' + slots + '\n      ]\n    }'
   })
   const json = header + ',\n  "' + field + '": [\n' + lines.join(',\n') + '\n  ]\n}'
   writeFileSync(outDir ? join(outDir, name) : new URL('../src/data/' + name, import.meta.url), json + '\n')

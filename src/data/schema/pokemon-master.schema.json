@@ -3,19 +3,22 @@
   "$id": "pokemon-master.schema.json",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schemaVersion", "asOf", "source", "verification", "pokemon"],
+  "required": ["schemaVersion", "asOf", "source", "pokemon"],
   "properties": {
     "schemaVersion": {
-      "const": 2
+      "const": 3
     },
     "asOf": {
-      "$ref": "verification.schema.json#/$defs/isoDate"
+      "$ref": "common.schema.json#/$defs/isoDate"
     },
     "source": {
-      "$ref": "verification.schema.json#/$defs/nonEmptyString"
-    },
-    "verification": {
-      "$ref": "verification.schema.json#/$defs/verification"
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["inputs", "references"],
+      "properties": {
+        "inputs": { "const": ["pokemons.json", "ingredients.json", "pokemon-specialties.json", "main-skill-observations.json"] },
+        "references": { "$ref": "common.schema.json#/$defs/references" }
+      }
     },
     "pokemon": {
       "type": "array",
@@ -33,7 +36,7 @@
     "nullableForm": {
       "oneOf": [
         {
-          "$ref": "verification.schema.json#/$defs/nonEmptyString"
+          "$ref": "common.schema.json#/$defs/nonEmptyString"
         },
         {
           "type": "null"
@@ -43,7 +46,7 @@
     "nullableSkill": {
       "oneOf": [
         {
-          "$ref": "verification.schema.json#/$defs/nonEmptyString"
+          "$ref": "common.schema.json#/$defs/nonEmptyString"
         },
         {
           "type": "null"
@@ -53,17 +56,14 @@
     "ingredientCandidate": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["name", "count", "verifiedBy"],
+      "required": ["name", "count"],
       "properties": {
         "name": {
-          "$ref": "verification.schema.json#/$defs/nonEmptyString"
+          "$ref": "common.schema.json#/$defs/nonEmptyString"
         },
         "count": {
           "type": "integer",
           "minimum": 1
-        },
-        "verifiedBy": {
-          "$ref": "verification.schema.json#/$defs/sourceIds"
         }
       }
     },
@@ -118,28 +118,6 @@
         }
       }
     },
-    "pokemonVerifiedBy": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["species", "type", "specialty"],
-      "properties": {
-        "species": {
-          "$ref": "verification.schema.json#/$defs/sourceIds"
-        },
-        "type": {
-          "$ref": "verification.schema.json#/$defs/sourceIds"
-        },
-        "specialty": {
-          "$ref": "verification.schema.json#/$defs/sourceIds"
-        },
-        "form": {
-          "$ref": "verification.schema.json#/$defs/sourceIds"
-        },
-        "mainSkill": {
-          "$ref": "verification.schema.json#/$defs/sourceIds"
-        }
-      }
-    },
     "pokemon": {
       "type": "object",
       "additionalProperties": false,
@@ -151,7 +129,6 @@
         "type",
         "specialty",
         "mainSkill",
-        "verifiedBy",
         "ingredientSlots"
       ],
       "properties": {
@@ -163,22 +140,19 @@
           "minimum": 1
         },
         "species": {
-          "$ref": "verification.schema.json#/$defs/nonEmptyString"
+          "$ref": "common.schema.json#/$defs/nonEmptyString"
         },
         "form": {
           "$ref": "#/$defs/nullableForm"
         },
         "type": {
-          "$ref": "verification.schema.json#/$defs/nonEmptyString"
+          "$ref": "common.schema.json#/$defs/nonEmptyString"
         },
         "specialty": {
-          "$ref": "verification.schema.json#/$defs/nonEmptyString"
+          "$ref": "common.schema.json#/$defs/nonEmptyString"
         },
         "mainSkill": {
           "$ref": "#/$defs/nullableSkill"
-        },
-        "verifiedBy": {
-          "$ref": "#/$defs/pokemonVerifiedBy"
         },
         "baseInventory": {
           "type": ["integer", "null"],

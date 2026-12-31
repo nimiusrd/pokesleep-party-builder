@@ -1,6 +1,6 @@
 import masterDocument from '../data/pokemon-master.json' with { type: 'json' }
 import {
-  confirmedMainSkill,
+  masterMainSkill,
   formsForSpecies,
   type MasterSkillDocument,
 } from '../data/mainSkillReconciliation.ts'
@@ -25,7 +25,7 @@ export type MainSkillMatchResult = {
   reason:
     | 'narrowed'
     | 'nickname'
-    | 'unverified'
+    | 'missing-skill'
     | 'conflict'
     | 'changeable'
     | 'ambiguous-candidates'
@@ -109,35 +109,35 @@ export function matchMainSkillAgainstMaster(
       notes.push('表示名はニックネームの可能性があります。種族・すがたを選択するか、空欄で保留できます。')
       return { autoConfirm: false, candidates: [], notes, reason: 'nickname' }
     }
-    notes.push('種族が未入力のため、確認済みスキルでは自動確定しません。原文と手動修正を優先します。')
+    notes.push('種族が未入力のため、スキルを自動確定しません。原文と手動修正を優先します。')
     return { autoConfirm: false, candidates: [], notes, reason: 'unknown-species' }
   }
 
   const forms = formsForSpecies(master, species)
   if (forms.length === 0) {
-    notes.push('未登録の種族のため、確認済みスキルでは自動確定しません。原文と手動修正を優先します。')
+    notes.push('未登録の種族のため、スキルを自動確定しません。原文と手動修正を優先します。')
     return { autoConfirm: false, candidates: [], notes, reason: 'unknown-species' }
   }
 
   const resolvedForm = form
   if (resolvedForm != null && !forms.includes(resolvedForm)) {
-    notes.push('指定したすがたは未登録のため、確認済みスキルでは自動確定しません。原文と手動修正を優先します。')
+    notes.push('指定したすがたは未登録のため、スキルを自動確定しません。原文と手動修正を優先します。')
     return { autoConfirm: false, candidates: [], notes, reason: 'ambiguous-form' }
   }
   if (resolvedForm == null && !forms.includes(null)) {
-    notes.push('すがたが未入力のため、確認済みスキルでは自動確定しません。原文と手動修正を優先します。')
+    notes.push('すがたが未入力のため、スキルを自動確定しません。原文と手動修正を優先します。')
     return { autoConfirm: false, candidates: [], notes, reason: 'ambiguous-form' }
   }
 
-  const confirmed = confirmedMainSkill(master, species, resolvedForm)
-  if (confirmed == null) {
-    notes.push('この種族・すがたのメインスキルは未確認のため、自動確定しません。原文と手動修正を優先します。')
-    return { autoConfirm: false, candidates: [], notes, reason: 'unverified' }
+  const registered = masterMainSkill(master, species, resolvedForm)
+  if (registered == null) {
+    notes.push('この種族・すがたのメインスキルは未登録のため、自動確定しません。原文と手動修正を優先します。')
+    return { autoConfirm: false, candidates: [], notes, reason: 'missing-skill' }
   }
 
-  if (isChangeableMainSkill(confirmed) || isChangeableMainSkill(ocrSkill)) {
+  if (isChangeableMainSkill(registered) || isChangeableMainSkill(ocrSkill)) {
     notes.push(
-      `変更可能なスキル「${confirmed}」のため、自動確定しません。原文と手動修正を優先します。`,
+      `変更可能なスキル「${registered}」のため、自動確定しません。原文と手動修正を優先します。`,
     )
     return {
       autoConfirm: false,
@@ -153,28 +153,28 @@ export function matchMainSkillAgainstMaster(
     identifiedOcr != null &&
     (MAIN_SKILLS.some((entry) => normalizeOcrText(entry) === normalizeOcrText(identifiedOcr)) ||
       MAIN_SKILL_MASTER.some((entry) => normalizeOcrText(entry) === normalizeOcrText(identifiedOcr)) ||
-      skillsMatch(identifiedOcr, confirmed))
+      skillsMatch(identifiedOcr, registered))
 
-  if (identifiedKnown && identifiedOcr && !skillsMatch(identifiedOcr, confirmed)) {
+  if (identifiedKnown && identifiedOcr && !skillsMatch(identifiedOcr, registered)) {
     notes.push(
-      `入力「${ocrSkill}」は確認済みスキル「${confirmed}」と矛盾するため、自動確定しません。原文と手動修正を優先します。`,
+      `入力「${ocrSkill}」はマスターのスキル「${registered}」と矛盾するため、自動確定しません。原文と手動修正を優先します。`,
     )
     return { autoConfirm: false, candidates: ocrCandidates, notes, reason: 'conflict' }
   }
 
-  const narrowed = ocrCandidates.filter((candidate) => skillsMatch(candidate, confirmed))
-  if (ocrCandidates.length > 1 && narrowed.length !== 1 && identifiedOcr && !skillsMatch(identifiedOcr, confirmed)) {
+  const narrowed = ocrCandidates.filter((candidate) => skillsMatch(candidate, registered))
+  if (ocrCandidates.length > 1 && narrowed.length !== 1 && identifiedOcr && !skillsMatch(identifiedOcr, registered)) {
     notes.push('同名スキルの候補が複数あるため、自動確定しません。原文と手動修正を優先します。')
     return { autoConfirm: false, candidates: ocrCandidates, notes, reason: 'ambiguous-candidates' }
   }
 
-  notes.push(`確認済みスキル「${confirmed}」で候補を絞り込みました。確定前に原文を確認してください。`)
-  if (confirmed.includes('(')) {
+  notes.push(`マスターのスキル「${registered}」で候補を絞り込みました。確定前に原文を確認してください。`)
+  if (registered.includes('(')) {
     notes.push('メインスキル名の括弧は半角のまま扱います。')
   }
   return {
     autoConfirm: false,
-    candidates: [confirmed],
+    candidates: [registered],
     notes,
     reason: 'narrowed',
   }

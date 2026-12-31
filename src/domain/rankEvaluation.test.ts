@@ -194,7 +194,7 @@ describe('rank table v2', () => {
     const candidate = individual([], { mainSkill: 'かいりきバサミ(食材セレクトS)' })
     const evaluated = evaluateIndividual(candidate, settings(), catalog)
     expect(evaluated.mainSkill).toBeNull()
-    expect(evaluated.notes).toContain('進化後のメインスキルはマスターで未確認です。')
+    expect(evaluated.notes).toContain('進化後のメインスキルはマスターに未登録です。')
     expect(resolveRankedMainSkill(evaluated)).toEqual({
       display: 'かいりきバサミ(食材セレクトS)', classified: '食材セレクトS', source: 'individual',
     })

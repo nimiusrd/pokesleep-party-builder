@@ -156,7 +156,7 @@ describe('species/form identifiability', () => {
           expect(witness.ingredients).toHaveLength(3)
           for (const { unlockLevel, name, count } of witness.ingredients) {
             const slot = entry.ingredientSlots.find((s) => s.unlockLevel === unlockLevel)
-            expect(slot?.candidates).toContainEqual(expect.objectContaining({ name, count }))
+            expect(slot?.candidates).toContainEqual({ name, count })
           }
           if (condition.type) expect(entry.type).toBe(witness.type)
           if (condition.inventory) {

@@ -31,53 +31,47 @@ function labels(rows: Array<{ label: string }>): string[] {
 }
 
 describe('main skill reconciliation', () => {
-  it('lists confirmed, unverified, pending, and mismatch names without freezing counts', () => {
+  it('lists matches, gaps and conflicts without freezing counts', () => {
     const report = reconcileMainSkills(master as MasterSkillDocument, observations as MainSkillObservation[])
     const summary = formatMainSkillReconciliation(report)
     console.log(summary)
 
-    expect(summary).toContain('確認済み:')
-    expect(summary).toContain('未確認:')
-    expect(summary).toContain('種族登録待ち:')
+    expect(summary).toContain('観測と一致:')
+    expect(summary).toContain('マスターのみ:')
+    expect(summary).toContain('スキル未登録:')
+    expect(summary).toContain('対応する種族・すがたなし:')
     expect(summary).toContain('不一致:')
     expect(summary).toContain('未反映:')
-    expect(report.confirmed.length + report.unverified.length + report.unapplied.length + report.mismatch.length).toBe(
+    expect(report.matched.length + report.masterOnly.length + report.missing.length + report.unapplied.length + report.mismatch.length).toBe(
       master.pokemon.length,
     )
     for (const item of report.unapplied) {
       expect(summary).toContain(item.label)
     }
-    expect(report.confirmed.length).toBeGreaterThan(0)
-    expect(labels(report.unverified).length).toBe(report.unverified.length)
-    expect(labels(report.pending).length).toBe(report.pending.length)
+    expect(report.matched.length).toBeGreaterThan(0)
+    expect(report.matched.length + report.pending.length + report.unapplied.length + report.mismatch.length).toBe(observations.length)
   })
 
-  it('does not fail published data solely because skills are unverified or pending registration', () => {
+  it('does not fail published data solely because observations are missing or pending registration', () => {
     const report = reconcileMainSkills(master as MasterSkillDocument, observations as MainSkillObservation[])
     expect(mainSkillIntegrityIssues(report)).toEqual([])
     const issues = validatePublishedData(loadPublishedData())
     expect(issues, formatValidationIssues(issues)).toEqual([])
   })
 
-  it('does not treat a matching observation as confirmed without in-game skill evidence', () => {
-    const next = cloneMaster()
-    const observation = observations.find((row) =>
-      next.pokemon.some((pokemon) => pokemon.species === row.species && pokemon.form === row.form),
-    )
-    expect(observation).toBeDefined()
-    const target = next.pokemon.find(
-      (row) => row.species === observation!.species && row.form === observation!.form,
-    )
-    expect(target).toBeDefined()
-    target!.mainSkill = observation!.mainSkill
-    delete target!.verifiedBy?.mainSkill
-    const report = reconcileMainSkills(next, observations as MainSkillObservation[])
-    expect(report.confirmed.some((item) => item.species === target!.species && item.form === target!.form)).toBe(
-      false,
-    )
-    expect(report.unverified.some((item) => item.species === target!.species && item.form === target!.form)).toBe(
-      true,
-    )
+  it('distinguishes a master-only skill from a missing skill even on the same species', () => {
+    const input = { pokemon: [
+      { species: 'テスト', form: null, mainSkill: 'スキル' },
+      { species: 'テスト', form: 'すがた甲', mainSkill: 'スキル' },
+      { species: 'テスト', form: 'すがた乙', mainSkill: null },
+    ] }
+    const report = reconcileMainSkills(input, [
+      { species: 'テスト', form: null, mainSkill: 'スキル', checkedOn: '2026-12-31' },
+    ])
+    expect(labels(report.matched)).toEqual(['テスト'])
+    expect(labels(report.masterOnly)).toEqual(['テスト（すがた甲）'])
+    expect(labels(report.missing)).toEqual(['テスト（すがた乙）'])
+    expect(mainSkillIntegrityIssues(report)).toEqual([])
   })
 
   it('detects a registered observation that was not applied', () => {
@@ -87,7 +81,6 @@ describe('main skill reconciliation', () => {
     )
     expect(target).toBeDefined()
     target!.mainSkill = null
-    delete target!.verifiedBy?.mainSkill
     const issues = mainSkillIntegrityIssues(
       reconcileMainSkills(next, observations as MainSkillObservation[]),
     )
@@ -108,28 +101,6 @@ describe('main skill reconciliation', () => {
       reconcileMainSkills(next, observations as MainSkillObservation[]),
     )
     expect(issues.some((issue) => issue.kind === 'mismatch')).toBe(true)
-  })
-
-  it('detects an unresolvable skill source', () => {
-    const next = cloneMaster()
-    const target = next.pokemon.find((row) => row.mainSkill)
-    expect(target).toBeDefined()
-    target!.verifiedBy = { ...(target!.verifiedBy ?? {}), mainSkill: ['missing-screen-source'] }
-    const issues = mainSkillIntegrityIssues(
-      reconcileMainSkills(next, observations as MainSkillObservation[]),
-    )
-    expect(issues.some((issue) => issue.kind === 'dangling-source')).toBe(true)
-  })
-
-  it('detects verified evidence attached to a null skill', () => {
-    const next = cloneMaster()
-    const target = next.pokemon.find((row) => row.mainSkill == null) ?? next.pokemon[0]
-    target.mainSkill = null
-    target.verifiedBy = { ...(target.verifiedBy ?? {}), mainSkill: ['screen-2026-12-30'] }
-    const issues = mainSkillIntegrityIssues(
-      reconcileMainSkills(next, observations as MainSkillObservation[]),
-    )
-    expect(issues.some((issue) => issue.kind === 'null-with-evidence')).toBe(true)
   })
 
   it('does not copy form confirmations onto regular forms', () => {
@@ -153,10 +124,9 @@ describe('main skill reconciliation', () => {
 
     const synthetic = applyMainSkillObservations(
       {
-        verification: { sources: {} },
         pokemon: [
-          { species: 'ガーディ', form: null, mainSkill: null, verifiedBy: {} },
-          { species: 'ガーディ', form: 'ヒスイ', mainSkill: null, verifiedBy: {} },
+          { species: 'ガーディ', form: null, mainSkill: null },
+          { species: 'ガーディ', form: 'ヒスイ', mainSkill: null },
         ],
       },
       [{ species: 'ガーディ', form: 'ヒスイ', mainSkill: 'おてつだいカバーS', checkedOn: '2026-12-31' }],
@@ -183,10 +153,9 @@ describe('main skill reconciliation', () => {
 
     const synthetic = applyMainSkillObservations(
       {
-        verification: { sources: {} },
         pokemon: [
-          { species: 'ウパー', form: null, mainSkill: null, verifiedBy: {} },
-          { species: 'ウパー', form: 'パルデア', mainSkill: null, verifiedBy: {} },
+          { species: 'ウパー', form: null, mainSkill: null },
+          { species: 'ウパー', form: 'パルデア', mainSkill: null },
         ],
       },
       [{ species: 'ウパー', form: 'パルデア', mainSkill: 'げんきチャージS', checkedOn: '2026-12-30' }],
@@ -204,8 +173,8 @@ describe('main skill reconciliation', () => {
     const old = observations.find((row) => row.species === species && row.form === form)
     expect(old).toBeDefined()
     const pokemon = master.pokemon.filter((row) => row.species === species)
-      .map((row) => ({ species: row.species, form: row.form, mainSkill: null, verifiedBy: {} }))
-    const input = { verification: { sources: {} }, pokemon }
+      .map((row) => ({ species: row.species, form: row.form, mainSkill: null }))
+    const input = { pokemon }
     expect(applyMainSkillObservations(input, [old!]).pokemon).toEqual(pokemon)
     expect(labels(reconcileMainSkills(input, [old!]).pending)).toEqual([skillTargetLabel(species, form)])
   })
@@ -230,7 +199,7 @@ describe('master conversion', () => {
     ['リオル', 'ホリデー', '0447-holiday'],
   ]
 
-  it('publishes the confirmed skills and food slots for the additions in #18', () => {
+  it('publishes the observed skills and food slots for the additions in #18', () => {
     const targets = [
       ...species.map((name) => ({ name, form: null })),
       ...forms.map(([name, form]) => ({ name, form })),
@@ -242,7 +211,6 @@ describe('master conversion', () => {
       expect(observation, label).toBeDefined()
       expect(row, label).toMatchObject({
         mainSkill: observation!.mainSkill,
-        verifiedBy: { mainSkill: expect.arrayContaining([`screen-${observation!.checkedOn}`]) },
       })
       expect(row!.ingredientSlots.map((slot) => slot.candidates.length), label)
         .toEqual(name === 'ミュウ' ? [7, 7, 8] : [1, 2, 3])
@@ -340,7 +308,7 @@ describe('master conversion', () => {
     return { write, run }
   }
 
-  function convert(ingredientOwner = 'フシギダネ', customizable?: boolean, flags = ['--verified']) {
+  function convert(ingredientOwner = 'フシギダネ', customizable?: boolean, flags = ['--game-visible']) {
     const { write, run } = conversionFixture()
     // 種族の番号・タイプ・とくいはテスト用の仮値。実際の原本には依存しない。
     const names = [
@@ -362,68 +330,44 @@ describe('master conversion', () => {
     return run(...flags)
   }
 
-  it('keeps game-visible facts separate from observed skills and does not invent evidence', () => {
-    const { result, output } = convert('フシギダネ', false, ['--game-visible'])
-    expect(result.status, result.stderr).toBe(0)
-    const generated = JSON.parse(readFileSync(join(output, 'pokemon-master.json'), 'utf8'))
-    const evolutions = JSON.parse(readFileSync(join(output, 'pokemon-evolutions.json'), 'utf8'))
-    const issues = validatePublishedData({ ...loadPublishedData(), master: generated, evolutions })
-    expect(issues, formatValidationIssues(issues)).toEqual([])
-    expect(generated.source).not.toContain('目視')
-    expect(Object.keys(generated.verification.sources).every(key => key.startsWith('screen-'))).toBe(true)
-    const first = generated.pokemon[0]
-    expect(first.verifiedBy).toMatchObject({ species: [], form: [], type: [], specialty: [] })
-    expect(first.verifiedBy.mainSkill).toEqual([expect.stringMatching(/^screen-/)])
-    expect(first.ingredientSlots[0].candidates[0].verifiedBy).toEqual([])
-    expect(evolutions.verification.sources).toEqual({})
-    expect(evolutions.evolutions[0].verifiedBy).toEqual([])
-  })
-
-  it('requires exactly one verification mode', () => {
-    for (const flags of [[], ['--verified', '--game-visible']]) {
+  it('rejects blanket verification and requires game-visible input', () => {
+    for (const flags of [[], ['--verified'], ['--verified', '--game-visible']]) {
       const { result } = convert('フシギダネ', false, flags)
       expect(result.status).not.toBe(0)
       expect(result.stderr).toContain('--game-visible')
     }
   })
 
-  it('limits manual evidence to the specified fields, ingredient candidates and evolution pairs', () => {
+  it('regenerates identical facts from legacy input without publishing verification flags', () => {
     const { write, run } = conversionFixture()
     const row = { type: '仮', helpType: '仮', mainSkill: '仮スキル' }
-    write('pokemons.json', [
-      { ...row, id: 1, pokedexNumber: 1, name: 'テスト甲', inGameFields: ['species', 'type'] },
+    const species = [
+      { ...row, id: 1, pokedexNumber: 1, name: 'テスト甲' },
       { ...row, id: 2, pokedexNumber: 2, name: 'テスト乙', baseInventory: 19 },
-      { ...row, id: 3, pokedexNumber: 3, name: 'テスト丙' },
-    ])
-    write('pokemon-specialties.json', [
-      { pokemonId: 1, slot: 1, unlockLevel: 1, ingredientId: 1, quantity: 1, inGame: true },
-      { pokemonId: 1, slot: 2, unlockLevel: 30, ingredientId: 1, quantity: 2 },
-    ])
-    write('pokemon-evolutions.json', [
-      { fromPokemonId: 1, toPokemonId: 2, inGame: true },
-      { fromPokemonId: 1, toPokemonId: 3 },
-    ])
-    expect(run('--verified').result.status).not.toBe(0)
-    const { result, output } = run('--game-visible')
-    expect(result.status, result.stderr).toBe(0)
-    const generated = JSON.parse(readFileSync(join(output, 'pokemon-master.json'), 'utf8'))
-    const evolutions = JSON.parse(readFileSync(join(output, 'pokemon-evolutions.json'), 'utf8'))
-    const issues = validatePublishedData({ ...loadPublishedData(), master: generated, evolutions })
-    expect(issues, formatValidationIssues(issues)).toEqual([])
-    const manual = ['manual-2026-12-31']
-    const first = generated.pokemon[0]
-    expect(first.baseInventory).toBeNull()
-    expect(generated.pokemon[1].baseInventory).toBe(19)
-    expect(generated.pokemon[1].verifiedBy).not.toHaveProperty('baseInventory')
-    expect(first.verifiedBy).toEqual({ species: manual, form: [], type: manual, specialty: [], mainSkill: [] })
-    expect(first.ingredientSlots[0].candidates[0].verifiedBy).toEqual(manual)
-    expect(first.ingredientSlots[1].candidates[0].verifiedBy).toEqual([])
-    expect(evolutions.evolutions[0].verifiedBy).toEqual(manual)
-    expect(evolutions.evolutions[1].verifiedBy).toEqual([])
-    expect(reconcileMainSkills(generated, []).confirmed).toEqual([])
+    ]
+    const food = { pokemonId: 1, slot: 1, unlockLevel: 1, ingredientId: 1, quantity: 1 }
+    const edge = { fromPokemonId: 1, toPokemonId: 2 }
+    function generate(legacy: boolean) {
+      write('pokemons.json', legacy ? [{ ...species[0], inGameFields: ['species', 'type'] }, species[1]] : species)
+      write('pokemon-specialties.json', [legacy ? { ...food, inGame: true } : food])
+      write('pokemon-evolutions.json', [legacy ? { ...edge, inGame: true } : edge])
+      const { result, output } = run('--game-visible')
+      expect(result.status, result.stderr).toBe(0)
+      const read = (file: string) => JSON.parse(readFileSync(join(output, file), 'utf8'))
+      return { master: read('pokemon-master.json'), evolutions: read('pokemon-evolutions.json') }
+    }
+    const generated = generate(true)
+    expect(generated).toEqual(generate(false))
+    expect(JSON.stringify(generated)).not.toMatch(/verifiedBy|verification|inGame|manual-|screen-|in_game/)
+    expect(generated.master.pokemon[0].mainSkill).toBe('仮スキル')
+    expect(generated.master.pokemon[0].baseInventory).toBeNull()
+    expect(generated.master.pokemon[1].baseInventory).toBe(19)
+    expect(generated.master.pokemon[0].ingredientSlots[0].candidates).toEqual([{ name: 'あまいミツ', count: 1 }])
+    expect(generated.evolutions.evolutions).toEqual([{ from: '0001', to: '0002' }])
+    expect(validatePublishedData({ ...loadPublishedData(), ...generated })).toEqual([])
   })
 
-  it('applies each observed screen name and date to the right synthetic row, including regional forms', () => {
+  it('applies each observed screen name to the right synthetic row, including regional forms', () => {
     const { result, output } = convert()
     expect(result.status, result.stderr || result.stdout).toBe(0)
     const generated = JSON.parse(readFileSync(join(output, 'pokemon-master.json'), 'utf8')) as MasterSkillDocument
@@ -437,7 +381,6 @@ describe('master conversion', () => {
       const row = generated.pokemon.find((entry) => entry.id === id)
       expect(row, id).toMatchObject({
         species: name, form, mainSkill: observation!.mainSkill,
-        verifiedBy: { mainSkill: [`screen-${observation!.checkedOn}`] },
       })
     }
     species.forEach((name, index) => check(name, null, String(8000 + index)))
@@ -459,7 +402,7 @@ describe('master conversion', () => {
     const generated = JSON.parse(readFileSync(join(output, 'pokemon-master.json'), 'utf8')) as typeof master
     const mew = generated.pokemon.find((entry) => entry.species === 'ミュウ')!
     expect(mew.ingredientSlots[0]).toMatchObject({
-      customizable: true, candidates: [{ name: 'あまいミツ', count: 1, verifiedBy: ['manual-2026-12-31'] }],
+      customizable: true, candidates: [{ name: 'あまいミツ', count: 1 }],
     })
     for (const name of ['ダークライ', 'フシギダネ']) {
       expect(convert(name, true).result.status).not.toBe(0)

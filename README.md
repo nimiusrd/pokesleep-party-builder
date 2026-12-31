@@ -112,7 +112,7 @@ Pull Request でも同じ検証を行い、集計を Actions の Job Summary に
 
 [マスターデータの生成](DATA_POLICY.md)にあたり、以下の資料を参考にしました。公開してくださった皆さまに感謝します。
 
-- [『Pokémon Sleep』公式サイト](https://www.pokemonsleep.net/)（編成画面の[フィールド名と好物の確認](docs/master-coverage-18.md#編成のフィールド名と好物)にも使用）
+- [『Pokémon Sleep』公式サイト](https://www.pokemonsleep.net/)（編成画面の[フィールド名と好物の確認](docs/master-sources.md#編成のフィールド名)にも使用）
 - [ポケモンずかん](https://zukan.pokemon.co.jp/)
 - [ポケモンスリープ攻略・検証Wiki](https://wikiwiki.jp/poke_sleep/)
 - [ポケスリ総合資料サイト（PokéSleep Super Wiki）](https://wiki.pokesleep.com/ja)

@@ -8,29 +8,21 @@ import {
 } from './matchMainSkill.ts'
 
 const syntheticMaster: MasterSkillDocument = {
-  verification: {
-    sources: {
-      'screen-2026-12-30': { kind: 'in_game', checkedOn: '2026-12-30' },
-    },
-  },
   pokemon: [
     {
       species: 'フシギダネ',
       form: null,
       mainSkill: '食材ゲットS',
-      verifiedBy: { mainSkill: ['screen-2026-12-30'] },
     },
     {
       species: 'クチート',
       form: null,
       mainSkill: 'かいりきバサミ(食材セレクトS)',
-      verifiedBy: { mainSkill: ['screen-2026-12-30'] },
     },
     {
       species: 'ピッピ',
       form: null,
       mainSkill: 'ゆびをふる',
-      verifiedBy: { mainSkill: ['screen-2026-12-30'] },
     },
     {
       species: 'ブラッキー',
@@ -41,31 +33,35 @@ const syntheticMaster: MasterSkillDocument = {
       species: 'ウパー',
       form: null,
       mainSkill: 'げんきチャージS',
-      verifiedBy: { mainSkill: ['screen-2026-12-30'] },
     },
     {
       species: 'ウパー',
       form: 'パルデア',
       mainSkill: 'どくどく',
-      verifiedBy: { mainSkill: ['screen-2026-12-30'] },
     },
     {
       species: 'ピカチュウ',
       form: null,
       mainSkill: 'エナジーチャージS',
-      verifiedBy: { mainSkill: ['screen-2026-12-30'] },
     },
     {
       species: 'ライチュウ',
       form: null,
       mainSkill: 'エナジーチャージS',
-      verifiedBy: { mainSkill: ['screen-2026-12-30'] },
     },
   ],
 }
 
 describe('OCR main skill matching', () => {
-  it('narrows candidates with a confirmed skill and keeps halfwidth parentheses', () => {
+  it('suggests the selected size’s registered skill without inferring a size or claiming verification', () => {
+    const input = { ocrRaw: 'エナジーチャージS', ocrValue: 'エナジーチャージS', species: 'バケッチャ', form: '', nickname: '' }
+    expect(matchMainSkillAgainstMaster(input)).toMatchObject({ reason: 'ambiguous-form', autoConfirm: false })
+    const result = matchMainSkillAgainstMaster({ ...input, form: 'こだましゅ' })
+    expect(result).toMatchObject({ reason: 'narrowed', autoConfirm: false, candidates: ['エナジーチャージS'] })
+    expect(result.notes.join('')).not.toContain('確認済み')
+  })
+
+  it('narrows candidates with a registered skill and keeps halfwidth parentheses', () => {
     const result = matchMainSkillAgainstMaster(
       {
         ocrRaw: 'かいりきバサミ(食材セレクトS)',
@@ -86,7 +82,7 @@ describe('OCR main skill matching', () => {
     expect(identifyMainSkill('かいりきバサミ(食材セレクトS)')).not.toMatch(/[（）]/)
   })
 
-  it('does not auto-confirm nicknames, unverified skills, conflicts, or changeable skills', () => {
+  it('does not auto-confirm nicknames, missing skills, conflicts, or changeable skills', () => {
     expect(
       matchMainSkillAgainstMaster(
         {
@@ -111,7 +107,7 @@ describe('OCR main skill matching', () => {
         },
         syntheticMaster,
       ).reason,
-    ).toBe('unverified')
+    ).toBe('missing-skill')
 
     expect(
       matchMainSkillAgainstMaster(
@@ -187,7 +183,7 @@ describe('OCR main skill matching', () => {
     }
   })
 
-  it('does not apply Paldean Wooper confirmation to regular Wooper', () => {
+  it('does not apply Paldean Wooper’s skill to regular Wooper', () => {
     const regular = matchMainSkillAgainstMaster(
       {
         ocrRaw: 'げんきチャージS',

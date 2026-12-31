@@ -13,7 +13,7 @@ export const PUBLISHED_DATA_FILES = {
 } as const
 
 export const SCHEMA_FILES = {
-  verification: 'verification.schema.json',
+  common: 'common.schema.json',
   master: 'pokemon-master.schema.json',
   evolutions: 'pokemon-evolutions.schema.json',
   observations: 'main-skill-observations.schema.json',
@@ -59,7 +59,7 @@ export function loadPublishedData(): PublishedDataDocuments {
 
 export function loadSchemaDocuments(): Record<string, unknown> {
   return {
-    [SCHEMA_FILES.verification]: readJson(join(SCHEMA_DIR, SCHEMA_FILES.verification)),
+    [SCHEMA_FILES.common]: readJson(join(SCHEMA_DIR, SCHEMA_FILES.common)),
     [SCHEMA_FILES.master]: readJson(join(SCHEMA_DIR, SCHEMA_FILES.master)),
     [SCHEMA_FILES.evolutions]: readJson(join(SCHEMA_DIR, SCHEMA_FILES.evolutions)),
     [SCHEMA_FILES.observations]: readJson(join(SCHEMA_DIR, SCHEMA_FILES.observations)),
@@ -107,13 +107,6 @@ function expectedPublicId(dexNo: number, form: string | null): string | null {
   }
   const suffix = FORM_ID_SUFFIX.get(form)
   return suffix ? `${prefix}-${suffix}` : null
-}
-
-function sourceIdsOf(document: unknown): Set<string> {
-  if (!isObject(document) || !isObject(document.verification) || !isObject(document.verification.sources)) {
-    return new Set()
-  }
-  return new Set(Object.keys(document.verification.sources))
 }
 
 function collectDateIssues(file: string, path: string, value: unknown, issues: ValidationIssue[]): void {
@@ -170,23 +163,6 @@ function validateAgainstSchema(
   )
 }
 
-function checkSourceRefs(
-  file: string,
-  path: string,
-  refs: unknown,
-  known: Set<string>,
-  issues: ValidationIssue[],
-): void {
-  if (!Array.isArray(refs)) {
-    return
-  }
-  refs.forEach((ref, index) => {
-    if (typeof ref === 'string' && !known.has(ref)) {
-      issues.push(issue(file, `${path}/${index}`, `出典参照切れです: ${ref}`))
-    }
-  })
-}
-
 function validateMasterIntegrity(master: unknown, issues: ValidationIssue[]): Map<string, { species: string; form: string | null }> {
   const file = PUBLISHED_DATA_FILES.master
   const byId = new Map<string, { species: string; form: string | null }>()
@@ -195,15 +171,6 @@ function validateMasterIntegrity(master: unknown, issues: ValidationIssue[]): Ma
   }
 
   collectDateIssues(file, '/asOf', master.asOf, issues)
-  if (isObject(master.verification) && isObject(master.verification.sources)) {
-    for (const [sourceId, source] of Object.entries(master.verification.sources)) {
-      if (isObject(source)) {
-        collectDateIssues(file, `/verification/sources/${sourceId}/checkedOn`, source.checkedOn, issues)
-      }
-    }
-  }
-
-  const knownSources = sourceIdsOf(master)
   const seenSpeciesForms = new Map<string, string>()
 
   master.pokemon.forEach((entry, index) => {
@@ -241,12 +208,6 @@ function validateMasterIntegrity(master: unknown, issues: ValidationIssue[]): Ma
       seenSpeciesForms.set(speciesForm, id)
     }
 
-    if (isObject(entry.verifiedBy)) {
-      for (const [field, refs] of Object.entries(entry.verifiedBy)) {
-        checkSourceRefs(file, `${path}/verifiedBy/${field}`, refs, knownSources, issues)
-      }
-    }
-
     if (!Array.isArray(entry.ingredientSlots)) {
       return
     }
@@ -273,7 +234,6 @@ function validateMasterIntegrity(master: unknown, issues: ValidationIssue[]): Ma
           }
           seenNames.add(candidate.name)
         }
-        checkSourceRefs(file, `${candidatePath}/verifiedBy`, candidate.verifiedBy, knownSources, issues)
       })
     })
   })
@@ -292,15 +252,6 @@ function validateEvolutionIntegrity(
   }
 
   collectDateIssues(file, '/asOf', evolutions.asOf, issues)
-  if (isObject(evolutions.verification) && isObject(evolutions.verification.sources)) {
-    for (const [sourceId, source] of Object.entries(evolutions.verification.sources)) {
-      if (isObject(source)) {
-        collectDateIssues(file, `/verification/sources/${sourceId}/checkedOn`, source.checkedOn, issues)
-      }
-    }
-  }
-
-  const knownSources = sourceIdsOf(evolutions)
   const children = new Map<string, string[]>()
   const seenEdges = new Set<string>()
 
@@ -331,7 +282,6 @@ function validateEvolutionIntegrity(
       next.push(to)
       children.set(from, next)
     }
-    checkSourceRefs(file, `${path}/verifiedBy`, entry.verifiedBy, knownSources, issues)
   })
 
   const visiting = new Set<string>()
@@ -414,7 +364,7 @@ export function validatePublishedData(documents: PublishedDataDocuments = loadPu
 
   const ajv = createAjv()
   const schemas = loadSchemaDocuments()
-  ajv.addSchema(schemas[SCHEMA_FILES.verification] as AnySchema, SCHEMA_FILES.verification)
+  ajv.addSchema(schemas[SCHEMA_FILES.common] as AnySchema, SCHEMA_FILES.common)
   ajv.addSchema(schemas[SCHEMA_FILES.master] as AnySchema, SCHEMA_FILES.master)
   ajv.addSchema(schemas[SCHEMA_FILES.evolutions] as AnySchema, SCHEMA_FILES.evolutions)
   ajv.addSchema(schemas[SCHEMA_FILES.observations] as AnySchema, SCHEMA_FILES.observations)

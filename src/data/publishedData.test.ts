@@ -1,4 +1,6 @@
 /// <reference types="node" />
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { createMasterCatalog, publishedMasterCatalog } from './masterCatalog.ts'
 import {
@@ -22,15 +24,6 @@ function expectIssues(documents: PublishedDataDocuments, file: string, pathPart:
   expect(formatted).toContain(file)
   expect(formatted).toContain(pathPart)
   return formatted
-}
-
-function firstSourceId(document: unknown): string {
-  const sources = (document as { verification: { sources: Record<string, unknown> } }).verification.sources
-  const sourceId = Object.keys(sources)[0]
-  if (!sourceId) {
-    throw new Error('出典がありません')
-  }
-  return sourceId
 }
 
 function firstCandidateSlot(documents: PublishedDataDocuments): {
@@ -97,28 +90,37 @@ describe('published data schemas', () => {
   it('loads schema files and accepts each schema document', () => {
     const schemas = loadSchemaDocuments()
     expect(Object.keys(schemas).sort()).toEqual([
+      'common.schema.json',
       'ingredient-features.schema.json',
       'main-skill-observations.schema.json',
       'pokemon-evolutions.schema.json',
       'pokemon-master.schema.json',
-      'verification.schema.json',
     ])
     expect(validateSchemaDocuments(schemas)).toEqual([])
   })
 
-  it('reuses the shared verification definitions from the master and evolution schemas', () => {
+  it('reuses the shared source and date definitions from the master and evolution schemas', () => {
     const schemas = loadSchemaDocuments()
     const master = JSON.stringify(schemas['pokemon-master.schema.json'])
     const evolutions = JSON.stringify(schemas['pokemon-evolutions.schema.json'])
     const observations = JSON.stringify(schemas['main-skill-observations.schema.json'])
-    expect(master).toContain('verification.schema.json#/$defs/verification')
-    expect(evolutions).toContain('verification.schema.json#/$defs/verification')
-    expect(observations).toContain('verification.schema.json#/$defs/isoDate')
+    expect(master).toContain('common.schema.json#/$defs/references')
+    expect(evolutions).toContain('common.schema.json#/$defs/references')
+    expect(observations).toContain('common.schema.json#/$defs/isoDate')
   })
 
   it('validates the published src/data files', () => {
     const issues = validatePublishedData(loadPublishedData())
     expect(issues, formatValidationIssues(issues)).toEqual([])
+  })
+
+  it('can follow the public references from both masters', () => {
+    const { master, evolutions } = loadPublishedData()
+    for (const document of [master, evolutions]) {
+      const { source } = document as { source: { references: string } }
+      expect(source.references).toBe('docs/master-sources.md')
+      expect(readFileSync(resolve(import.meta.dirname, '../..', source.references), 'utf8')).toContain('マスターデータの出典')
+    }
   })
 
   it('rejects treating configurable slots as ordinary slots or vice versa', () => {
@@ -136,13 +138,12 @@ describe('published data schemas', () => {
 })
 
 describe('published data allowed gaps', () => {
-  it('accepts constructed unverified skills, empty slots, pending observations, dictionary-only ingredients, and branching', () => {
+  it('accepts missing skills, empty slots, pending observations, dictionary-only ingredients, and branching', () => {
     const documents = cloneDocuments()
     const master = documents.master as {
       pokemon: Array<{
         id: string
         mainSkill: string | null
-        verifiedBy: { mainSkill?: string[] }
         ingredientSlots: Array<{ candidates: unknown[] }>
       }>
     }
@@ -154,13 +155,12 @@ describe('published data allowed gaps', () => {
     }>
     const features = documents.features as { ingredients: Record<string, number[][]> }
     const evolutions = documents.evolutions as {
-      evolutions: Array<{ from: string; to: string; verifiedBy: string[] }>
+      evolutions: Array<{ from: string; to: string }>
     }
 
     expect(master.pokemon.length).toBeGreaterThan(2)
     const first = master.pokemon[0]
     first.mainSkill = null
-    delete first.verifiedBy.mainSkill
     first.ingredientSlots = first.ingredientSlots.map((slot) => ({ ...slot, candidates: [] }))
 
     observations.push({
@@ -179,10 +179,9 @@ describe('published data allowed gaps', () => {
       .map((row) => row.id)
       .filter((toId) => toId !== fromId && !canReach(evolutions.evolutions, toId, fromId))
     expect(branchTargets.length).toBeGreaterThan(1)
-    const evoSourceId = firstSourceId(documents.evolutions)
     for (const toId of branchTargets.slice(0, 2)) {
       if (!evolutions.evolutions.some((row) => row.from === fromId && row.to === toId)) {
-        evolutions.evolutions.push({ from: fromId, to: toId, verifiedBy: [evoSourceId] })
+        evolutions.evolutions.push({ from: fromId, to: toId })
       }
     }
 
@@ -206,7 +205,7 @@ describe('published data synthetic failures', () => {
 
   it('rejects an unsupported schema version', () => {
     const documents = cloneDocuments()
-    ;(documents.evolutions as { schemaVersion: number }).schemaVersion = 3
+    ;(documents.evolutions as { schemaVersion: number }).schemaVersion = 2
     expectIssues(documents, PUBLISHED_DATA_FILES.evolutions, '/schemaVersion')
   })
 
@@ -257,13 +256,26 @@ describe('published data synthetic failures', () => {
     expectIssues(documents, PUBLISHED_DATA_FILES.features, `/ingredients/${name}/0`)
   })
 
-  it('rejects a dangling verification source', () => {
+  it('requires the correct input tables and a public reference document', () => {
     const documents = cloneDocuments()
-    const master = documents.master as {
-      pokemon: Array<{ verifiedBy: { species: string[] } }>
-    }
-    master.pokemon[0].verifiedBy.species = ['missing-source']
-    expectIssues(documents, PUBLISHED_DATA_FILES.master, '/pokemon/0/verifiedBy/species')
+    const master = documents.master as { source: { inputs: string[] } }
+    master.source.inputs = ['pokemons.json']
+    expectIssues(documents, PUBLISHED_DATA_FILES.master, '/source/inputs')
+    const evolutions = documents.evolutions as { source: { references: string } }
+    evolutions.source.references = 'unknown'
+    expectIssues(documents, PUBLISHED_DATA_FILES.evolutions, '/source/references')
+  })
+
+  it('rejects obsolete verification metadata even on individual facts', () => {
+    const documents = cloneDocuments()
+    const master = documents.master as { pokemon: Array<{ ingredientSlots: Array<{ candidates: object[] }> }> }
+    Object.assign(master.pokemon[0], { verifiedBy: {} })
+    const { pokemonIndex, slotIndex, candidateIndex } = firstCandidateSlot(documents)
+    Object.assign(master.pokemon[pokemonIndex].ingredientSlots[slotIndex].candidates[candidateIndex], { verifiedBy: [] })
+    Object.assign(documents.evolutions as object, { verification: {} })
+    expectIssues(documents, PUBLISHED_DATA_FILES.master, '/pokemon/0/verifiedBy')
+    expectIssues(documents, PUBLISHED_DATA_FILES.master, '/candidates/' + candidateIndex + '/verifiedBy')
+    expectIssues(documents, PUBLISHED_DATA_FILES.evolutions, '/verification')
   })
 
   it('rejects a dangling evolution reference', () => {
@@ -283,19 +295,17 @@ describe('published data synthetic failures', () => {
   it('rejects a cyclic evolution chain', () => {
     const documents = cloneDocuments()
     const evolutions = documents.evolutions as {
-      evolutions: Array<{ from: string; to: string; verifiedBy: string[] }>
+      evolutions: Array<{ from: string; to: string }>
     }
     const master = documents.master as { pokemon: Array<{ id: string }> }
     evolutions.evolutions.push(
       {
         from: master.pokemon[0].id,
         to: master.pokemon[1].id,
-        verifiedBy: [firstSourceId(documents.evolutions)],
       },
       {
         from: master.pokemon[1].id,
         to: master.pokemon[0].id,
-        verifiedBy: [firstSourceId(documents.evolutions)],
       },
     )
     expectIssues(documents, PUBLISHED_DATA_FILES.evolutions, '/evolutions')
