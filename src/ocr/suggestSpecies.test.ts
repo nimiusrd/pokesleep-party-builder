@@ -34,6 +34,22 @@ describe('species and form suggestions', () => {
       .map((item) => item.name)).toEqual(['リラックスカカオ', 'めざましコーヒー'])
   })
 
+  it('uses published values as hints without assigning the old observation to any size', () => {
+    const choices = suggestSpeciesForms({
+      ...empty,
+      type: 'ゴースト',
+      specialty: '食材',
+      mainSkill: 'エナジーチャージS',
+      ingredients: [{ name: 'ずっしりカボチャ', count: 2 }],
+    }).filter(({ entry }) => entry.species === 'バケッチャ')
+    expect(choices).toHaveLength(4)
+    expect(new Set(choices.map(({ score }) => score)).size).toBe(1)
+    for (const choice of choices) {
+      expect(choice.matches).toEqual(['メインスキルが一致', 'タイプが一致', '得意が一致', '初期の食材と個数が一致'])
+      expect(choice.conflicts).toEqual([])
+    }
+  })
+
   it.each(['', 'おとも', 'ピカチュウ', 'ウパー'])('uses the same record for all three pairs even with display name "%s"', (displayName) => {
     const choices = suggestSpeciesForms({
       ...wooper, displayName, type: 'みず', specialty: '食材',

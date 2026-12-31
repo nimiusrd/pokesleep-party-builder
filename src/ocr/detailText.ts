@@ -1,15 +1,34 @@
 import { sameRow, sortReadingOrder, unionBoxes } from './geometry.ts'
 import { SUBSKILLS } from './dictionaries.ts'
+import { numberField, reviewIfLowScore, unreadNumber } from './fields.ts'
 import { correctMainSkill, isIdentifiedMainSkill, parseMewSkill } from './mainSkill.ts'
 import { normalizeOcrText } from './normalize.ts'
 import { parseLevel, parseSkillLevel } from './numbers.ts'
-import type { OcrBox } from './types.ts'
+import type { ExtractedNumber, ImageSize, OcrBox } from './types.ts'
+
+const inventoryLabel = /^最大所持数(?=\d|$)/
+
+function inventoryLabels(boxes: OcrBox[]) {
+  const labels: OcrBox[] = []
+  for (const box of boxes) {
+    const text = normalizeOcrText(box.text)
+    if (inventoryLabel.test(text)) labels.push(box)
+    if (text !== '最大') continue
+    const next = rightOf(boxes, box)[0]
+    if (next && next.x - box.x - box.width < box.height &&
+        /^所持数(?=\d|$)/.test(normalizeOcrText(next.text))) {
+      labels.push(unionBoxes([box, next])!)
+    }
+  }
+  return labels
+}
 
 export function detailAnchors(boxes: OcrBox[]) {
   const ordered = sortReadingOrder(boxes)
   const first = (pattern: RegExp) => ordered.find((box) => pattern.test(normalizeOcrText(box.text)))
   return {
     sp: first(/^SP[.]?[\d,]*$/i),
+    inventory: inventoryLabels(ordered)[0],
     help: first(/^おてつだい時間/),
     heading: first(/^メインスキル/),
     status: first(/^詳細ステータス/),
@@ -19,6 +38,47 @@ export function detailAnchors(boxes: OcrBox[]) {
 
 function rightOf(boxes: OcrBox[], start: OcrBox) {
   return boxes.filter((box) => box.x > start.x && sameRow(start, box)).sort((a, b) => a.x - b.x)
+}
+
+// 全画面で重なった別の読みを捨てる前に照合する。ラベルの次の項目を飛び越えない。
+export function readInventory(boxes: OcrBox[], size: ImageSize): ExtractedNumber {
+  let reading: OcrBox | undefined
+  let value: number | null = null
+  for (const label of inventoryLabels(boxes)) {
+    const parts = [label]
+    let text = normalizeOcrText(label.text).replace(inventoryLabel, '')
+    for (const next of rightOf(boxes, label)) {
+      if (next.x < label.x + label.width - label.height / 2) continue
+      const token = normalizeOcrText(next.text)
+      if (!token) continue
+      if (text.endsWith('個') && text === token) continue
+      if (!/^(?:\d+個?|個)$/.test(token)) break
+      const previous = parts.at(-1)!
+      const gap = next.x - previous.x - previous.width
+      if (text && (text.endsWith('個') || gap > label.height || gap < -label.height / 2)) {
+        return numberField(null, null, 'needs-review', null)
+      }
+      parts.push(next)
+      text += token
+    }
+    if (!/^[1-9]\d*個$/.test(text)) {
+      if (text.includes('個')) return numberField(null, null, 'needs-review', null)
+      continue
+    }
+    const row = unionBoxes(parts)!
+    const count = Number(text.slice(0, -1))
+    if (!Number.isSafeInteger(count) || !Number.isFinite(row.score) ||
+        reviewIfLowScore(row.score, 'ok') !== 'ok' ||
+        row.x <= 0 || row.y <= 0 || row.x + row.width >= size.width || row.y + row.height >= size.height) {
+      return numberField(row.text, null, 'needs-review', row.score)
+    }
+    if (reading && (value !== count || !sameRow(reading, row))) {
+      return numberField(null, null, 'needs-review', null)
+    }
+    reading = row
+    value = count
+  }
+  return reading ? numberField(reading.text, value, 'ok', reading.score) : unreadNumber()
 }
 
 const levelPrefix = /^(?:lv|レベル)\s*[.:]?\s*/i
@@ -50,7 +110,7 @@ export function readHeader(boxes: OcrBox[], { sp, heading, help, status } = deta
     const digits = (suffix || source.text.normalize('NFKC').trim()).match(/^(\d{1,3})(?!\d)\s*(.*)$/)
     if (!digits || !parseLevel(digits[1])) continue
     if (boxes.some((b) => b.x < token.x && sameRow(b, token) && knownSkill(b.text))) continue
-    const level = { ...source, text: digits[1] }
+    const level = { ...source, text: digits[1], score: Math.min(token.score, source.score) }
     const parts: OcrBox[] = []
     if (digits[2]) {
       // 結合ボックスでも表示名の全角文字や記号は原文のまま残す。

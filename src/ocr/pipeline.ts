@@ -32,6 +32,7 @@ export async function recognizeScreenshot(
     const ocr = await recognizeImage(loaded.canvas, options)
     const full = extractDetail(ocr.boxes, ocr.size)
     let detailBoxes = ocr.boxes
+    const allBoxes = [...ocr.boxes]
     const regions = planDetailRegions(ocr.boxes, ocr.size, full)
     for (const region of regions) {
       const crop = cropCanvas(loaded.canvas, region)
@@ -39,6 +40,8 @@ export async function recognizeScreenshot(
         const partial = await recognizeImage(crop, options)
         if (partial.boxes.length) {
           const translated = partial.boxes.map((box) => ({ ...box, x: box.x + region.x, y: box.y + region.y }))
+          // 重なった別の個数をスコア順の重複除去で消さない。
+          allBoxes.push(...translated)
           detailBoxes = replaceBandBoxes(detailBoxes, translated, region.y, region.y + region.height)
         }
       } catch (error) {
@@ -50,7 +53,7 @@ export async function recognizeScreenshot(
     }
     const detail = detailBoxes === ocr.boxes
       ? full
-      : fillMissingFields(full, extractDetail(detailBoxes, ocr.size))
+      : fillMissingFields(full, extractDetail(allBoxes, ocr.size))
     const quantities = findIngredientQuantityBoxes(detailBoxes, ocr.size)
     const { pixels } = loaded
     const features = planIngredientCrops(ocr.size, quantities, detailBoxes).map((crop) => {
@@ -66,6 +69,7 @@ export async function recognizeScreenshot(
       if (match) {
         slot.candidate = match.name
         slot.candidateScore = match.score
+        slot.alternatives = match.alternatives
         slot.name = { ...slot.name, score: match.score, status: 'needs-review' }
       }
     })

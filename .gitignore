@@ -4,6 +4,9 @@ coverage
 *.local
 .DS_Store
 .vite
+verification/.venv/
+verification/__pycache__/
+verification/out/
 public/ocr/models
 public/ocr/ort
 public/ocr/paddleocr-worker.js

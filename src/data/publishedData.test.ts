@@ -1,5 +1,6 @@
 /// <reference types="node" />
 import { describe, expect, it } from 'vitest'
+import { createMasterCatalog, publishedMasterCatalog } from './masterCatalog.ts'
 import {
   PUBLISHED_DATA_FILES,
   formatValidationIssues,
@@ -74,6 +75,25 @@ function canReach(edges: Array<{ from: string; to: string }>, start: string, goa
 }
 
 describe('published data schemas', () => {
+  it('accepts positive inventory, null and older rows without a base', () => {
+    const documents = cloneDocuments()
+    const { pokemon } = documents.master as { pokemon: Array<{ baseInventory?: number | null }> }
+    pokemon[0].baseInventory = 1
+    pokemon[1].baseInventory = null
+    delete pokemon[2].baseInventory
+    expect(validatePublishedData(documents)).toEqual([])
+    const original = publishedMasterCatalog.pokemonById.get('0334')!
+    const legacy = { ...original, baseInventory: undefined }
+    expect(createMasterCatalog([legacy], []).pokemonById.get(original.id)?.baseInventory).toBeNull()
+  })
+
+  it.each([0, -1, 2.5, '12', Number.MAX_SAFE_INTEGER + 1])('rejects invalid inventory %s', (value) => {
+    const documents = cloneDocuments()
+    const { pokemon } = documents.master as { pokemon: Array<{ baseInventory: unknown }> }
+    pokemon[0].baseInventory = value
+    expectIssues(documents, PUBLISHED_DATA_FILES.master, '/pokemon/0/baseInventory')
+  })
+
   it('loads schema files and accepts each schema document', () => {
     const schemas = loadSchemaDocuments()
     expect(Object.keys(schemas).sort()).toEqual([

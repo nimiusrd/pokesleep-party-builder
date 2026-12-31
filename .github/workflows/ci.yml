@@ -32,7 +32,18 @@ jobs:
         run: npm run typecheck
 
       - name: Test
+        id: tests
         run: npm test
+
+      - name: Summarize implementation checks
+        if: always()
+        run: |
+          cat >> "$GITHUB_STEP_SUMMARY" <<'SUMMARY'
+          ## TypeScript の実装検査
+
+          Vitest と fast-check の実行結果は **${{ steps.tests.outcome }}**。
+          合成OCRで最大所持数の抽出、補正、同順位の並べ替えと手動修正を確認し、食材候補の絞り込みもテストします。
+          SUMMARY
 
       - name: Build
         run: npm run build
@@ -48,9 +59,37 @@ jobs:
           path: dist
           if-no-files-found: error
 
+  species-verification:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+          cache: pip
+          cache-dependency-path: verification/requirements.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Z3
+        run: 'python3 -m pip install --only-binary=:all: -r verification/requirements.txt'
+      - name: Check inventory and ranking model
+        run: npm run verify:model
+      - name: Compare species, forms and synthetic suggestion ranks
+        if: ${{ !cancelled() }}
+        run: npm run verify:identifiability
+      - name: Upload model and pair reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: species-verification
+          path: verification/out/*.json
+          if-no-files-found: error
+
   deploy:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: verify
+    needs: [verify, species-verification]
     runs-on: ubuntu-latest
     permissions:
       contents: read

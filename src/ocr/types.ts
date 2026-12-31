@@ -28,6 +28,7 @@ export type IngredientDraft = {
   count: ExtractedNumber
   candidate: string | null
   candidateScore: number | null
+  alternatives?: string[]
 }
 
 export type DetailExtraction = {
@@ -35,6 +36,7 @@ export type DetailExtraction = {
   speciesHint: ExtractedText
   level: ExtractedNumber
   sp: ExtractedNumber
+  observedInventory: ExtractedNumber
   nature: ExtractedText
   mainSkill: ExtractedText
   mainSkillLevel: ExtractedNumber

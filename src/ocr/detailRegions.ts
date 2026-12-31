@@ -1,4 +1,5 @@
 import { detailAnchors } from './detailText.ts'
+import { numberField } from './fields.ts'
 import { median } from './geometry.ts'
 import { findIngredientQuantityBoxes, ingredientGrid } from './ingredientLayout.ts'
 import { normalizeOcrText } from './normalize.ts'
@@ -8,7 +9,7 @@ type Region = { x: number; y: number; width: number; height: number }
 
 export function planDetailRegions(boxes: OcrBox[], size: ImageSize, detail: DetailExtraction) {
   const regions: Region[] = []
-  const { sp, help, heading, status, nature } = detailAnchors(boxes)
+  const { sp, help, heading, status, nature, inventory } = detailAnchors(boxes)
   const h = median(boxes.map((b) => b.height).filter((v) => v > 0))
   if (!h) return regions
   function add(top: number, bottom: number, left = 0, right = size.width) {
@@ -22,6 +23,9 @@ export function planDetailRegions(boxes: OcrBox[], size: ImageSize, detail: Deta
   const header = sp ?? boxes.find((b) => /^lv/i.test(normalizeOcrText(b.text)) && heading && b.y < heading.y)
   if (header && (!detail.nickname.value || !detail.level.value || detail.sp.value == null)) {
     add(header.y - 4 * h, header.y + 5 * h, 0, Math.min(size.width, header.x + 17 * h))
+  }
+  if (inventory && detail.observedInventory.status === 'unread') {
+    add(inventory.y - h, inventory.y + inventory.height + h, inventory.x - h)
   }
   if (detail.ingredients.some((item) => !item.count.value)) {
     const slots = findIngredientQuantityBoxes(boxes, size)
@@ -55,6 +59,11 @@ export function fillMissingFields(full: DetailExtraction, supplemented: DetailEx
   }
   if (full.level.value == null) result.level = supplemented.level
   if (full.sp.value == null) result.sp = supplemented.sp
+  if (full.observedInventory.status === 'unread') result.observedInventory = supplemented.observedInventory
+  else if (full.observedInventory.value != null && (supplemented.observedInventory.status === 'needs-review' ||
+    (supplemented.observedInventory.value != null && full.observedInventory.value !== supplemented.observedInventory.value))) {
+    result.observedInventory = numberField(null, null, 'needs-review', null)
+  }
   if (!full.nature.value) result.nature = supplemented.nature
   if (!full.mainSkill.value) result.mainSkill = supplemented.mainSkill
   if (!full.mainSkillLevel.value && result.mainSkill.value === supplemented.mainSkill.value) {
