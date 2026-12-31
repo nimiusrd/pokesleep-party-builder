@@ -48,15 +48,15 @@ export function SpeciesSuggestions({ evidence, berry, onSelect, species, form, a
           {inferred.reasons.length > 0 && <><br />{inferred.reasons.join('。')}</>}
           {inferred.food === 1 && inferred.berryCandidates.includes('オール') && <><br />変更可能・未登録の初期枠ではオールも残します。</>}
         </p>
-      ) : <p className="hint">得意は手入力を優先しています。</p>}
+      ) : <p className="hint">選択した得意を優先しています。</p>}
       <p className="hint">
         {autoFilled
           ? `第一候補「${species}（${form || '通常'}）」を自動入力しました。変更や保留ができます。`
-          : candidates.length ? '読み取りと手入力に基づく候補です。選択しても表示名は変わりません。'
-            : '該当する候補がありません。種族を手入力するか、空欄で保留できます。'}
+          : candidates.length ? '読み取り結果と入力内容に基づく候補です。選択しても表示名は変わりません。'
+            : '該当する候補がありません。種族を一覧から選ぶか、空欄で保留できます。'}
       </p>
       {nameOnly && (
-        <p className="hint">表示名は辞書の種族名と一致しますが、公開マスターには未登録です。この種族なら手入力してください。</p>
+        <p className="hint">表示名は辞書の種族名と一致しますが、公開マスターには未登録です。該当する種族がなければ空欄で保留できます。</p>
       )}
       {visible.some(({ inventoryRank }) => inventoryRank === 'unknown') && (
         <p className="hint">最大所持数を照合できない候補がある場合、同順位の候補は元の順序で表示します。</p>

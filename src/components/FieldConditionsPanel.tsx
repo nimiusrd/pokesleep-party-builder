@@ -1,8 +1,10 @@
+import { BERRY_NAMES, berryForType, typeForBerry } from '../domain/berries.ts'
 import {
   applyFieldMode,
+  applyFieldName,
   FIELD_MODE_LABELS,
+  FIELD_NAMES,
   PARTY_PURPOSE_LABELS,
-  publishedMasterTypes,
 } from '../domain/fieldConditions.ts'
 import { blankToNull } from '../domain/text.ts'
 import type {
@@ -12,8 +14,8 @@ import type {
   PartyPurpose,
   TypeBerryMapping,
 } from '../domain/types.ts'
-
-const TYPE_OPTIONS = publishedMasterTypes()
+import { TYPE_OPTIONS } from '../domain/individualOptions.ts'
+import { SearchSelect } from './SearchSelect.tsx'
 
 function favoriteSlotLabel(slot: FavoriteBerrySlot, index: number, mode: FieldMode | null): string {
   if (mode === 'ex') {
@@ -61,7 +63,8 @@ export function FieldConditionsPanel({
     <section className="field-conditions" aria-labelledby="field-conditions-title">
       <h4 id="field-conditions-title">フィールド条件</h4>
       <p className="hint">
-        フィールド、通常／EX、今週の好物のきのみは手動で指定します。睡眠時間の自動計測や固定の達成時間は使いません。
+        通常モードでは、好物が固定のフィールドを選ぶと3種のきのみが入ります。
+        ワカクサ本島とEXでは今週の好物を選んでください。きのみと対応タイプは、片方を選ぶともう片方が自動で入ります。
       </p>
 
       <label className="stack-label">
@@ -79,21 +82,13 @@ export function FieldConditionsPanel({
         </select>
       </label>
 
-      <label className="stack-label">
-        フィールド
-        <input
-          value={conditions.fieldName ?? ''}
-          onChange={(event) =>
-            onConditionsChange({
-              ...conditions,
-              fieldName: blankToNull(event.target.value),
-            })
-          }
-          autoComplete="off"
-          disabled={disabled}
-        />
-      </label>
-      <p className="hint">フィールド名は手入力です。一覧に無い名前でも保存できます。</p>
+      <SearchSelect
+        label="フィールド"
+        options={FIELD_NAMES}
+        value={conditions.fieldName ?? ''}
+        onChange={(value) => onConditionsChange(applyFieldName(conditions, blankToNull(value)))}
+        disabled={disabled}
+      />
 
       <div className="choice-set" role="radiogroup" aria-label="フィールドのモード">
         <p className="choice-legend">通常／EX</p>
@@ -136,64 +131,54 @@ export function FieldConditionsPanel({
       {conditions.favoriteBerries.map((slot, index) => (
         <div className="favorite-row" key={`${slot.role}-${index}`}>
           <p className="choice-legend">{favoriteSlotLabel(slot, index, conditions.mode)}</p>
-          <label>
-            きのみ
-            <input
-              aria-label={`${favoriteSlotLabel(slot, index, conditions.mode)}の名前`}
-              value={slot.berryName ?? ''}
-              onChange={(event) => updateFavorite(index, { berryName: blankToNull(event.target.value) })}
-              autoComplete="off"
-              disabled={disabled}
-            />
-          </label>
-          <label>
-            対応タイプ
-            <input
-              aria-label={`${favoriteSlotLabel(slot, index, conditions.mode)}の対応タイプ`}
-              list="field-type-options"
-              value={slot.mappedType ?? ''}
-              onChange={(event) => updateFavorite(index, { mappedType: blankToNull(event.target.value) })}
-              autoComplete="off"
-              disabled={disabled}
-            />
-          </label>
+          <SearchSelect
+            label="きのみ"
+            ariaLabel={`${favoriteSlotLabel(slot, index, conditions.mode)}の名前`}
+            options={BERRY_NAMES}
+            value={slot.berryName ?? ''}
+            onChange={(value) => updateFavorite(index, {
+              berryName: blankToNull(value),
+              mappedType: typeForBerry(value),
+            })}
+            disabled={disabled}
+          />
+          <SearchSelect
+            label="対応タイプ"
+            ariaLabel={`${favoriteSlotLabel(slot, index, conditions.mode)}の対応タイプ`}
+            options={TYPE_OPTIONS}
+            value={slot.mappedType ?? ''}
+            onChange={(value) => updateFavorite(index, {
+              mappedType: blankToNull(value),
+              berryName: berryForType(value),
+            })}
+            disabled={disabled}
+          />
         </div>
       ))}
-
-      <datalist id="field-type-options">
-        {TYPE_OPTIONS.map((type) => (
-          <option key={type} value={type} />
-        ))}
-      </datalist>
 
       <section aria-labelledby="type-berry-mapping-title">
         <h5 id="type-berry-mapping-title">タイプときのみの手動補足</h5>
         <p className="hint">
-          公開マスターにはタイプときのみの対応が無いため、必要な対応だけ手動で補足できます。未補足の対応は不明として扱います。
+          好物の対応タイプを指定していない場合も、ここでタイプときのみの組を補足すると編成と照合できます。
         </p>
         {conditions.typeBerryMappings.map((mapping, index) => (
           <div className="favorite-row" key={`mapping-${index}`}>
-            <label>
-              タイプ
-              <input
-                aria-label={`手動補足${index + 1}のタイプ`}
-                list="field-type-options"
-                value={mapping.type}
-                onChange={(event) => updateMapping(index, { type: event.target.value })}
-                autoComplete="off"
-                disabled={disabled}
-              />
-            </label>
-            <label>
-              きのみ
-              <input
-                aria-label={`手動補足${index + 1}のきのみ`}
-                value={mapping.berryName}
-                onChange={(event) => updateMapping(index, { berryName: event.target.value })}
-                autoComplete="off"
-                disabled={disabled}
-              />
-            </label>
+            <SearchSelect
+              label="タイプ"
+              ariaLabel={`手動補足${index + 1}のタイプ`}
+              options={TYPE_OPTIONS}
+              value={mapping.type}
+              onChange={(type) => updateMapping(index, { type, berryName: berryForType(type) ?? '' })}
+              disabled={disabled}
+            />
+            <SearchSelect
+              label="きのみ"
+              ariaLabel={`手動補足${index + 1}のきのみ`}
+              options={BERRY_NAMES}
+              value={mapping.berryName}
+              onChange={(berryName) => updateMapping(index, { berryName, type: typeForBerry(berryName) ?? '' })}
+              disabled={disabled}
+            />
             <button
               type="button"
               className="secondary-button"

@@ -1,10 +1,6 @@
-import { useEffect, useState } from 'react'
+import { SearchSelect } from './SearchSelect.tsx'
 import { useEvaluation } from '../evaluation/EvaluationContext.tsx'
-import {
-  clampTargetLevel,
-  MAX_TARGET_LEVEL,
-  MIN_TARGET_LEVEL,
-} from '../domain/evaluationSettings.ts'
+import { LEVEL_OPTIONS } from '../domain/individualOptions.ts'
 import { INGREDIENTS } from '../ocr/dictionaries.ts'
 import {
   RANK_EMPHASIS_LABELS,
@@ -16,28 +12,6 @@ import {
 export function EvaluationSettingsPanel({ comparing = false }: { comparing?: boolean }) {
   const { settings, setMode, setTargetLevel, setRankRole, setRankEmphasis, setTargetIngredient } =
     useEvaluation()
-  const [targetInput, setTargetInput] = useState(String(settings.targetLevel))
-  const [ingredientInput, setIngredientInput] = useState(settings.targetIngredient ?? '')
-
-  useEffect(() => {
-    setTargetInput(String(settings.targetLevel))
-  }, [settings.targetLevel])
-
-  useEffect(() => {
-    setIngredientInput(settings.targetIngredient ?? '')
-  }, [settings.targetIngredient])
-
-  function commitTargetLevel(raw: string) {
-    const next = clampTargetLevel(Number(raw))
-    setTargetInput(String(next))
-    setTargetLevel(next)
-  }
-
-  function commitTargetIngredient(raw: string) {
-    const next = raw.trim()
-    setIngredientInput(next)
-    setTargetIngredient(next === '' ? null : next)
-  }
 
   return (
     <section className="evaluation-settings" aria-labelledby="evaluation-settings-title">
@@ -65,18 +39,15 @@ export function EvaluationSettingsPanel({ comparing = false }: { comparing?: boo
           現在
         </label>
       </div>
-      <label className="stack-label">
-        目標Lv
-        <input
-          type="number"
-          min={MIN_TARGET_LEVEL}
-          max={MAX_TARGET_LEVEL}
-          value={targetInput}
-          onChange={(event) => setTargetInput(event.target.value)}
-          onBlur={(event) => commitTargetLevel(event.target.value)}
-          disabled={settings.mode === 'current'}
-        />
-      </label>
+      <SearchSelect
+        label="目標Lv"
+        numeric
+        clearable={false}
+        options={LEVEL_OPTIONS}
+        value={String(settings.targetLevel)}
+        onChange={(level) => setTargetLevel(Number(level))}
+        disabled={settings.mode === 'current'}
+      />
       {settings.mode === 'current' ? (
         <p className="hint">現在の姿とLvで見ています。育成後に戻すときは「育成後」を選んでください。</p>
       ) : (
@@ -145,21 +116,12 @@ export function EvaluationSettingsPanel({ comparing = false }: { comparing?: boo
         </label>
       </div>
 
-      <label className="stack-label">
-        目的の食材
-        <input
-          list="rank-ingredient-options"
-          value={ingredientInput}
-          onChange={(event) => setIngredientInput(event.target.value)}
-          onBlur={(event) => commitTargetIngredient(event.target.value)}
-          autoComplete="off"
-        />
-      </label>
-      <datalist id="rank-ingredient-options">
-        {INGREDIENTS.map((name) => (
-          <option key={name} value={name} />
-        ))}
-      </datalist>
+      <SearchSelect
+        label="目的の食材"
+        options={INGREDIENTS}
+        value={settings.targetIngredient ?? ''}
+        onChange={(name) => setTargetIngredient(name || null)}
+      />
       <p className="hint">
         空欄なら解放済みの一致点が最大の食材を仮選択します。同点なら早い枠を優先します。
         {comparing ? '比較では起点の仮選択を全員に適用します。起点を外した場合や食材が不明な場合は、ほかの候補を使います。' : ''}

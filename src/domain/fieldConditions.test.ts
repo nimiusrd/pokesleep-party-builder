@@ -3,6 +3,9 @@ import { evaluateIndividual, evaluatedAsIndividual } from './evaluation.ts'
 import { DEFAULT_EVALUATION_SETTINGS } from './evaluationSettings.ts'
 import {
   applyFieldMode,
+  applyFieldName,
+  emptyFieldConditions,
+  favoriteSlotsForMode,
   matchPartyFieldConditions,
   normalizeFieldConditions,
 } from './fieldConditions.ts'
@@ -24,6 +27,62 @@ function member(
 }
 
 describe('field conditions', () => {
+  it.each([
+    ['シアンの砂浜', ['オレンのみ', 'みず'], ['モモンのみ', 'フェアリー'], ['シーヤのみ', 'ひこう']],
+    ['トープ洞窟', ['ヒメリのみ', 'ほのお'], ['フィラのみ', 'じめん'], ['オボンのみ', 'いわ']],
+    ['ウノハナ雪原', ['チーゴのみ', 'こおり'], ['キーのみ', 'ノーマル'], ['ウイのみ', 'あく']],
+    ['ラピスラズリ湖畔', ['ドリのみ', 'くさ'], ['マゴのみ', 'エスパー'], ['クラボのみ', 'かくとう']],
+    ['ゴールド旧発電所', ['ウブのみ', 'でんき'], ['ブリーのみ', 'ゴースト'], ['ベリブのみ', 'はがね']],
+    ['アンバー渓谷', ['カゴのみ', 'どく'], ['ラムのみ', 'むし'], ['ヤチェのみ', 'ドラゴン']],
+  ] as const)('fills normal favorites and their types on selecting %s', (fieldName, ...pairs) => {
+    const conditions = applyFieldName(emptyFieldConditions(), fieldName)
+    expect(conditions.mode).toBe('normal')
+    expect(conditions.fieldName).toBe(fieldName)
+    expect(conditions.favoriteBerries).toEqual(
+      pairs.map(([berryName, mappedType]) => ({ role: 'favorite', berryName, mappedType })),
+    )
+  })
+
+  it('replaces fixed pairs and removes them when switching to random favorites or clearing the field', () => {
+    const empty = emptyFieldConditions()
+    expect(applyFieldName(empty, 'ワカクサ本島')).toEqual({ ...empty, fieldName: 'ワカクサ本島' })
+    const normal = applyFieldMode(empty, 'normal')
+    const beach = applyFieldName(normal, 'シアンの砂浜')
+    const cave = applyFieldName(beach, 'トープ洞窟')
+    expect(cave).toEqual(applyFieldName(empty, 'トープ洞窟'))
+    expect(applyFieldName(cave, 'ワカクサ本島')).toEqual({ ...normal, fieldName: 'ワカクサ本島' })
+    expect(applyFieldName(cave, null)).toEqual(normal)
+    expect(applyFieldMode(beach, null).favoriteBerries).toEqual([])
+
+    const ex = applyFieldMode(beach, 'ex')
+    expect(ex.favoriteBerries).toEqual(favoriteSlotsForMode('ex'))
+    expect(applyFieldName(applyFieldMode(empty, 'ex'), 'シアンの砂浜')).toEqual(ex)
+    expect(applyFieldMode(ex, 'normal')).toEqual(beach)
+  })
+
+  it('keeps manual favorites without a mode when selecting a random field', () => {
+    const conditions = normalizeFieldConditions({
+      favoriteBerries: [{ role: 'favorite', berryName: 'ドリのみ', mappedType: 'くさ' }],
+    })
+    expect(applyFieldName(conditions, 'ワカクサ本島')).toEqual({ ...conditions, fieldName: 'ワカクサ本島' })
+  })
+
+  it('preserves saved overrides and manual mappings when leaving a fixed field', () => {
+    const beach = applyFieldName(emptyFieldConditions(), 'シアンの砂浜')
+    beach.favoriteBerries[1] = { role: 'favorite', berryName: 'ウブのみ', mappedType: 'でんき' }
+    beach.typeBerryMappings.push({ type: 'くさ', berryName: 'ドリのみ' })
+    const restored = normalizeFieldConditions(beach)
+    expect(restored).toEqual(beach)
+    const ex = applyFieldMode(restored, 'ex')
+    expect(ex.favoriteBerries).toEqual([
+      { role: 'main', berryName: null, mappedType: null },
+      { role: 'sub', berryName: 'ウブのみ', mappedType: 'でんき' },
+      { role: 'sub', berryName: null, mappedType: null },
+    ])
+    expect(ex.typeBerryMappings).toEqual(beach.typeBerryMappings)
+    expect(restored).toEqual(beach)
+  })
+
   it('loads old parties without field conditions', () => {
     const party = normalizeParty({
       id: 'legacy-party',

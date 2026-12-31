@@ -1,10 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createEmptyDraft, displayName, displaySpecies, shortId } from '../domain/individual.ts'
-import { changeSpecies, ingredientsForDraft, resolveSpeciesTraits, type SpeciesFields } from '../domain/speciesTraits.ts'
+import {
+  INGREDIENT_COUNTS, LEVEL_OPTIONS, MAIN_SKILL_OPTIONS, MEW_OPTIONS,
+  SKILL_LEVEL_OPTIONS, SPECIALTY_OPTIONS, TYPE_OPTIONS,
+} from '../domain/individualOptions.ts'
+import { ingredientsForDraft, resolveSpeciesTraits, type SpeciesFields } from '../domain/speciesTraits.ts'
 import { blankToNull, numberToInput, parseOptionalNumber, textToInput } from '../domain/text.ts'
 import { SUBSKILL_UNLOCK_LEVELS, type Individual, type IndividualDraft } from '../domain/types.ts'
+import { IngredientSelects } from '../components/IngredientSelects.tsx'
+import { SearchSelect } from '../components/SearchSelect.tsx'
+import { SpeciesSelect } from '../components/SpeciesSelect.tsx'
 import { SpeciesSuggestions } from '../components/SpeciesSuggestions.tsx'
 import { MainSkillInput } from '../components/MainSkillInput.tsx'
+import { INGREDIENTS, NATURES, SUBSKILLS } from '../ocr/dictionaries.ts'
 import { selectedSpecies, suggestSpeciesForms, type SpeciesEvidence } from '../ocr/suggestSpecies.ts'
 import { suggestIngredients } from '../ocr/ingredientDictionary.ts'
 import { rememberIngredientFeature } from '../ocr/featureStore.ts'
@@ -48,11 +56,16 @@ type DetailForm = SpeciesFields & {
 }
 
 function rankedNames(first: string | null, alternatives: string[] = []): string[] {
-  return first ? [first, ...alternatives] : []
+  return first ? [first, ...alternatives].filter((name) => INGREDIENTS.some((item) => item === name)) : []
 }
 
 function detailFormFromExtraction(extraction: DetailExtraction): DetailForm {
   const notes: string[] = []
+  function knownValue(label: string, value: string | null, options: readonly string[]) {
+    if (!value || options.includes(value)) return value
+    notes.push(`${label}の読取「${value}」は候補にありません。必要に応じて選択してください。`)
+    return null
+  }
   const fields: Array<[string, { status: FieldStatus }]> = [
     ['表示名', extraction.nickname], ['Lv', extraction.level], ['SP', extraction.sp],
     ['最大所持数', extraction.observedInventory],
@@ -72,6 +85,8 @@ function detailFormFromExtraction(extraction: DetailExtraction): DetailForm {
       notes.push(`サブスキル${index + 1}の読取「${slot.raw}」を「${slot.value}」の候補にしました。`)
     }
   })
+  const counts = extraction.ingredients.map(({ count }, i) =>
+    knownValue(`食材${i + 1}の個数`, count.value?.toString() ?? null, INGREDIENT_COUNTS))
   return {
     species: '',
     form: '',
@@ -82,7 +97,7 @@ function detailFormFromExtraction(extraction: DetailExtraction): DetailForm {
     ignoreBerryType: false,
     rawBerryCount: extraction.berryCount?.raw,
     berryCount: extraction.berryCount?.status === 'ok' ? numberToInput(extraction.berryCount.value) : '',
-    trustedFirstCount: extraction.ingredients[0].count.status === 'ok',
+    trustedFirstCount: counts[0] != null && extraction.ingredients[0].count.status === 'ok',
     subskillLocks: extraction.subskillLocks,
     ingredientSources: ['unconfirmed', 'unconfirmed', 'unconfirmed'],
     level: extraction.level.value == null ? '' : String(extraction.level.value),
@@ -92,18 +107,15 @@ function detailFormFromExtraction(extraction: DetailExtraction): DetailForm {
     trustedSubskills: extraction.subskills.map((slot) =>
       (slot.status === 'ok' || slot.status === 'corrected') && reviewIfLowScore(slot.score, 'ok') === 'ok'),
     sp: extraction.sp.value == null ? '' : String(extraction.sp.value),
-    nature: extraction.nature.value ?? '',
+    nature: knownValue('性格', extraction.nature.value, NATURES) ?? '',
     ingredientNames: [null, null, null],
-    ingredientCounts: [
-      extraction.ingredients[0].count.value?.toString() ?? null,
-      extraction.ingredients[1].count.value?.toString() ?? null,
-      extraction.ingredients[2].count.value?.toString() ?? null,
-    ],
+    ingredientCounts: [counts[0], counts[1], counts[2]],
     ingredientCandidates: extraction.ingredients.map((slot) => rankedNames(slot.candidate, slot.alternatives)),
     mainSkillLevel: extraction.mainSkillLevel.value == null ? '' : String(extraction.mainSkillLevel.value),
     ocrMainSkillRaw: extraction.mainSkill.raw,
-    ocrMainSkillValue: extraction.mainSkill.value,
-    subskills: extraction.subskills.map((slot) => slot.value ?? ''),
+    ocrMainSkillValue: knownValue('メインスキル', extraction.mainSkill.value, [...MAIN_SKILL_OPTIONS, ...MEW_OPTIONS]),
+    subskills: extraction.subskills.map((slot, index) =>
+      knownValue(`Lv.${SUBSKILL_UNLOCK_LEVELS[index]}のサブスキル`, slot.value, SUBSKILLS) ?? ''),
     action: 'create',
     linkedId: '',
     notes,
@@ -721,7 +733,7 @@ export function ImportPage() {
           ))}
           {dictionaryError && (
             <div className="error-banner" role="alert">
-              <p>{dictionaryError} 食材は手入力できます。</p>
+              <p>{dictionaryError} 食材は一覧から選択できます。</p>
               <button type="button" className="secondary-button" onClick={retryDictionary} disabled={retrying || saving}>
                 {retrying ? '再試行中…' : '食材辞書を再試行'}
               </button>
@@ -737,11 +749,13 @@ export function ImportPage() {
           <p className="hint">表示名の読取原文　{detailForm.rawName ?? '未検出'}</p>
           <fieldset className="stack-form">
             <legend>きのみからの推定</legend>
-            <label>
-              きのみの表示個数
-              <input inputMode="numeric" value={detailForm.berryCount}
-                onChange={(event) => editEvidence({ berryCount: event.target.value })} />
-            </label>
+            <SearchSelect
+              label="きのみの表示個数"
+              numeric
+              options={['1', '2', '3']}
+              value={detailForm.berryCount}
+              onChange={(berryCount) => editEvidence({ berryCount })}
+            />
             {detailForm.rawBerryCount && <p className="hint">個数の読取原文　{detailForm.rawBerryCount}</p>}
             {detailForm.berry?.type && detailForm.type === undefined && (
               <button type="button" className="secondary-button"
@@ -751,11 +765,11 @@ export function ImportPage() {
             )}
             {detailForm.type !== undefined && (
               <button type="button" className="secondary-button"
-                onClick={() => editEvidence({ type: undefined, ignoreBerryType: false })}>タイプの手入力を解除</button>
+                onClick={() => editEvidence({ type: undefined, ignoreBerryType: false })}>タイプの推定に戻す</button>
             )}
             {detailForm.specialty !== undefined && (
               <button type="button" className="secondary-button"
-                onClick={() => editEvidence({ specialty: undefined })}>得意の手入力を解除</button>
+                onClick={() => editEvidence({ specialty: undefined })}>得意の推定に戻す</button>
             )}
           </fieldset>
           <SpeciesSuggestions
@@ -767,34 +781,18 @@ export function ImportPage() {
             onSelect={(species, form) => setDetailForm({ ...detailForm, species, form, speciesEdited: true })}
           />
           <div className="field-grid">
-            <label>
-              種族
-              <input
-                value={detailForm.species}
-                onChange={(event) => setDetailForm({
-                  ...detailForm,
-                  ...changeSpecies(detailForm, event.target.value),
-                  speciesEdited: true,
-                })}
-              />
-            </label>
-            {traits.showForm && (
-              <label>
-                フォルム
-                <input
-                  value={detailForm.form}
-                  onChange={(event) => setDetailForm({ ...detailForm, form: event.target.value, speciesEdited: true })}
-                />
-              </label>
-            )}
-            <label>
-              Lv
-              <input
-                inputMode="decimal"
-                value={detailForm.level}
-                onChange={(event) => editEvidence({ level: event.target.value, trustedLevel: true })}
-              />
-            </label>
+            <SpeciesSelect
+              fields={detailForm}
+              traits={traits}
+              onChange={(changes) => setDetailForm({ ...detailForm, ...changes, speciesEdited: true })}
+            />
+            <SearchSelect
+              label="Lv"
+              numeric
+              options={LEVEL_OPTIONS}
+              value={detailForm.level}
+              onChange={(level) => editEvidence({ level, trustedLevel: true })}
+            />
             <label>
               SP
               <input
@@ -803,27 +801,24 @@ export function ImportPage() {
                 onChange={(event) => setDetailForm({ ...detailForm, sp: event.target.value })}
               />
             </label>
-            <label>
-              タイプ
-              <input
-                value={traits.type}
-                onChange={(event) => editEvidence({ type: event.target.value })}
-              />
-            </label>
-            <label>
-              得意
-              <input
-                value={traits.specialty}
-                onChange={(event) => editEvidence({ specialty: event.target.value })}
-              />
-            </label>
-            <label>
-              性格
-              <input
-                value={detailForm.nature}
-                onChange={(event) => setDetailForm({ ...detailForm, nature: event.target.value })}
-              />
-            </label>
+            <SearchSelect
+              label="タイプ"
+              options={TYPE_OPTIONS}
+              value={traits.type}
+              onChange={(type) => editEvidence({ type })}
+            />
+            <SearchSelect
+              label="得意"
+              options={SPECIALTY_OPTIONS}
+              value={traits.specialty}
+              onChange={(specialty) => editEvidence({ specialty })}
+            />
+            <SearchSelect
+              label="性格"
+              options={NATURES}
+              value={detailForm.nature}
+              onChange={(nature) => setDetailForm({ ...detailForm, nature })}
+            />
           </div>
           <fieldset>
             <legend>最大所持数の照合（種族の推定用）</legend>
@@ -857,7 +852,8 @@ export function ImportPage() {
           </fieldset>
           <fieldset>
             <legend>食材</legend>
-            {traits.ingredientSlots.map(({ name, count, imageCandidate: candidate, matching, filledPair }, index) => {
+            {traits.ingredientSlots.map((ingredient, index) => {
+              const { name, count, imageCandidate: candidate, matching, filledPair } = ingredient
               const source = detailForm.ingredientSources[index]
               const slot = selected?.slots[index]
               const options = slot?.known ?? []
@@ -869,25 +865,16 @@ export function ImportPage() {
               else if (name.trim()) hint = '確認済み'
               return (
                 <div className="ingredient-row" key={`import-ingredient-${index + 1}`}>
-                  <label>
-                    食材{index + 1}
-                    <input
-                      value={name}
-                      onChange={(event) => setIngredient(index, event.target.value, 'manual')}
-                    />
-                  </label>
-                  <label>
-                    個数
-                    <input
-                      inputMode="decimal"
-                      value={count}
-                      onChange={(event) => {
-                        const next = [...detailForm.ingredientCounts] as DetailForm['ingredientCounts']
-                        next[index] = event.target.value
-                        editEvidence({ ingredientCounts: next, trustedFirstCount: index === 0 || detailForm.trustedFirstCount })
-                      }}
-                    />
-                  </label>
+                  <IngredientSelects
+                    index={index}
+                    slot={ingredient}
+                    onNameChange={(value) => setIngredient(index, value, 'manual')}
+                    onCountChange={(value) => {
+                      const next = [...detailForm.ingredientCounts] as DetailForm['ingredientCounts']
+                      next[index] = value
+                      editEvidence({ ingredientCounts: next, trustedFirstCount: index === 0 || detailForm.trustedFirstCount })
+                    }}
+                  />
                   <p className="hint">
                     {hint}
                     {candidate && source !== 'unconfirmed' && `　画像候補「${candidate}」`}
@@ -938,31 +925,30 @@ export function ImportPage() {
                 候補「{suggestedSkill}」を使う
               </button>
             )}
-            <label>
-              メインスキルLv
-              <input
-                inputMode="decimal"
-                value={detailForm.mainSkillLevel}
-                onChange={(event) => setDetailForm({ ...detailForm, mainSkillLevel: event.target.value })}
-              />
-            </label>
+            <SearchSelect
+              label="メインスキルLv"
+              numeric
+              options={SKILL_LEVEL_OPTIONS}
+              value={detailForm.mainSkillLevel}
+              onChange={(mainSkillLevel) => setDetailForm({ ...detailForm, mainSkillLevel })}
+            />
           </div>
           <fieldset>
             <legend>サブスキル</legend>
             {detailForm.subskills.map((name, index) => (
-              <label key={`import-subskill-${index + 1}`}>
-                Lv.{SUBSKILL_UNLOCK_LEVELS[index]}
-                <input
-                  value={name}
-                  onChange={(event) => {
-                    const next = [...detailForm.subskills]
-                    next[index] = event.target.value
-                    const trustedSubskills = [...detailForm.trustedSubskills]
-                    trustedSubskills[index] = true
-                    editEvidence({ subskills: next, trustedSubskills })
-                  }}
-                />
-              </label>
+              <SearchSelect
+                key={SUBSKILL_UNLOCK_LEVELS[index]}
+                label={`Lv.${SUBSKILL_UNLOCK_LEVELS[index]}`}
+                options={SUBSKILLS}
+                value={name}
+                onChange={(value) => {
+                  const next = [...detailForm.subskills]
+                  next[index] = value
+                  const trustedSubskills = [...detailForm.trustedSubskills]
+                  trustedSubskills[index] = true
+                  editEvidence({ subskills: next, trustedSubskills })
+                }}
+              />
             ))}
           </fieldset>
           <label>

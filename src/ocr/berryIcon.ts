@@ -1,14 +1,7 @@
+import { BERRY_NAMES, BERRY_TYPES } from '../domain/berries.ts'
 import { boxCenter } from './geometry.ts'
 import type { OcrBox, PixelBuffer } from './types.ts'
 
-// #59 の配信辞書と #58 の対応記録。フィールドの手動設定とは独立。
-const types = new Map([
-  ['キーのみ', 'ノーマル'], ['ヒメリのみ', 'ほのお'], ['オレンのみ', 'みず'], ['ウブのみ', 'でんき'],
-  ['ドリのみ', 'くさ'], ['チーゴのみ', 'こおり'], ['クラボのみ', 'かくとう'], ['カゴのみ', 'どく'],
-  ['フィラのみ', 'じめん'], ['シーヤのみ', 'ひこう'], ['マゴのみ', 'エスパー'], ['ラムのみ', 'むし'],
-  ['オボンのみ', 'いわ'], ['ブリーのみ', 'ゴースト'], ['ヤチェのみ', 'ドラゴン'],
-  ['ウイのみ', 'あく'], ['ベリブのみ', 'はがね'], ['モモンのみ', 'フェアリー'],
-])
 const variants = ['full', 'top20', 'top40', 'top60', 'top80', 'bottom20', 'bottom40', 'bottom60', 'bottom80']
 const format = {
   version: 1, feature: 'rgb-hist-216', binsPerChannel: 6, minChannelRange: 50, normalization: 'sqrt-l2',
@@ -32,8 +25,8 @@ export function parseBerryDictionary(value: unknown): Sample[] {
       !Array.isArray(data.variants) || JSON.stringify(data.variants) !== JSON.stringify(variants) ||
       Object.keys(data).length !== Object.keys(format).length + 2) throw new Error('きのみ辞書の形式が不正です。')
   const entries = data.berries as Record<string, { type: string; vectors: number[][] }>
-  if (!entries || Object.keys(entries).length !== types.size) throw new Error('きのみ辞書の収録数が不正です。')
-  return Array.from(types, ([name, type]) => {
+  if (!entries || Object.keys(entries).length !== BERRY_NAMES.length) throw new Error('きのみ辞書の収録数が不正です。')
+  return Object.entries(BERRY_TYPES).map(([name, type]) => {
     const item = entries[name]
     if (item?.type !== type || Object.keys(item).length !== 2 ||
         !Array.isArray(item.vectors) || item.vectors.length !== variants.length) {

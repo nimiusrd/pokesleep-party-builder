@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { EvaluationSettingsPanel } from '../components/EvaluationSettingsPanel.tsx'
 import { FieldConditionsPanel } from '../components/FieldConditionsPanel.tsx'
+import { SearchSelect } from '../components/SearchSelect.tsx'
+import { SPECIALTY_OPTIONS, TYPE_OPTIONS } from '../domain/individualOptions.ts'
 import { FieldMatchSummary } from '../components/FieldMatchSummary.tsx'
 import {
   evaluateRoster,
@@ -375,7 +377,7 @@ export function PartyPage() {
     <section className="panel">
       <h2>編成</h2>
       <p>
-        手持ちから5枠を選び、名前を付けて保存します。追加・交代・並べ替え・解除はボタンで操作できます。表示は評価画面と同じ育成後の仮定を使います。フィールド、通常／EX、今週の好物のきのみは編成ごとに手動指定できます。
+        手持ちから5枠を選び、名前を付けて保存します。追加・交代・並べ替え・解除はボタンで操作できます。表示は評価画面と同じ育成後の仮定を使います。フィールド、通常／EX、今週の好物のきのみは編成ごとに保存できます。
       </p>
       <EvaluationSettingsPanel />
 
@@ -573,26 +575,20 @@ export function PartyPage() {
                     disabled={saving}
                   />
                 </label>
-                <label>
-                  タイプで絞り込み
-                  <input
-                    value={filter.type}
-                    onChange={(event) => setFilter((current) => ({ ...current, type: event.target.value }))}
-                    autoComplete="off"
-                    disabled={saving}
-                  />
-                </label>
-                <label>
-                  得意で絞り込み
-                  <input
-                    value={filter.specialty}
-                    onChange={(event) =>
-                      setFilter((current) => ({ ...current, specialty: event.target.value }))
-                    }
-                    autoComplete="off"
-                    disabled={saving}
-                  />
-                </label>
+                <SearchSelect
+                  label="タイプで絞り込み"
+                  options={TYPE_OPTIONS}
+                  value={filter.type}
+                  onChange={(type) => setFilter((current) => ({ ...current, type }))}
+                  disabled={saving}
+                />
+                <SearchSelect
+                  label="得意で絞り込み"
+                  options={SPECIALTY_OPTIONS}
+                  value={filter.specialty}
+                  onChange={(specialty) => setFilter((current) => ({ ...current, specialty }))}
+                  disabled={saving}
+                />
               </div>
 
               {actionError ? (

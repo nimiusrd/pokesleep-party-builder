@@ -200,6 +200,7 @@ a {
 .field-grid input,
 .field-grid select,
 .stack-label input,
+.search-control input,
 .file-field input {
   width: 100%;
   min-height: 44px;
@@ -310,17 +311,128 @@ a {
 }
 
 .stack-form fieldset {
+  min-width: 0;
   margin: 0;
   padding: 12px;
   border: 1px solid #eadfcd;
   border-radius: 12px;
 }
 
+.search-select,
+.search-control {
+  min-width: 0;
+}
+
+.search-select {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+}
+
+.search-select > label {
+  font-size: 0.92rem;
+}
+
+.stack-form fieldset > .search-select + .search-select {
+  margin-top: 8px;
+}
+
+.evaluation-settings > .search-select,
+.field-conditions > .search-select {
+  margin-bottom: 12px;
+}
+
+.search-control {
+  position: relative;
+}
+
+.search-control::after {
+  content: "";
+  position: absolute;
+  top: 16px;
+  right: 15px;
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid #1f4d3a;
+  border-bottom: 2px solid #1f4d3a;
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+
+.search-control input {
+  padding-right: 36px;
+  font-size: 1rem;
+  text-overflow: ellipsis;
+}
+
+.search-control input:focus {
+  outline: 2px solid #1f4d3a;
+}
+
+.search-options {
+  position: absolute;
+  z-index: 2;
+  inset: calc(100% + 5px) 0 auto;
+  max-height: min(15rem, 38dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid #c9c1b2;
+  border-radius: 10px;
+  background: white;
+  box-shadow: 0 4px 16px rgb(29 36 31 / 16%);
+}
+
+.search-options.opens-up {
+  inset: auto 0 calc(100% + 5px);
+}
+
+.search-options > div {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 10px;
+  overflow-wrap: anywhere;
+}
+
+.search-options [role="option"] {
+  cursor: pointer;
+}
+
+.search-options [aria-selected="true"] {
+  background: #e8f1e9;
+  font-weight: 700;
+}
+
+.search-options [role="option"]:hover,
+.search-options .is-active {
+  color: #fff;
+  background: #1f4d3a;
+}
+
 .ingredient-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 88px;
+  grid-template-columns: minmax(0, 1fr) clamp(72px, 20vw, 96px);
   gap: 8px;
   margin-bottom: 8px;
+}
+
+.ingredient-row .search-control input {
+  padding-right: 28px;
+}
+
+.ingredient-row .search-control::after {
+  right: 11px;
+}
+
+.ingredient-row .search-select:last-of-type .search-options {
+  left: auto;
+  min-width: 7rem;
+}
+
+@media (max-width: 351px) {
+  .ingredient-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .ingredient-row .secondary-button,
