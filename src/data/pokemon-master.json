@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "asOf": "2026-12-31",
-  "source": "提供者がゲーム画面で目視確認した記録",
+  "source": "ゲーム上で確認できる情報を整理した原本4表",
   "verification": {
     "defaultStatus": "unverified",
     "sources": {
@@ -279,18 +279,33 @@
       ]
     },
     {
-      "id": "0025-halloween",
+      "id": "0025-halloween-orange",
       "dexNo": 25,
       "species": "ピカチュウ",
-      "form": "ハロウィン",
+      "form": "ハロウィン・オレンジ",
       "type": "でんき",
       "specialty": "きのみ",
       "mainSkill": "エナジーチャージS",
-      "verifiedBy": {"species":["manual-2026-12-31"],"type":["manual-2026-12-31"],"specialty":["manual-2026-12-31"],"form":["manual-2026-12-31"],"mainSkill":["screen-2026-12-30"]},
+      "verifiedBy": {"species":[],"type":[],"specialty":[],"form":[],"mainSkill":[]},
       "ingredientSlots": [
-        {"unlockLevel":1,"candidates":[{"name":"とくせんリンゴ","count":1,"verifiedBy":["manual-2026-12-31"]}]},
-        {"unlockLevel":30,"candidates":[{"name":"とくせんリンゴ","count":2,"verifiedBy":["manual-2026-12-31"]},{"name":"あったかジンジャー","count":2,"verifiedBy":["manual-2026-12-31"]}]},
-        {"unlockLevel":60,"candidates":[{"name":"とくせんリンゴ","count":4,"verifiedBy":["manual-2026-12-31"]},{"name":"あったかジンジャー","count":3,"verifiedBy":["manual-2026-12-31"]},{"name":"とくせんエッグ","count":3,"verifiedBy":["manual-2026-12-31"]}]}
+        {"unlockLevel":1,"candidates":[{"name":"とくせんリンゴ","count":1,"verifiedBy":[]}]},
+        {"unlockLevel":30,"candidates":[{"name":"とくせんリンゴ","count":2,"verifiedBy":[]},{"name":"あったかジンジャー","count":2,"verifiedBy":[]}]},
+        {"unlockLevel":60,"candidates":[{"name":"とくせんリンゴ","count":4,"verifiedBy":[]},{"name":"あったかジンジャー","count":3,"verifiedBy":[]},{"name":"とくせんエッグ","count":3,"verifiedBy":[]}]}
+      ]
+    },
+    {
+      "id": "0025-halloween-purple",
+      "dexNo": 25,
+      "species": "ピカチュウ",
+      "form": "ハロウィン・パープル",
+      "type": "でんき",
+      "specialty": "きのみ",
+      "mainSkill": "エナジーチャージS",
+      "verifiedBy": {"species":[],"type":[],"specialty":[],"form":[],"mainSkill":[]},
+      "ingredientSlots": [
+        {"unlockLevel":1,"candidates":[{"name":"とくせんリンゴ","count":1,"verifiedBy":[]}]},
+        {"unlockLevel":30,"candidates":[{"name":"とくせんリンゴ","count":2,"verifiedBy":[]},{"name":"あったかジンジャー","count":2,"verifiedBy":[]}]},
+        {"unlockLevel":60,"candidates":[{"name":"とくせんリンゴ","count":4,"verifiedBy":[]},{"name":"あったかジンジャー","count":3,"verifiedBy":[]},{"name":"とくせんエッグ","count":3,"verifiedBy":[]}]}
       ]
     },
     {
@@ -1059,18 +1074,33 @@
       ]
     },
     {
-      "id": "0133-halloween",
+      "id": "0133-halloween-orange",
       "dexNo": 133,
       "species": "イーブイ",
-      "form": "ハロウィン",
+      "form": "ハロウィン・オレンジ",
       "type": "ノーマル",
       "specialty": "スキル",
       "mainSkill": "食材ゲットS",
-      "verifiedBy": {"species":["manual-2026-12-31"],"type":["manual-2026-12-31"],"specialty":["manual-2026-12-31"],"form":["manual-2026-12-31"],"mainSkill":["screen-2026-12-30"]},
+      "verifiedBy": {"species":[],"type":[],"specialty":[],"form":[],"mainSkill":[]},
       "ingredientSlots": [
-        {"unlockLevel":1,"candidates":[{"name":"ずっしりカボチャ","count":1,"verifiedBy":["manual-2026-12-31"]}]},
-        {"unlockLevel":30,"candidates":[{"name":"ずっしりカボチャ","count":2,"verifiedBy":["manual-2026-12-31"]},{"name":"リラックスカカオ","count":4,"verifiedBy":["manual-2026-12-31"]}]},
-        {"unlockLevel":60,"candidates":[{"name":"ずっしりカボチャ","count":4,"verifiedBy":["manual-2026-12-31"]},{"name":"リラックスカカオ","count":6,"verifiedBy":["manual-2026-12-31"]},{"name":"モーモーミルク","count":9,"verifiedBy":["manual-2026-12-31"]}]}
+        {"unlockLevel":1,"candidates":[{"name":"ずっしりカボチャ","count":1,"verifiedBy":[]}]},
+        {"unlockLevel":30,"candidates":[{"name":"ずっしりカボチャ","count":2,"verifiedBy":[]},{"name":"リラックスカカオ","count":4,"verifiedBy":[]}]},
+        {"unlockLevel":60,"candidates":[{"name":"ずっしりカボチャ","count":4,"verifiedBy":[]},{"name":"リラックスカカオ","count":6,"verifiedBy":[]},{"name":"モーモーミルク","count":9,"verifiedBy":[]}]}
+      ]
+    },
+    {
+      "id": "0133-halloween-purple",
+      "dexNo": 133,
+      "species": "イーブイ",
+      "form": "ハロウィン・パープル",
+      "type": "ノーマル",
+      "specialty": "スキル",
+      "mainSkill": "食材ゲットS",
+      "verifiedBy": {"species":[],"type":[],"specialty":[],"form":[],"mainSkill":[]},
+      "ingredientSlots": [
+        {"unlockLevel":1,"candidates":[{"name":"ずっしりカボチャ","count":1,"verifiedBy":[]}]},
+        {"unlockLevel":30,"candidates":[{"name":"ずっしりカボチャ","count":2,"verifiedBy":[]},{"name":"リラックスカカオ","count":4,"verifiedBy":[]}]},
+        {"unlockLevel":60,"candidates":[{"name":"ずっしりカボチャ","count":4,"verifiedBy":[]},{"name":"リラックスカカオ","count":6,"verifiedBy":[]},{"name":"モーモーミルク","count":9,"verifiedBy":[]}]}
       ]
     },
     {
@@ -3219,33 +3249,123 @@
       ]
     },
     {
-      "id": "0710",
+      "id": "0710-small",
       "dexNo": 710,
       "species": "バケッチャ",
-      "form": null,
+      "form": "こだましゅ",
       "type": "ゴースト",
       "specialty": "食材",
       "mainSkill": "エナジーチャージS",
-      "verifiedBy": {"species":["manual-2026-12-31"],"type":["manual-2026-12-31"],"specialty":["manual-2026-12-31"],"mainSkill":["screen-2026-12-30"]},
+      "verifiedBy": {"species":[],"type":[],"specialty":[],"form":[],"mainSkill":[]},
       "ingredientSlots": [
-        {"unlockLevel":1,"candidates":[{"name":"ずっしりカボチャ","count":2,"verifiedBy":["manual-2026-12-31"]}]},
-        {"unlockLevel":30,"candidates":[{"name":"ずっしりカボチャ","count":5,"verifiedBy":["manual-2026-12-31"]},{"name":"ワカクサ大豆","count":11,"verifiedBy":["manual-2026-12-31"]}]},
-        {"unlockLevel":60,"candidates":[{"name":"ずっしりカボチャ","count":7,"verifiedBy":["manual-2026-12-31"]},{"name":"ワカクサ大豆","count":18,"verifiedBy":["manual-2026-12-31"]},{"name":"ほっこりポテト","count":15,"verifiedBy":["manual-2026-12-31"]}]}
+        {"unlockLevel":1,"candidates":[{"name":"ずっしりカボチャ","count":2,"verifiedBy":[]}]},
+        {"unlockLevel":30,"candidates":[{"name":"ずっしりカボチャ","count":5,"verifiedBy":[]},{"name":"ワカクサ大豆","count":11,"verifiedBy":[]}]},
+        {"unlockLevel":60,"candidates":[{"name":"ずっしりカボチャ","count":7,"verifiedBy":[]},{"name":"ワカクサ大豆","count":18,"verifiedBy":[]},{"name":"ほっこりポテト","count":15,"verifiedBy":[]}]}
       ]
     },
     {
-      "id": "0711",
-      "dexNo": 711,
-      "species": "パンプジン",
-      "form": null,
+      "id": "0710-medium",
+      "dexNo": 710,
+      "species": "バケッチャ",
+      "form": "ちゅうだましゅ",
       "type": "ゴースト",
       "specialty": "食材",
       "mainSkill": "エナジーチャージS",
-      "verifiedBy": {"species":["manual-2026-12-31"],"type":["manual-2026-12-31"],"specialty":["manual-2026-12-31"],"mainSkill":["screen-2026-12-30"]},
+      "verifiedBy": {"species":[],"type":[],"specialty":[],"form":[],"mainSkill":[]},
       "ingredientSlots": [
-        {"unlockLevel":1,"candidates":[{"name":"ずっしりカボチャ","count":2,"verifiedBy":["manual-2026-12-31"]}]},
-        {"unlockLevel":30,"candidates":[{"name":"ずっしりカボチャ","count":5,"verifiedBy":["manual-2026-12-31"]},{"name":"ワカクサ大豆","count":11,"verifiedBy":["manual-2026-12-31"]}]},
-        {"unlockLevel":60,"candidates":[{"name":"ずっしりカボチャ","count":7,"verifiedBy":["manual-2026-12-31"]},{"name":"ワカクサ大豆","count":18,"verifiedBy":["manual-2026-12-31"]},{"name":"ほっこりポテト","count":15,"verifiedBy":["manual-2026-12-31"]}]}
+        {"unlockLevel":1,"candidates":[{"name":"ずっしりカボチャ","count":2,"verifiedBy":[]}]},
+        {"unlockLevel":30,"candidates":[{"name":"ずっしりカボチャ","count":5,"verifiedBy":[]},{"name":"ワカクサ大豆","count":11,"verifiedBy":[]}]},
+        {"unlockLevel":60,"candidates":[{"name":"ずっしりカボチャ","count":7,"verifiedBy":[]},{"name":"ワカクサ大豆","count":18,"verifiedBy":[]},{"name":"ほっこりポテト","count":15,"verifiedBy":[]}]}
+      ]
+    },
+    {
+      "id": "0710-large",
+      "dexNo": 710,
+      "species": "バケッチャ",
+      "form": "おおだましゅ",
+      "type": "ゴースト",
+      "specialty": "食材",
+      "mainSkill": "エナジーチャージS",
+      "verifiedBy": {"species":[],"type":[],"specialty":[],"form":[],"mainSkill":[]},
+      "ingredientSlots": [
+        {"unlockLevel":1,"candidates":[{"name":"ずっしりカボチャ","count":2,"verifiedBy":[]}]},
+        {"unlockLevel":30,"candidates":[{"name":"ずっしりカボチャ","count":5,"verifiedBy":[]},{"name":"ワカクサ大豆","count":11,"verifiedBy":[]}]},
+        {"unlockLevel":60,"candidates":[{"name":"ずっしりカボチャ","count":7,"verifiedBy":[]},{"name":"ワカクサ大豆","count":18,"verifiedBy":[]},{"name":"ほっこりポテト","count":15,"verifiedBy":[]}]}
+      ]
+    },
+    {
+      "id": "0710-jumbo",
+      "dexNo": 710,
+      "species": "バケッチャ",
+      "form": "ギガだましゅ",
+      "type": "ゴースト",
+      "specialty": "食材",
+      "mainSkill": "エナジーチャージS",
+      "verifiedBy": {"species":[],"type":[],"specialty":[],"form":[],"mainSkill":[]},
+      "ingredientSlots": [
+        {"unlockLevel":1,"candidates":[{"name":"ずっしりカボチャ","count":2,"verifiedBy":[]}]},
+        {"unlockLevel":30,"candidates":[{"name":"ずっしりカボチャ","count":5,"verifiedBy":[]},{"name":"ワカクサ大豆","count":11,"verifiedBy":[]}]},
+        {"unlockLevel":60,"candidates":[{"name":"ずっしりカボチャ","count":7,"verifiedBy":[]},{"name":"ワカクサ大豆","count":18,"verifiedBy":[]},{"name":"ほっこりポテト","count":15,"verifiedBy":[]}]}
+      ]
+    },
+    {
+      "id": "0711-small",
+      "dexNo": 711,
+      "species": "パンプジン",
+      "form": "こだましゅ",
+      "type": "ゴースト",
+      "specialty": "食材",
+      "mainSkill": "エナジーチャージS",
+      "verifiedBy": {"species":[],"type":[],"specialty":[],"form":[],"mainSkill":[]},
+      "ingredientSlots": [
+        {"unlockLevel":1,"candidates":[{"name":"ずっしりカボチャ","count":2,"verifiedBy":[]}]},
+        {"unlockLevel":30,"candidates":[{"name":"ずっしりカボチャ","count":5,"verifiedBy":[]},{"name":"ワカクサ大豆","count":11,"verifiedBy":[]}]},
+        {"unlockLevel":60,"candidates":[{"name":"ずっしりカボチャ","count":7,"verifiedBy":[]},{"name":"ワカクサ大豆","count":18,"verifiedBy":[]},{"name":"ほっこりポテト","count":15,"verifiedBy":[]}]}
+      ]
+    },
+    {
+      "id": "0711-medium",
+      "dexNo": 711,
+      "species": "パンプジン",
+      "form": "ちゅうだましゅ",
+      "type": "ゴースト",
+      "specialty": "食材",
+      "mainSkill": "エナジーチャージS",
+      "verifiedBy": {"species":[],"type":[],"specialty":[],"form":[],"mainSkill":[]},
+      "ingredientSlots": [
+        {"unlockLevel":1,"candidates":[{"name":"ずっしりカボチャ","count":2,"verifiedBy":[]}]},
+        {"unlockLevel":30,"candidates":[{"name":"ずっしりカボチャ","count":5,"verifiedBy":[]},{"name":"ワカクサ大豆","count":11,"verifiedBy":[]}]},
+        {"unlockLevel":60,"candidates":[{"name":"ずっしりカボチャ","count":7,"verifiedBy":[]},{"name":"ワカクサ大豆","count":18,"verifiedBy":[]},{"name":"ほっこりポテト","count":15,"verifiedBy":[]}]}
+      ]
+    },
+    {
+      "id": "0711-large",
+      "dexNo": 711,
+      "species": "パンプジン",
+      "form": "おおだましゅ",
+      "type": "ゴースト",
+      "specialty": "食材",
+      "mainSkill": "エナジーチャージS",
+      "verifiedBy": {"species":[],"type":[],"specialty":[],"form":[],"mainSkill":[]},
+      "ingredientSlots": [
+        {"unlockLevel":1,"candidates":[{"name":"ずっしりカボチャ","count":2,"verifiedBy":[]}]},
+        {"unlockLevel":30,"candidates":[{"name":"ずっしりカボチャ","count":5,"verifiedBy":[]},{"name":"ワカクサ大豆","count":11,"verifiedBy":[]}]},
+        {"unlockLevel":60,"candidates":[{"name":"ずっしりカボチャ","count":7,"verifiedBy":[]},{"name":"ワカクサ大豆","count":18,"verifiedBy":[]},{"name":"ほっこりポテト","count":15,"verifiedBy":[]}]}
+      ]
+    },
+    {
+      "id": "0711-jumbo",
+      "dexNo": 711,
+      "species": "パンプジン",
+      "form": "ギガだましゅ",
+      "type": "ゴースト",
+      "specialty": "食材",
+      "mainSkill": "エナジーチャージS",
+      "verifiedBy": {"species":[],"type":[],"specialty":[],"form":[],"mainSkill":[]},
+      "ingredientSlots": [
+        {"unlockLevel":1,"candidates":[{"name":"ずっしりカボチャ","count":2,"verifiedBy":[]}]},
+        {"unlockLevel":30,"candidates":[{"name":"ずっしりカボチャ","count":5,"verifiedBy":[]},{"name":"ワカクサ大豆","count":11,"verifiedBy":[]}]},
+        {"unlockLevel":60,"candidates":[{"name":"ずっしりカボチャ","count":7,"verifiedBy":[]},{"name":"ワカクサ大豆","count":18,"verifiedBy":[]},{"name":"ほっこりポテト","count":15,"verifiedBy":[]}]}
       ]
     },
     {

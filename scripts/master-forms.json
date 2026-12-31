@@ -1,6 +1,12 @@
 {
   "ホリデー": "holiday",
   "ハロウィン": "halloween",
+  "ハロウィン・オレンジ": "halloween-orange",
+  "ハロウィン・パープル": "halloween-purple",
+  "こだましゅ": "small",
+  "ちゅうだましゅ": "medium",
+  "おおだましゅ": "large",
+  "ギガだましゅ": "jumbo",
   "アローラ": "alola",
   "パルデア": "paldea",
   "ローなすがた": "low-key",

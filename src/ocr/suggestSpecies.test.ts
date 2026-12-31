@@ -10,6 +10,19 @@ const wooper = {
 }
 
 describe('species and form suggestions', () => {
+  it.each([
+    ['ピカチュウ', 'ハロウィン', 2],
+    ['イーブイ', 'ハロウィン', 2],
+    ['バケッチャ', '', 4],
+    ['パンプジン', '', 4],
+  ] as const)('keeps all %s variants available when the color or size is unknown', (displayName, form, count) => {
+    const choices = suggestSpeciesForms({ ...empty, displayName, mainSkill: 'エナジーチャージS' })
+      .filter(({ sameName, entry }) => sameName && entry.form?.startsWith(form))
+    expect(choices).toHaveLength(count)
+    expect(selectedSpecies(displayName, form)).toBeUndefined()
+    expect(new Set(choices.map(({ score }) => score)).size).toBe(1)
+  })
+
   it('retains both forms when a common skill and quantities cannot distinguish them', () => {
     const choices = suggestSpeciesForms(wooper).filter((c) => c.sameName)
     expect(choices.map((c) => c.entry.form)).toEqual(expect.arrayContaining([null, 'パルデア']))

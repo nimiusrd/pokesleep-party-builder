@@ -108,6 +108,8 @@ Pull Request では型チェック・テスト・ビルドだけを実行し、P
 - [ポケスリ総合資料サイト（PokéSleep Super Wiki）](https://wiki.pokesleep.com/ja)
 - [nitoyon/pokesleep-tool](https://github.com/nitoyon/pokesleep-tool/tree/91a8afe043ca5ea7f0903c8172aede3cbb44bc9d)（[MIT License](https://github.com/nitoyon/pokesleep-tool/blob/91a8afe043ca5ea7f0903c8172aede3cbb44bc9d/LICENSE.md) / Copyright (c) 2023-2026 nitoyon）
 
+マスターの収録対象外である最大所持数の比較には、[Game8](https://game8.jp/pokemonsleep/)と[ポケらく](https://pokemongo-raku.com/)も参照しました。
+
 ## ライセンス
 
 MIT License

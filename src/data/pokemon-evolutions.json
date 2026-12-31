@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "asOf": "2026-12-31",
-  "source": "提供者がゲーム画面で目視確認した記録",
+  "source": "ゲーム上で確認できる情報を整理した原本4表",
   "verification": {
     "defaultStatus": "unverified",
     "sources": {
@@ -124,7 +124,10 @@
     {"from":"0590","to":"0591","verifiedBy":["manual-2026-12-31"]},
     {"from":"0627","to":"0628","verifiedBy":["manual-2026-12-31"]},
     {"from":"0696","to":"0697","verifiedBy":["manual-2026-12-31"]},
-    {"from":"0710","to":"0711","verifiedBy":["manual-2026-12-31"]},
+    {"from":"0710-small","to":"0711-small","verifiedBy":[]},
+    {"from":"0710-medium","to":"0711-medium","verifiedBy":[]},
+    {"from":"0710-large","to":"0711-large","verifiedBy":[]},
+    {"from":"0710-jumbo","to":"0711-jumbo","verifiedBy":[]},
     {"from":"0714","to":"0715","verifiedBy":["manual-2026-12-31"]},
     {"from":"0736","to":"0737","verifiedBy":["manual-2026-12-31"]},
     {"from":"0737","to":"0738","verifiedBy":["manual-2026-12-31"]},
