@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import observations from '../data/main-skill-observations.json'
 import { assignSubskillBoxesToSlots, extractDetail, findIngredientQuantityBoxes } from './extractDetail.ts'
 import { replaceBandBoxes } from './geometry.ts'
 import { planIngredientCrops } from './ingredientIcon.ts'
@@ -242,14 +243,16 @@ describe('synthetic detail extraction', () => {
     })
   })
 
-  it('does not replace a free nickname with a species name', () => {
-    const result = extractDetail(
-      [box('ピカチュウ', 400, 260, 180, 40), box('Lv12', 200, 420, 70)],
-      { width: 1206, height: 2622 },
-    )
-    expect(result.nickname.value).toBe('ピカチュウ')
-    expect(result.speciesHint.value).toBe('ピカチュウ')
-    expect(result.speciesHint.status).toBe('needs-review')
+  it('suggests observed species including pending names without replacing nicknames', () => {
+    for (const species of new Set(observations.map((row) => row.species))) {
+      const result = extractDetail(
+        [box(species, 400, 260, 180, 40), box('Lv12', 200, 420, 70)],
+        { width: 1206, height: 2622 },
+      )
+      expect(result.nickname.value).toBe(species)
+      expect(result.speciesHint.value).toBe(species)
+      expect(result.speciesHint.status).toBe('needs-review')
+    }
   })
 })
 

@@ -153,6 +153,26 @@ describe('OCR main skill matching', () => {
     ).toBe('changeable')
   })
 
+  it('does not narrow a configurable Mew skill to the observed display name', () => {
+    const result = matchMainSkillAgainstMaster(
+      { ocrRaw: '食材ゲットS', ocrValue: '食材ゲットS', species: 'ミュウ', form: '', nickname: '' },
+      {
+        verification: syntheticMaster.verification,
+        pokemon: [{
+          species: 'ミュウ',
+          form: null,
+          mainSkill: 'オールマイティー',
+          verifiedBy: { mainSkill: ['screen-2026-12-30'] },
+        }],
+      },
+    )
+    expect(result.reason).toBe('changeable')
+    expect(result.autoConfirm).toBe(false)
+    expect(result.candidates).toContain('食材ゲットS')
+    expect(result.candidates).not.toContain('オールマイティー')
+    expect(result.notes.join('')).toContain('食材ゲットS')
+  })
+
   it('does not auto-confirm when several OCR candidates share a skill name', () => {
     const candidates = collectMainSkillCandidates('エナジーチャージ', 'エナジーチャージ')
     expect(candidates.length).toBeGreaterThan(1)

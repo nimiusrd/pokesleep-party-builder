@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
+import { publishedMasterCatalog } from '../data/masterCatalog.ts'
+import { evaluateIndividual } from './evaluation.ts'
 import { DEFAULT_EVALUATION_SETTINGS, type EvaluationSettings } from './evaluationSettings.ts'
 import { createEmptyDraft, createIndividual } from './individual.ts'
-import { rankIndividual } from './rankEvaluation.ts'
+import { rankIndividual, resolveRankedMainSkill } from './rankEvaluation.ts'
 import { rankFromScore, RANK_TABLE_VERSION } from './rankTable.ts'
 import { compareSameSpecies } from './sameSpeciesCompare.ts'
 import { SUBSKILL_UNLOCK_LEVELS, type IndividualDraft } from './types.ts'
@@ -154,15 +156,36 @@ describe('rank table v2', () => {
 
   it('separates skill levels and skill identity from activation suitability', () => {
     const candidate = individual(['スキルレベルアップM', 'スキルレベルアップS', skillM])
-    const result = rankIndividual(candidate, settings({ rankRole: 'skill' }))
+    const config = settings({ rankRole: 'skill', evolutionByIndividualId: { candidate: '0912' } })
+    const result = rankIndividual(candidate, config)
     expect(result).toMatchObject({ score: 4, rank: 'B', mainSkill: { source: 'missing' } })
     expect(result.reasons.filter(({ text }) => text.includes('育成コスト'))).toHaveLength(2)
     expect(result.unconfirmed.join('、')).toContain('発動適性のみ')
-    const recorded = rankIndividual({ ...candidate, mainSkill: 'かいりきバサミ(食材セレクトS)' }, settings({ rankRole: 'skill' }))
+    const recorded = rankIndividual({ ...candidate, mainSkill: 'かいりきバサミ(食材セレクトS)' }, config)
     expect(recorded.mainSkill).toEqual({
       display: 'かいりきバサミ(食材セレクトS)', classified: '食材セレクトS', source: 'individual',
     })
     expect(recorded.results).toEqual(result.results)
+  })
+
+  it('uses the confirmed evolved skill and preserves the original record', () => {
+    const candidate = individual([], { species: 'プリン', mainSkill: 'ゆびをふる' })
+    const result = rankIndividual(candidate, settings({ rankRole: 'skill' }))
+    expect(result.evaluated.recordedMainSkill).toBe('ゆびをふる')
+    expect(result.mainSkill).toMatchObject({ display: 'げんきオールS', source: 'master' })
+    expect(result.premises.some((line) => line.includes('げんきオールS'))).toBe(true)
+  })
+
+  it('uses the individual record when the evolved skill is unverified', () => {
+    const catalog = structuredClone(publishedMasterCatalog)
+    catalog.pokemonById.get('0914')!.mainSkill = null
+    const candidate = individual([], { mainSkill: 'かいりきバサミ(食材セレクトS)' })
+    const evaluated = evaluateIndividual(candidate, settings(), catalog)
+    expect(evaluated.mainSkill).toBeNull()
+    expect(evaluated.notes).toContain('進化後のメインスキルはマスターで未確認です。')
+    expect(resolveRankedMainSkill(evaluated)).toEqual({
+      display: 'かいりきバサミ(食材セレクトS)', classified: '食材セレクトS', source: 'individual',
+    })
   })
 })
 

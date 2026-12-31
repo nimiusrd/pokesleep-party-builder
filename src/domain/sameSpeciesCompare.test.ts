@@ -210,6 +210,7 @@ describe('same species comparison', () => {
       unknown,
       [unknown, known],
       trained({ rankRole: 'ingredient', targetIngredient: 'ワカクサ大豆' }),
+      '0912', // 進化を仮定せず、個体に未入力の項目を比較する
     )
     const unknownEntry = [...result.aligned, ...result.pending].find(
       (entry) => entry.identity.individualId === 'unknown',
