@@ -2,6 +2,14 @@ import { MAIN_SKILL_ALIASES, MAIN_SKILL_MASTER, MAIN_SKILLS, MEW_SKILL_OPTIONS }
 import { correctAgainstDictionary, type CorrectionResult } from './correct.ts'
 import { normalizeOcrText } from './normalize.ts'
 
+const CHANGEABLE_SKILLS = new Set(['ゆびをふる', 'スキルコピー', 'へんしん', 'ものまね', 'オールマイティー'])
+
+export function isChangeableMainSkill(skill: string | null): boolean {
+  if (!skill) return false
+  if (parseMewSkill(skill)) return true
+  return CHANGEABLE_SKILLS.has(skill) || CHANGEABLE_SKILLS.has(identifyMainSkill(skill))
+}
+
 function masterName(value: string): string | null {
   const normalized = normalizeOcrText(value)
   return MAIN_SKILL_MASTER.find((entry) => normalizeOcrText(entry) === normalized) ?? null

@@ -23,6 +23,24 @@ describe('detail pipeline on synthetic pixels', () => {
     vi.clearAllMocks()
   })
 
+  it.each([true, false])('reads the inventory crop unless overlapping values conflict (%s)', async (conflict) => {
+    const size = { width: 600, height: 800 }
+    const canvas = document.createElement('canvas')
+    vi.mocked(loadImageFile).mockResolvedValueOnce({
+      bitmap: {} as ImageBitmap, canvas, pixels: { ...size, data: new Uint8ClampedArray(600 * 800 * 4) },
+    })
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 503 })))
+    const full = { size, boxes: [box('最大所持数', 150, 300, 180)], backend: 'wasm', elapsedMs: 1 }
+    vi.mocked(recognizeImage).mockResolvedValueOnce(full).mockImplementationOnce(async () => {
+      const [, region] = vi.mocked(cropCanvas).mock.calls[0]
+      const count = box('１９個', 420 - region.x, 300 - region.y)
+      return { ...full, boxes: conflict ? [count, { ...count, text: '12個' }] : [count] }
+    })
+    const result = await recognizeScreenshot(new Blob())
+    expect(recognizeImage).toHaveBeenCalledTimes(2)
+    expect(result.detail.observedInventory.value).toBe(conflict ? null : 19)
+  })
+
   it.each([true, false])('recovers a missing column from a crop when available (%s) and matches icons independently', async (success) => {
     const size = { width: 603, height: 700 }
     const data = new Uint8ClampedArray(size.width * size.height * 4)
@@ -36,6 +54,7 @@ describe('detail pipeline on synthetic pixels', () => {
     for (const [i, color] of colors.entries()) {
       const feature = extractIngredientFeature({ data: Uint8Array.from([...color, 255]), width: 1, height: 1 })
       await rememberIngredientFeature(`合成${i}`, feature)
+      if (i === 1) await rememberIngredientFeature('合成1別候補', feature)
     }
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 503 })))
     const canvas = document.createElement('canvas')
@@ -51,6 +70,7 @@ describe('detail pipeline on synthetic pixels', () => {
     expect(recognizeImage).toHaveBeenCalledTimes(2)
     expect(result.detail.ingredients.map((s) => s.count.value)).toEqual([2, success ? 5 : null, 7])
     expect(result.detail.ingredients.map((s) => s.candidate)).toEqual(['合成0', '合成1', '合成2'])
+    expect(result.detail.ingredients[1].alternatives).toEqual(['合成1別候補'])
     expect(result.detail.ingredients.every((s) => s.name.value == null)).toBe(true)
     expect(result.dictionaryError).toContain('503')
     expect(discardLoadedImage).toHaveBeenCalledOnce()

@@ -11,7 +11,7 @@ import {
 import { boxCenter, dedupeOverlappingBoxes, sameRow, sortReadingOrder } from './geometry.ts'
 import { parseIngredientCount, parseLevel, parseSkillLevel, parseSp } from './numbers.ts'
 import { looksLikeIconOnly, normalizeOcrText } from './normalize.ts'
-import { detailAnchors, readHeader, readMainSkill } from './detailText.ts'
+import { detailAnchors, readHeader, readInventory, readMainSkill } from './detailText.ts'
 import { findIngredientQuantityBoxes } from './ingredientLayout.ts'
 import { assignSubskillBoxesToSlots, subskillBoxes } from './subskillLayout.ts'
 import type { DetailExtraction, ExtractedNumber, ExtractedText, ImageSize, IngredientDraft, OcrBox } from './types.ts'
@@ -154,6 +154,7 @@ export function extractDetail(input: OcrBox[], size: ImageSize): DetailExtractio
     speciesHint: species ? textField(nickname.raw, species, 'needs-review', nickname.score) : unreadText(),
     level: numeric(level, parseLevel),
     sp: numeric(points, parseSp),
+    observedInventory: readInventory(input, size),
     nature: correctedText(nature, NATURES, { ignoreDakuten: true }),
     mainSkill: correctedMainSkill(skill),
     mainSkillLevel: numeric(skillLevel, parseSkillLevel),

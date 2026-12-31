@@ -1,14 +1,14 @@
-import masterDocument from '../data/pokemon-master.json'
+import masterDocument from '../data/pokemon-master.json' with { type: 'json' }
 import {
   confirmedMainSkill,
   formsForSpecies,
   type MasterSkillDocument,
 } from '../data/mainSkillReconciliation.ts'
 import { MAIN_SKILL_MASTER, MAIN_SKILLS } from './dictionaries.ts'
-import { identifyMainSkill, parseMewSkill } from './mainSkill.ts'
+import { identifyMainSkill, isChangeableMainSkill, parseMewSkill } from './mainSkill.ts'
 import { normalizeOcrText } from './normalize.ts'
 
-const CHANGEABLE_SKILLS = new Set(['ゆびをふる', 'スキルコピー', 'へんしん', 'ものまね', 'オールマイティー'])
+export { isChangeableMainSkill }
 
 export type MainSkillMatchInput = {
   ocrRaw: string | null
@@ -41,15 +41,6 @@ function publishedMaster(): MasterSkillDocument {
 function blankToNull(value: string): string | null {
   const trimmed = value.trim()
   return trimmed === '' ? null : trimmed
-}
-
-export function isChangeableMainSkill(skill: string | null): boolean {
-  if (!skill) {
-    return false
-  }
-  if (parseMewSkill(skill)) return true
-  const identified = identifyMainSkill(skill)
-  return CHANGEABLE_SKILLS.has(skill) || CHANGEABLE_SKILLS.has(identified)
 }
 
 export function collectMainSkillCandidates(ocrRaw: string | null, ocrValue: string | null): string[] {

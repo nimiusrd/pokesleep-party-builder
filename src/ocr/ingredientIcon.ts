@@ -174,29 +174,25 @@ export function cropIngredientPixels(
 export function matchIngredientFeature(
   feature: IngredientFeatureVector,
   dictionary: IngredientFeatureDictionary,
-): { name: string; score: number } | null {
+): { name: string; score: number; alternatives?: string[] } | null {
   const restoredQuery = l2Normalize(feature)
-  let bestName: string | null = null
-  let bestScore = -1
+  const threshold = dictionary.threshold || INGREDIENT_MATCH_THRESHOLD
+  const matches: Array<{ name: string; score: number }> = []
 
   for (const [name, vectors] of Object.entries(dictionary.ingredients)) {
+    let bestScore = -1
     for (const raw of vectors) {
       const candidate = raw.length === INGREDIENT_FEATURE_SIZE && raw.some((value) => value > 1)
         ? restoreFeature(raw)
         : l2Normalize(raw)
-      const score = cosineSimilarity(restoredQuery, candidate)
-      if (score > bestScore) {
-        bestScore = score
-        bestName = name
-      }
+      bestScore = Math.max(bestScore, cosineSimilarity(restoredQuery, candidate))
     }
+    if (bestScore >= threshold) matches.push({ name, score: bestScore })
   }
 
-  if (!bestName || bestScore < (dictionary.threshold || INGREDIENT_MATCH_THRESHOLD)) {
-    return null
-  }
-
-  return { name: bestName, score: bestScore }
+  // 同点は辞書順を維持し、すがたや枠で絞り込めるよう次点以降も残す。
+  const [first, ...rest] = matches.sort((a, b) => b.score - a.score)
+  return first ? { ...first, alternatives: rest.map((match) => match.name) } : null
 }
 
 export function mergeIngredientDictionaries(

@@ -1,4 +1,5 @@
 import {
+  findIngredientCount,
   findMasterPokemon,
   publishedMasterCatalog,
   type MasterCatalog,
@@ -222,20 +223,6 @@ function resolveAssumedPokemon(
   return undefined
 }
 
-function lookupCount(
-  pokemon: MasterPokemon | undefined,
-  slotIndex: number,
-  name: string | null,
-): number | null {
-  if (!pokemon || !name) {
-    return null
-  }
-  const slot = pokemon.ingredientSlots[slotIndex]
-  if (slot?.customizable) return null
-  const match = slot?.candidates.find((candidate) => candidate.name === name)
-  return match?.count ?? null
-}
-
 function evaluateIngredient(
   recorded: IngredientSlot,
   slotIndex: 0 | 1 | 2,
@@ -284,7 +271,7 @@ function evaluateIngredient(
     }
   }
 
-  const evolvedCount = lookupCount(assumedPokemon, slotIndex, recorded.name)
+  const evolvedCount = findIngredientCount(assumedPokemon, slotIndex, recorded.name)
   if (recorded.name && evolvedCount != null) {
     return {
       slot,
@@ -297,7 +284,7 @@ function evaluateIngredient(
     }
   }
 
-  const currentCount = lookupCount(currentPokemon, slotIndex, recorded.name)
+  const currentCount = findIngredientCount(currentPokemon, slotIndex, recorded.name)
   return {
     slot,
     unlockLevel,

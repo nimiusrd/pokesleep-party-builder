@@ -25,6 +25,24 @@ describe('ingredient dictionary', () => {
     expect(INGREDIENTS).toEqual(expect.arrayContaining([...names]))
   })
 
+  it('ranks each ingredient by its best sample and drops alternatives below the threshold', async () => {
+    const vector = (offset: number) => [255, offset, ...Array(123).fill(0)]
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({
+      ...shipped,
+      ingredients: {
+        低類似度: [vector(55)],
+        第三候補: [vector(35)],
+        第一候補: [vector(30), vector(0)],
+        第二候補: [vector(15), vector(20)],
+      },
+    })))
+    const { matches } = await suggestIngredients([restoreFeature(vector(0)), null])
+    expect(matches).toEqual([
+      { name: '第一候補', score: 1, alternatives: ['第二候補', '第三候補'] },
+      null,
+    ])
+  })
+
   it('matches the shipped representatives on first use and retains two additional confirmed vectors per food', async () => {
     const fetch = vi.fn(async () => Response.json(shipped))
     vi.stubGlobal('fetch', fetch)

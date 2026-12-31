@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import observations from '../data/main-skill-observations.json'
 import { assignSubskillBoxesToSlots, extractDetail, findIngredientQuantityBoxes } from './extractDetail.ts'
 import { replaceBandBoxes } from './geometry.ts'
+import { fillMissingFields, planDetailRegions } from './detailRegions.ts'
 import { extractIngredientFeature, matchIngredientFeature, planIngredientCrops } from './ingredientIcon.ts'
 import { parseIngredientCount } from './numbers.ts'
 import { correctAgainstDictionary } from './correct.ts'
@@ -26,6 +27,52 @@ function solidPixels(
   }
   return { width, height, data }
 }
+
+describe('displayed inventory', () => {
+  const size = { width: 600, height: 1000 }
+  const label = box('最大所持数', 50, 190, 120)
+  const read = (...boxes: OcrBox[]) => extractDetail(boxes, size).observedInventory
+
+  it.each([0.5, 1, 2])('reads a shifted row with separate digits and unit at scale %s', (scale) => {
+    const boxes = [box('最大 所持 数：', 50, 190), box('２ ５', 310, 193, 40), box('個', 351, 191),
+      box('アメ', 40, 240), box('250個', 300, 240), box('×2', 310, 130)]
+      .map((b) => ({ ...b, x: b.x * scale, y: 100 + b.y * scale, width: b.width * scale, height: b.height * scale }))
+    const detail = extractDetail(boxes, { width: 600 * scale, height: 1000 * scale })
+    expect(detail.observedInventory).toMatchObject({ status: 'ok', value: 25 })
+    expect(read(box('最大所持数　１９ 個', 45, 190))).toMatchObject({ status: 'ok', value: 19 })
+    expect(read(box('最大', 45, 190, 50), box('所持数', 100, 190), box('19個', 360, 190)).value).toBe(19)
+  })
+
+  it('ignores skills, candy, ingredients, other rows and cropped or incomplete values', () => {
+    const count = box('25個', 300, 190)
+    for (const boxes of [
+      [count], [label, { ...count, x: 8 }], [label, { ...count, y: 230 }], [label, { ...count, x: 540 }],
+      [label, box('0個', 300, 190)], [label, box('25', 300, 190)], [label, box('×2', 300, 190)],
+      [label, box('アメ', 200, 190), count], [label, box('アップS', 200, 190), count],
+      ...['S', 'M', 'L'].map((grade) => [box('最大所持数アップ' + grade, 50, 190), count]),
+    ]) expect(read(...boxes).value).toBeNull()
+  })
+
+  it('retries an unread row but keeps weak or conflicting observations unknown', () => {
+    const count = box('19個', 300, 190)
+    const retry = extractDetail([label, count], size)
+    const missing = extractDetail([label], size)
+    const different = extractDetail([label, box('12個', 300, 190)], size)
+    expect(fillMissingFields(retry, different).observedInventory.value).toBeNull()
+    expect(read(label, count, { ...count }).value).toBe(19)
+    expect(planDetailRegions([label], size, missing)).toEqual([{ x: 26, y: 166, width: 574, height: 72 }])
+    expect(fillMissingFields(missing, retry).observedInventory.value).toBe(19)
+    for (const boxes of [
+      [label, { ...count, score: 0.4 }], [{ ...label, score: 0.4 }, count],
+      [label, count, { ...count, text: '12個' }], [label, count, box('12個', 410, 190)],
+      [label, count, box('最大所持数12個', 40, 250)],
+    ]) {
+      const full = extractDetail(boxes, size)
+      expect(full.observedInventory).toMatchObject({ value: null, status: 'needs-review' })
+      expect(fillMissingFields(full, retry).observedInventory.value).toBeNull()
+    }
+  })
+})
 
 describe('synthetic detail extraction', () => {
   it('reads visible text, corrects unique dictionary hits, and leaves icon ingredients unconfirmed', () => {
