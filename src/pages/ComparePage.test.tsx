@@ -7,6 +7,13 @@ import { createEmptyDraft } from '../domain/individual.ts'
 import type { IndividualDraft } from '../domain/types.ts'
 import { createIndexedDbRepository } from '../storage/repository.ts'
 
+// 未確認とは区別して、解放済みの0点の枠を記録する。
+const neutralSkills = [
+  { unlockLevel: 10, name: '最大所持数アップS' },
+  { unlockLevel: 25, name: '睡眠EXPボーナス' },
+  { unlockLevel: 50, name: 'げんき回復ボーナス' },
+]
+
 function quaxlyDraft(
   nickname: string,
   overrides: Partial<IndividualDraft> = {},
@@ -14,6 +21,7 @@ function quaxlyDraft(
   return {
     ...createEmptyDraft(),
     species: 'クワッス',
+    subskills: neutralSkills,
     nickname,
     specialty: '食材',
     type: 'みず',
@@ -57,7 +65,7 @@ describe('Compare page', () => {
                     { unlockLevel: 70, name: null },
                     { unlockLevel: 80, name: null },
                   ]
-                : createEmptyDraft().subskills,
+                : neutralSkills,
           }),
         ),
       )
@@ -108,6 +116,7 @@ describe('Compare page', () => {
     await repository.createIndividual({
       ...createEmptyDraft(),
       species: 'ウパー',
+      subskills: neutralSkills,
       nickname: '通常',
       level: 14,
       specialty: '食材',
@@ -121,6 +130,7 @@ describe('Compare page', () => {
     await repository.createIndividual({
       ...createEmptyDraft(),
       species: 'ウパー',
+      subskills: neutralSkills,
       form: 'パルデア',
       nickname: 'パルデア',
       level: 14,
@@ -184,6 +194,7 @@ describe('Compare page', () => {
     const eevee = await repository.createIndividual({
       ...createEmptyDraft(),
       species: 'イーブイ',
+      subskills: neutralSkills,
       nickname: 'ブイ',
       level: 20,
       specialty: 'スキル',
@@ -226,6 +237,7 @@ describe('Compare page', () => {
     const origin = await repository.createIndividual({
       ...createEmptyDraft(),
       species: 'ウパー',
+      subskills: neutralSkills,
       nickname: 'ウパ',
       level: 20,
       specialty: '食材',
@@ -239,6 +251,7 @@ describe('Compare page', () => {
     await repository.createIndividual({
       ...createEmptyDraft(),
       species: 'ウパー',
+      subskills: neutralSkills,
       form: 'パルデア',
       nickname: 'ぱるぱる',
       level: 20,
@@ -253,6 +266,7 @@ describe('Compare page', () => {
     await repository.createIndividual({
       ...createEmptyDraft(),
       species: 'ウパー',
+      subskills: neutralSkills,
       form: 'パルデア',
       nickname: 'ぱるぱる',
       level: 20,
@@ -285,6 +299,7 @@ describe('Compare page', () => {
     const first = await repository.createIndividual({
       ...createEmptyDraft(),
       species: 'ウパー',
+      subskills: neutralSkills,
       form: 'パルデア',
       nickname: 'ぱるぱる',
       level: 20,
@@ -294,6 +309,7 @@ describe('Compare page', () => {
     const second = await repository.createIndividual({
       ...createEmptyDraft(),
       species: 'ウパー',
+      subskills: neutralSkills,
       form: 'パルデア',
       nickname: 'ぱるぱる',
       level: 20,
@@ -311,5 +327,52 @@ describe('Compare page', () => {
     expect(sticky).toHaveTextContent(`ID:${first.id.slice(0, 8)}`)
     expect(sticky).toHaveTextContent(`ID:${second.id.slice(0, 8)}`)
     expect(first.id.slice(0, 8)).not.toBe(second.id.slice(0, 8))
+  })
+})
+
+describe('v2 comparison screen', () => {
+  it('shows both results, switches the ranking mode and applies an ingredient override to all candidates', async () => {
+    const user = userEvent.setup()
+    const repository = createIndexedDbRepository()
+    const first = await repository.createIndividual(quaxlyDraft('食材特化', {
+      level: 12,
+      nature: 'まじめ',
+      subskills: [
+        { unlockLevel: 10, name: '食材確率アップM' },
+        { unlockLevel: 25, name: '食材確率アップS' },
+        neutralSkills[2],
+      ],
+    }))
+    await repository.createIndividual(quaxlyDraft('チーム', {
+      level: 12,
+      nature: 'まじめ',
+      subskills: [
+        { unlockLevel: 10, name: '食材確率アップM' },
+        { unlockLevel: 25, name: 'おてつだいボーナス' },
+        neutralSkills[2],
+      ],
+    }))
+    render(
+      <MemoryRouter initialEntries={[`/compare?from=${first.id}`]}>
+        <App repository={repository} />
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText('共通の目的食材: ピュアなオイル（食材特化から仮選択）')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /^1位 \/ 食材特化/ })).toBeInTheDocument()
+    const team = screen.getByRole('region', { name: /^チーム .*の役割ランク/ })
+    expect(team).toHaveTextContent('役割特化5点・B')
+    expect(team).toHaveTextContent('おてつだいボーナス重視8点・S')
+    await user.click(screen.getByRole('radio', { name: 'おてつだいボーナス重視' }))
+    expect(screen.getByText(/順位はおてつだいボーナス重視の確定ランク順/)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /^1位 \/ チーム/ })).toBeInTheDocument()
+    await user.type(screen.getByLabelText('目的の食材'), 'ワカクサ大豆')
+    await user.tab()
+    expect(screen.getByText('共通の目的食材: ワカクサ大豆')).toBeInTheDocument()
+    for (const region of screen.getAllByRole('region', { name: /の役割ランク$/ })) {
+      expect(region).toHaveTextContent('目的の食材: ワカクサ大豆')
+      expect(region).toHaveTextContent('上限B')
+      expect(region).not.toHaveTextContent('仮選択')
+    }
   })
 })

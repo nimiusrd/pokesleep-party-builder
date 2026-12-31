@@ -9,7 +9,6 @@ import {
   compareSameSpecies,
   defaultSharedEvolutionId,
   initialSharedEvolutionId,
-  ranksMatchSingleEvaluation,
   sameSpeciesCandidates,
   settingsForSharedCompare,
   sortCompared,
@@ -30,6 +29,13 @@ function trained(overrides: Partial<EvaluationSettings> = {}): EvaluationSetting
   }
 }
 
+// 未確認とは区別して、解放済みの0点の枠を記録する。
+const neutralSkills = [
+  { unlockLevel: 10, name: '最大所持数アップS' },
+  { unlockLevel: 25, name: '睡眠EXPボーナス' },
+  { unlockLevel: 50, name: 'げんき回復ボーナス' },
+]
+
 function quaxly(
   id: string,
   overrides: Partial<ReturnType<typeof createEmptyDraft>> = {},
@@ -37,6 +43,7 @@ function quaxly(
   return individual({
     id,
     species: 'クワッス',
+    subskills: neutralSkills,
     specialty: '食材',
     type: 'みず',
     ingredients: [
@@ -135,7 +142,7 @@ describe('same species comparison', () => {
       subskills: [
         { unlockLevel: 10, name: '食材確率アップM' },
         { unlockLevel: 25, name: 'おてつだいスピードM' },
-        { unlockLevel: 50, name: null },
+        { unlockLevel: 50, name: 'げんき回復ボーナス' },
         { unlockLevel: 70, name: null },
         { unlockLevel: 80, name: null },
       ],
@@ -146,7 +153,7 @@ describe('same species comparison', () => {
       subskills: [
         { unlockLevel: 10, name: 'おてつだいボーナス' },
         { unlockLevel: 25, name: 'おてつだいボーナス' },
-        { unlockLevel: 50, name: null },
+        { unlockLevel: 50, name: 'げんき回復ボーナス' },
         { unlockLevel: 70, name: null },
         { unlockLevel: 80, name: null },
       ],
@@ -169,13 +176,13 @@ describe('same species comparison', () => {
     const roleIngredient = role.aligned.find((entry) => entry.identity.individualId === 'ing')
     const roleBonus = role.aligned.find((entry) => entry.identity.individualId === 'bonus')
     expect(roleIngredient?.fields.find((field) => field.key === 'team')?.value).toContain(
-      'チーム貢献としては別枠で見ます',
+      'おてつだいボーナスなし',
     )
     expect(roleBonus?.fields.find((field) => field.key === 'team')?.value).toContain('おてつだいボーナス: 2')
     expect((roleIngredient?.ranked.score ?? 0) > (roleBonus?.ranked.score ?? 0)).toBe(true)
 
     const helpBonus = helping.aligned.find((entry) => entry.identity.individualId === 'bonus')
-    expect(helpBonus?.fields.find((field) => field.key === 'team')?.value).toContain('ランク点にも入れています')
+    expect(helpBonus?.fields.find((field) => field.key === 'team')?.value).toContain('重視時のみ1回加点（+3点）')
     expect(helping.differingFieldKeys).toContain('team')
     expect(helping.differingFieldKeys).toContain('ingredients')
   })
@@ -207,7 +214,7 @@ describe('same species comparison', () => {
     const unknownEntry = [...result.aligned, ...result.pending].find(
       (entry) => entry.identity.individualId === 'unknown',
     )
-    expect(unknownEntry?.fields.find((field) => field.key === 'unconfirmed')?.value).toContain('未確認')
+    expect(unknownEntry?.fields.find((field) => field.key === 'unconfirmed')?.value).toContain('食材2枠の名前')
     expect(unknownEntry?.fields.find((field) => field.key === 'mainSkill')?.value).toBe('未確認')
     expect(unknownEntry?.ranked.evaluated.mainSkill).toBeNull()
     expect(unknownEntry?.ranked.mainSkill.display).toBeNull()
@@ -237,18 +244,12 @@ describe('same species comparison', () => {
     expect(currentResult.aligned[0]?.ranked.evaluated.assumedSpecies).toBe('クワッス')
     expect(currentResult.aligned[0]?.ranked.evaluated.assumedLevel).toBe(18)
 
-    for (const individual of [first, second]) {
-      expect(ranksMatchSingleEvaluation(individual, trainedSettings, '0914')).toBe(true)
-      expect(ranksMatchSingleEvaluation(individual, currentSettings, '0914')).toBe(true)
-      const compared = trainedResult.aligned.find((entry) => entry.identity.individualId === individual.id)
-      const single = rankIndividual(
-        individual,
-        settingsForSharedCompare(individual, trainedSettings, '0914'),
-      )
-      expect(compared?.ranked.rank).toBe(single.rank)
-      expect(compared?.ranked.reasons.map((reason) => reason.text)).toEqual(
-        single.reasons.map((reason) => reason.text),
-      )
+    for (const [result, settings] of [[trainedResult, trainedSettings], [currentResult, currentSettings]] as const) {
+      for (const candidate of [first, second]) {
+        const compared = result.aligned.find((entry) => entry.identity.individualId === candidate.id)
+        const single = rankIndividual(candidate, settingsForSharedCompare(candidate, settings, '0914'))
+        expect(compared?.ranked).toEqual(single)
+      }
     }
   })
 
@@ -256,6 +257,7 @@ describe('same species comparison', () => {
     const regular = individual({
       id: 'wooper',
       species: 'ウパー',
+      subskills: neutralSkills,
       nickname: '通常',
       level: 14,
       specialty: '食材',
@@ -269,6 +271,7 @@ describe('same species comparison', () => {
     const paldea = individual({
       id: 'paldea',
       species: 'ウパー',
+      subskills: neutralSkills,
       form: 'パルデア',
       nickname: 'パルデア',
       level: 14,
@@ -327,6 +330,7 @@ describe('same species comparison', () => {
     const vaporeon = individual({
       id: 'eevee-a',
       species: 'イーブイ',
+      subskills: neutralSkills,
       nickname: 'シャワー',
       level: 20,
       specialty: 'スキル',
@@ -340,6 +344,7 @@ describe('same species comparison', () => {
     const jolteon = individual({
       id: 'eevee-b',
       species: 'イーブイ',
+      subskills: neutralSkills,
       nickname: 'サンダ',
       level: 20,
       specialty: 'スキル',
@@ -414,10 +419,22 @@ describe('same species comparison', () => {
     expect(sorted.at(-1)?.identity.recordedLevelLabel).toBe('記録Lv未入力')
   })
 
+  it('preserves an explicitly saved intermediate form instead of reverting to the default final form', () => {
+    const origin = quaxly('first', { nature: 'まじめ' })
+    const selected = [origin, quaxly('other', { nature: 'まじめ' })]
+    const config = trained({ evolutionByIndividualId: { first: '0913' } })
+    expect(initialSharedEvolutionId(selected, config)).toBe('0913')
+    const compared = compareSameSpecies(origin, selected, config)
+    expect(compared.sharedEvolutionId).toBe('0913')
+    expect(compared.aligned.find(({ ranked }) => ranked.individualId === origin.id)?.ranked)
+      .toEqual(rankIndividual(origin, config))
+  })
+
   it('uses a saved branch evolution as the initial shared compare condition', () => {
     const eevee = individual({
       id: 'eevee-saved',
       species: 'イーブイ',
+      subskills: neutralSkills,
       nickname: 'ブイ',
       level: 20,
       specialty: 'スキル',
@@ -458,6 +475,7 @@ describe('same species comparison', () => {
     const left = individual({
       id: 'eevee-left',
       species: 'イーブイ',
+      subskills: neutralSkills,
       nickname: 'ひだり',
       level: 20,
       specialty: 'スキル',
@@ -466,6 +484,7 @@ describe('same species comparison', () => {
     const right = individual({
       id: 'eevee-right',
       species: 'イーブイ',
+      subskills: neutralSkills,
       nickname: 'みぎ',
       level: 20,
       specialty: 'スキル',
@@ -482,6 +501,7 @@ describe('same species comparison', () => {
     const regular = individual({
       id: 'wooper-origin',
       species: 'ウパー',
+      subskills: neutralSkills,
       nickname: 'ウパ',
       level: 20,
       specialty: '食材',
@@ -495,6 +515,7 @@ describe('same species comparison', () => {
     const paldeaA = individual({
       id: 'paldea-a',
       species: 'ウパー',
+      subskills: neutralSkills,
       form: 'パルデア',
       nickname: 'ぱるぱる',
       level: 20,
@@ -509,6 +530,7 @@ describe('same species comparison', () => {
     const paldeaB = individual({
       id: 'paldea-b',
       species: 'ウパー',
+      subskills: neutralSkills,
       form: 'パルデア',
       nickname: 'ぱるぱる',
       level: 20,
@@ -543,5 +565,79 @@ describe('same species comparison', () => {
         entry.mismatchReasons.every((reason) => !reason.includes('比較の起点')),
       ),
     ).toBe(true)
+  })
+})
+
+describe('v2 comparison conditions', () => {
+  it('orders by final rank first, then score, and switches emphasis for everyone', () => {
+    function berry(id: string, names: string[], nature = 'まじめ') {
+      return quaxly(id, {
+        nature,
+        subskills: neutralSkills.map((slot, index) => ({ ...slot, name: names[index] ?? slot.name })),
+      })
+    }
+    const finder = 'きのみの数S'
+    const speed = 'おてつだいスピードM'
+    const bonus = 'おてつだいボーナス'
+    const origin = berry('role', [finder, speed])
+    const roster = [
+      berry('capped', [speed, bonus], 'ゆうかん'),
+      berry('low', []),
+      berry('ideal', [finder, speed, bonus], 'ゆうかん'),
+      berry('strong', [finder, speed, bonus]),
+      berry('team', [finder, bonus]),
+      origin,
+      berry('same', [finder, speed]),
+      berry('finder', [finder]),
+      quaxly('unknown', { nature: null }),
+    ]
+    const byRole = compareSameSpecies(origin, roster, trained({ rankRole: 'berry' }))
+    expect(byRole.aligned.find(({ identity }) => identity.individualId === 'role')?.place).toBe(2)
+    expect(byRole.aligned.find(({ identity }) => identity.individualId === 'team')?.place).toBe(6)
+    const byTeam = compareSameSpecies(origin, roster, trained({ rankRole: 'berry', rankEmphasis: 'helpingBonus' }))
+    expect(byTeam.aligned.map(({ ranked, place }) => [ranked.rank, ranked.score, place])).toEqual([
+      ['SSS', 13, 1], ['SS', 11, 2], ['S', 8, 3], ['A', 7, 4],
+      ['A', 7, 4], ['B', 9, 6], ['B', 4, 7], ['C', 0, 8],
+    ])
+    expect(byTeam.pending.map(({ place }) => place)).toEqual([null])
+    for (const { ranked } of byTeam.aligned) {
+      expect(ranked.emphasis).toBe('helpingBonus')
+      expect(ranked.results).toEqual(byRole.aligned.find((entry) => entry.ranked.individualId === ranked.individualId)?.ranked.results)
+    }
+  })
+
+  it('shares the origin’s assumed target, including the next unlock, until explicitly overridden', () => {
+    const origin = quaxly('origin', { nickname: '起点', nature: 'まじめ' })
+    const other = quaxly('other', {
+      nature: 'まじめ',
+      ingredients: [{ name: 'ワカクサ大豆', count: 2 }, { name: 'ワカクサ大豆', count: 3 }, { name: 'ワカクサ大豆', count: 6 }],
+    })
+    const selected = [other, origin]
+    const early = compareSameSpecies(origin, selected, trained({ targetLevel: 50 }))
+    expect(early.sharedIngredient).toBe('ワカクサ大豆')
+    expect(early.aligned.map(({ ranked }) => ranked.nextUnlock?.targetIngredient)).toEqual(['ピュアなオイル', 'ピュアなオイル'])
+    const assumed = compareSameSpecies(origin, selected, trained())
+    expect(assumed.ingredientReference).toBe('起点')
+    expect(assumed.sharedIngredient).toBe('ピュアなオイル')
+    for (const { ranked } of assumed.aligned) {
+      expect(ranked.targetIngredientAssumed).toBe(true)
+      expect(ranked.targetIngredient).toBe('ピュアなオイル')
+    }
+    expect(assumed.aligned.find(({ ranked }) => ranked.individualId === 'other')?.ranked.score).toBe(0)
+    const explicit = compareSameSpecies(origin, selected, trained({ targetIngredient: 'ワカクサ大豆' }))
+    expect(explicit.ingredientReference).toBeNull()
+    expect(explicit.aligned.map(({ ranked }) => ranked.score)).toEqual([4, 1])
+    expect(explicit.aligned.every(({ ranked }) => !ranked.targetIngredientAssumed)).toBe(true)
+    expect(compareSameSpecies(origin, [other], trained()).sharedIngredient).toBe('ワカクサ大豆')
+  })
+
+  it('keeps conflicting automatic roles out of the same ranking', () => {
+    const origin = quaxly('ingredient', { nature: 'まじめ', level: 25 })
+    const other = quaxly('berry', { nature: 'まじめ', level: 25, specialty: 'きのみ' })
+    const current = trained({ mode: 'current' })
+    const result = compareSameSpecies(origin, [other, origin], current)
+    expect(result.aligned.map(({ identity }) => identity.individualId)).toEqual(['ingredient'])
+    expect(result.unaligned[0].mismatchReasons.join('')).toContain('役割')
+    expect(compareSameSpecies(origin, [other, origin], { ...current, rankRole: 'berry' }).aligned).toHaveLength(2)
   })
 })

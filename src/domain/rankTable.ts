@@ -1,4 +1,4 @@
-export const RANK_TABLE_VERSION = '1'
+export const RANK_TABLE_VERSION = '2'
 
 export const RANK_TABLE_SOURCE_NOTE =
   'この評価表はアプリ独自の判断です。種族の絶対的な強さではなく、同じ役割での個体適性を見ます。性格は画面で読める上昇・下降の向きだけを使い、倍率・非公開の確率・推測のエナジーは使いません。'
@@ -6,7 +6,8 @@ export const RANK_TABLE_SOURCE_NOTE =
 export type RankRole = 'ingredient' | 'berry' | 'skill'
 export type RankEmphasis = 'role' | 'helpingBonus'
 export type RankRoleMode = 'auto' | RankRole
-export type RankLetter = 'S' | 'A' | 'B' | 'C'
+export const RANK_ORDER = ['SSS', 'SS', 'S', 'A', 'B', 'C'] as const
+export type RankLetter = (typeof RANK_ORDER)[number]
 export type RankValue = RankLetter | 'pending'
 
 export type NatureStat = 'speed' | 'energy' | 'ingredient' | 'skill' | 'exp'
@@ -28,9 +29,11 @@ export const RANK_EMPHASIS_LABELS: Record<RankEmphasis, string> = {
 }
 
 export const RANK_VALUE_LABELS: Record<RankValue, string> = {
-  S: 'S（最優先で育成）',
-  A: 'A（育成推奨）',
-  B: 'B（用途次第）',
+  SSS: 'SSS（理想構成に近い）',
+  SS: 'SS（厳選終了の有力候補）',
+  S: 'S（優先して育成）',
+  A: 'A（十分な育成候補）',
+  B: 'B（手持ちや用途次第で採用）',
   C: 'C（再厳選候補）',
   pending: '判定保留',
 }
@@ -72,71 +75,42 @@ export const NATURE_EFFECTS: Record<string, NatureEffect> = {
   きまぐれ: { up: null, down: null },
 }
 
-export const SUBSKILL_POINTS = {
-  ingredientChanceM: 3,
-  ingredientChanceS: 2,
-  berryCountS: 4,
-  skillChanceM: 3,
-  skillChanceS: 2,
-  skillLevelM: 2,
-  skillLevelS: 1,
-  speedMForBerry: 3,
-  speedSForBerry: 2,
-  speedMForOther: 2,
-  speedSForOther: 1,
-  helpingBonus: 4,
-} as const
+// 各行はきのみ・食材・スキル役の独自配点。確率補正だけを上限判定に使う。
+export const SUBSKILL_POINTS = [
+  { name: 'きのみの数S', berry: 4, ingredient: 0, skill: 2 },
+  { name: 'おてつだいスピードM', berry: 3, ingredient: 2, skill: 2 },
+  { name: 'おてつだいスピードS', berry: 1, ingredient: 1, skill: 1 },
+  { name: '食材確率アップM', berry: 0, ingredient: 3, skill: 0, chance: true },
+  { name: '食材確率アップS', berry: 0, ingredient: 2, skill: 0, chance: true },
+  { name: 'スキル確率アップM', berry: 0, ingredient: 0, skill: 4, chance: true },
+  { name: 'スキル確率アップS', berry: 0, ingredient: 0, skill: 2, chance: true },
+]
 
-export const NATURE_POINTS = {
-  ingredientChance: 2,
-  skillChance: 2,
-  speedForBerry: 2,
-  speedForOther: 1,
-  berryIngredientDown: 1,
-} as const
-
-export const INGREDIENT_SLOT_MATCH_POINTS = 2
-export const INGREDIENT_SLOT_MISS_POINTS = -1
-
-export const INGREDIENT_SEQUENCE_POINTS: Record<string, number> = {
-  AAA: 3,
-  AAB: 2,
-  ABA: 1,
-  ABB: 1,
-  ABC: 0,
-  AA: 1,
-  AB: 0,
+export const NATURE_POINTS: Record<RankRole, Partial<Record<NatureStat, number>>> = {
+  berry: { speed: 2 },
+  ingredient: { speed: 1, ingredient: 2 },
+  skill: { speed: 1, skill: 3 },
 }
 
-export const RANK_BOUNDARIES = {
-  S: 10,
-  A: 6,
-  B: 3,
-} as const
+export const HELPING_BONUS_POINTS = { berry: 4, ingredient: 3, skill: 3 } as const
+export const INGREDIENT_SLOT_MATCH_POINTS = { 1: 1, 2: 1, 3: 2 } as const
 
-export const RANK_TABLE_EXCEPTIONS = [
-  'AAA配列を全役割の必須条件にしない。',
-  'きのみの数Sを全役割の必須条件にしない。',
-  'おてつだいボーナスは役割特化ではチーム貢献として別に示し、ランク点に入れない。',
-  'おてつだいボーナス重視のときだけ、解放済みおてつだいボーナスを加点する。',
-  '現在LvとSPの高さは育成後ランクに使わない。',
-  '未解放の枠は減点せず、次の解放で評価が変わる箇所として示す。',
-  '役割に関係ない欠落では判定保留にしない。',
-  '進化後メインスキルがマスター未登録でも、個体の確認済み入力を使える。',
-  'メインスキル名の半角括弧は変換せず、一致しないときは括弧内の分類スキルを参照する。',
-] as const
+export const RANK_BOUNDARIES: Record<RankLetter, number> = {
+  SSS: 13,
+  SS: 10,
+  S: 8,
+  A: 6,
+  B: 4,
+  C: Number.NEGATIVE_INFINITY,
+}
 
 export function rankFromScore(score: number): RankLetter {
-  if (score >= RANK_BOUNDARIES.S) {
-    return 'S'
-  }
-  if (score >= RANK_BOUNDARIES.A) {
-    return 'A'
-  }
-  if (score >= RANK_BOUNDARIES.B) {
-    return 'B'
-  }
-  return 'C'
+  return RANK_ORDER.find((rank) => score >= RANK_BOUNDARIES[rank]) ?? 'C'
+}
+
+export function compareRanks(left: RankValue, right: RankValue): number {
+  const order = (rank: RankValue) => rank === 'pending' ? RANK_ORDER.length : RANK_ORDER.indexOf(rank)
+  return order(left) - order(right)
 }
 
 export function specialtyToRole(specialty: string | null): RankRole | null {
