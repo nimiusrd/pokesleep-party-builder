@@ -278,12 +278,26 @@ describe('master conversion', () => {
     expect(evolutionsFrom.has(mew.id) || evolutionsTo.has(mew.id)).toBe(false)
   })
 
-  function convert(ingredientOwner = 'フシギダネ', customizable?: boolean) {
+  function conversionFixture() {
     const dir = mkdtempSync(join(tmpdir(), 'convert-master-'))
     onTestFinished(() => rmSync(dir, { recursive: true, force: true }))
     const output = join(dir, 'output')
     mkdirSync(output)
     const write = (file: string, data: unknown) => writeFileSync(join(dir, file), JSON.stringify(data))
+    function run(...flags: string[]) {
+      const result = spawnSync(
+        process.execPath,
+        ['scripts/convert-master.mjs', dir, '2026-12-31', ...flags, `--out=${output}`],
+        { encoding: 'utf8' },
+      )
+      return { result, output }
+    }
+    write('ingredients.json', [{ id: 1, name: 'あまいミツ' }])
+    return { write, run }
+  }
+
+  function convert(ingredientOwner = 'フシギダネ', customizable?: boolean, flags = ['--verified']) {
+    const { write, run } = conversionFixture()
     // 種族の番号・タイプ・とくいはテスト用の仮値。実際の原本には依存しない。
     const names = [
       { name: 'フシギダネ', pokedexNumber: 1 },
@@ -298,17 +312,69 @@ describe('master conversion', () => {
     ]
     const rows = names.map((entry, index) => ({ ...entry, id: index + 1, type: '仮', helpType: '仮' }))
     write('pokemons.json', rows)
-    write('ingredients.json', [{ id: 1, name: 'あまいミツ' }])
     const pokemonId = rows.find((entry) => entry.name === ingredientOwner)!.id
     write('pokemon-specialties.json', [{ pokemonId, slot: 1, unlockLevel: 1, ingredientId: 1, quantity: 1, customizable }])
     write('pokemon-evolutions.json', [{ fromPokemonId: 1, toPokemonId: 2 }])
-    const result = spawnSync(
-      process.execPath,
-      ['scripts/convert-master.mjs', dir, '2026-12-31', '--verified', `--out=${output}`],
-      { encoding: 'utf8' },
-    )
-    return { result, output }
+    return run(...flags)
   }
+
+  it('keeps game-visible facts separate from observed skills and does not invent evidence', () => {
+    const { result, output } = convert('フシギダネ', false, ['--game-visible'])
+    expect(result.status, result.stderr).toBe(0)
+    const generated = JSON.parse(readFileSync(join(output, 'pokemon-master.json'), 'utf8'))
+    const evolutions = JSON.parse(readFileSync(join(output, 'pokemon-evolutions.json'), 'utf8'))
+    const issues = validatePublishedData({ ...loadPublishedData(), master: generated, evolutions })
+    expect(issues, formatValidationIssues(issues)).toEqual([])
+    expect(generated.source).not.toContain('目視')
+    expect(Object.keys(generated.verification.sources).every(key => key.startsWith('screen-'))).toBe(true)
+    const first = generated.pokemon[0]
+    expect(first.verifiedBy).toMatchObject({ species: [], form: [], type: [], specialty: [] })
+    expect(first.verifiedBy.mainSkill).toEqual([expect.stringMatching(/^screen-/)])
+    expect(first.ingredientSlots[0].candidates[0].verifiedBy).toEqual([])
+    expect(evolutions.verification.sources).toEqual({})
+    expect(evolutions.evolutions[0].verifiedBy).toEqual([])
+  })
+
+  it('requires exactly one verification mode', () => {
+    for (const flags of [[], ['--verified', '--game-visible']]) {
+      const { result } = convert('フシギダネ', false, flags)
+      expect(result.status).not.toBe(0)
+      expect(result.stderr).toContain('--game-visible')
+    }
+  })
+
+  it('limits manual evidence to the specified fields, ingredient candidates and evolution pairs', () => {
+    const { write, run } = conversionFixture()
+    const row = { type: '仮', helpType: '仮', mainSkill: '仮スキル' }
+    write('pokemons.json', [
+      { ...row, id: 1, pokedexNumber: 1, name: 'テスト甲', inGameFields: ['species', 'type'] },
+      { ...row, id: 2, pokedexNumber: 2, name: 'テスト乙' },
+      { ...row, id: 3, pokedexNumber: 3, name: 'テスト丙' },
+    ])
+    write('pokemon-specialties.json', [
+      { pokemonId: 1, slot: 1, unlockLevel: 1, ingredientId: 1, quantity: 1, inGame: true },
+      { pokemonId: 1, slot: 2, unlockLevel: 30, ingredientId: 1, quantity: 2 },
+    ])
+    write('pokemon-evolutions.json', [
+      { fromPokemonId: 1, toPokemonId: 2, inGame: true },
+      { fromPokemonId: 1, toPokemonId: 3 },
+    ])
+    expect(run('--verified').result.status).not.toBe(0)
+    const { result, output } = run('--game-visible')
+    expect(result.status, result.stderr).toBe(0)
+    const generated = JSON.parse(readFileSync(join(output, 'pokemon-master.json'), 'utf8'))
+    const evolutions = JSON.parse(readFileSync(join(output, 'pokemon-evolutions.json'), 'utf8'))
+    const issues = validatePublishedData({ ...loadPublishedData(), master: generated, evolutions })
+    expect(issues, formatValidationIssues(issues)).toEqual([])
+    const manual = ['manual-2026-12-31']
+    const first = generated.pokemon[0]
+    expect(first.verifiedBy).toEqual({ species: manual, form: [], type: manual, specialty: [], mainSkill: [] })
+    expect(first.ingredientSlots[0].candidates[0].verifiedBy).toEqual(manual)
+    expect(first.ingredientSlots[1].candidates[0].verifiedBy).toEqual([])
+    expect(evolutions.evolutions[0].verifiedBy).toEqual(manual)
+    expect(evolutions.evolutions[1].verifiedBy).toEqual([])
+    expect(reconcileMainSkills(generated, []).confirmed).toEqual([])
+  })
 
   it('applies each observed screen name and date to the right synthetic row, including regional forms', () => {
     const { result, output } = convert()

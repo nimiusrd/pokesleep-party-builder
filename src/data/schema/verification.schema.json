@@ -17,8 +17,8 @@
       "pattern": "^[A-Za-z0-9._-]+$"
     },
     "sourceIds": {
+      "$comment": "実機確認の根拠がない項目は空配列。参照がある場合は同じファイルの sources に対応する。",
       "type": "array",
-      "minItems": 1,
       "uniqueItems": true,
       "items": {
         "$ref": "#/$defs/sourceId"
@@ -50,7 +50,6 @@
         },
         "sources": {
           "type": "object",
-          "minProperties": 1,
           "propertyNames": {
             "$ref": "#/$defs/sourceId"
           },
