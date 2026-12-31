@@ -155,3 +155,37 @@ describe('Evaluate page', () => {
     })
   })
 })
+
+describe('v2 evaluation list', () => {
+  it('displays the cap and sorts on final rank even when a lower rank scores more', async () => {
+    const user = userEvent.setup()
+    const repository = createIndexedDbRepository()
+    for (const [nickname, nature, skills] of [
+      ['上限あり', 'ゆうかん', ['おてつだいスピードM', 'おてつだいボーナス', '睡眠EXPボーナス']],
+      ['上限なし', 'まじめ', ['きのみの数S', 'おてつだいスピードM', '睡眠EXPボーナス']],
+      ['理想', 'ゆうかん', ['きのみの数S', 'おてつだいスピードM', 'おてつだいボーナス']],
+    ] as const) {
+      await repository.createIndividual({
+        ...createEmptyDraft(),
+        species: 'ピカチュウ',
+        nickname,
+        nature,
+        level: 12,
+        subskills: skills.map((name, index) => ({ unlockLevel: [10, 25, 50][index], name })),
+      })
+    }
+    renderEvaluate(repository)
+    const capped = await screen.findByRole('region', { name: '上限ありの役割ランク' })
+    expect(capped).toHaveTextContent('評価表 v2')
+    expect(capped).toHaveTextContent('9点・仮S → B')
+    expect(capped).toHaveTextContent('上限B きのみの数Sなし')
+    await user.click(screen.getByRole('checkbox', { name: /役割特化の確定ランク順/ }))
+    await user.click(screen.getByRole('radio', { name: 'おてつだいボーナス重視' }))
+    const [ideal, good, limited] = screen.getAllByRole('region', { name: /の役割ランク$/ })
+    expect(ideal).toHaveTextContent('おてつだいボーナス重視のランク: SSS')
+    expect(ideal).toHaveTextContent('役割特化9点・S')
+    expect(ideal).toHaveTextContent('おてつだいボーナス重視13点・SSS')
+    expect(good).toHaveTextContent('7点・A')
+    expect(limited).toBe(capped)
+  })
+})

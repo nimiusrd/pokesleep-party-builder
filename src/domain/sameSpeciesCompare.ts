@@ -7,14 +7,13 @@ import {
   evaluateIndividual,
   formatAssumedState,
   formatEvaluatedIngredients,
-  isEvaluatedSubskillUnlocked,
   planEvolution,
   type EvaluatedIndividual,
   type EvolutionOption,
 } from './evaluation.ts'
 import type { EvaluationSettings } from './evaluationSettings.ts'
 import { displayName, displaySpecies, shortId } from './individual.ts'
-import { rankIndividual, type RankedIndividual } from './rankEvaluation.ts'
+import { compareRanked, rankIndividual, type RankedIndividual } from './rankEvaluation.ts'
 import { RANK_ROLE_LABELS, type RankRoleMode } from './rankTable.ts'
 import type { Individual } from './types.ts'
 
@@ -48,6 +47,8 @@ export type SameSpeciesCompareResult = {
   species: string | null
   sharedEvolutionId: string | null
   sharedEvolutionLabel: string | null
+  sharedIngredient: string | null
+  ingredientReference: string | null
   sharedEvolutionChoices: EvolutionOption[]
   needsSharedEvolutionChoice: boolean
   cannotShareEvolution: boolean
@@ -55,14 +56,6 @@ export type SameSpeciesCompareResult = {
   pending: ComparedIndividual[]
   unaligned: ComparedIndividual[]
   differingFieldKeys: string[]
-}
-
-const RANK_ORDER: Record<RankedIndividual['rank'], number> = {
-  S: 0,
-  A: 1,
-  B: 2,
-  C: 3,
-  pending: 4,
 }
 
 export function compareIdentity(individual: Individual): CompareIdentity {
@@ -155,34 +148,16 @@ export function initialSharedEvolutionId(
   settings: EvaluationSettings,
   catalog: MasterCatalog = publishedMasterCatalog,
 ): string | null {
-  const planned = defaultSharedEvolutionId(individuals, catalog)
-  if (planned) {
-    return planned
+  const saved = new Set(
+    individuals.map(({ id }) => settings.evolutionByIndividualId[id]).filter(Boolean),
+  )
+  if (settings.mode === 'trained' && saved.size === 1) {
+    const [chosen] = saved
+    if (sharedEvolutionChoices(individuals, catalog).some((option) => option.id === chosen)) {
+      return chosen
+    }
   }
-  if (settings.mode !== 'trained' || individuals.length === 0) {
-    return null
-  }
-  const choices = sharedEvolutionChoices(individuals, catalog)
-  if (choices.length === 0) {
-    return null
-  }
-  const choiceIds = new Set(choices.map((choice) => choice.id))
-  const savedIds = [
-    ...new Set(
-      individuals
-        .map((individual) => settings.evolutionByIndividualId[individual.id])
-        .filter((id): id is string => Boolean(id) && choiceIds.has(id)),
-    ),
-  ]
-  if (savedIds.length !== 1) {
-    return null
-  }
-  const saved = savedIds[0]!
-  const conflicting = individuals.some((individual) => {
-    const chosen = settings.evolutionByIndividualId[individual.id]
-    return Boolean(chosen) && chosen !== saved
-  })
-  return conflicting ? null : saved
+  return defaultSharedEvolutionId(individuals, catalog)
 }
 
 export function settingsForSharedCompare(
@@ -327,33 +302,28 @@ function formatUnlockedSubskills(evaluated: EvaluatedIndividual): string {
       ? `Lv未入力のため解放不明: ${named.map((slot) => slot.name).join('、')}`
       : '入力済みサブスキルなし（Lv未入力）'
   }
-  const unlocked = evaluated.subskills.filter((slot) => isEvaluatedSubskillUnlocked(evaluated, slot))
-  return unlocked.length > 0 ? unlocked.map((slot) => slot.name).join('、') : '解放済みサブスキルなし'
+  const level = evaluated.assumedLevel
+  const unlocked = evaluated.subskills.filter((slot) => slot.unlockLevel <= level)
+  return unlocked.length > 0
+    ? unlocked.map((slot) => slot.name ?? `Lv${slot.unlockLevel}未確認`).join('、')
+    : '解放済みサブスキルなし'
 }
 
 function formatFutureSubskills(evaluated: EvaluatedIndividual): string {
   if (evaluated.assumedLevel == null) {
     return 'Lv未入力のため将来の解放は不明'
   }
-  const locked = evaluated.subskills.filter(
-    (slot) => slot.name && evaluated.assumedLevel != null && evaluated.assumedLevel < slot.unlockLevel,
-  )
+  const level = evaluated.assumedLevel
+  const locked = evaluated.subskills.filter((slot) => level < slot.unlockLevel)
   if (locked.length === 0) {
     return '将来解放のサブスキルなし'
   }
-  return locked.map((slot) => `${slot.name}（Lv${slot.unlockLevel}）`).join('、')
-}
-
-function formatReasons(ranked: RankedIndividual): string {
-  return ranked.reasons.map((reason) => reason.text).join(' / ')
+  return locked.map((slot) => `${slot.name ?? '未確認'}（Lv${slot.unlockLevel}）`).join('、')
 }
 
 export function compareFields(ranked: RankedIndividual): CompareField[] {
   const evaluated = ranked.evaluated
   return [
-    { key: 'rank', label: 'ランク', value: ranked.rankLabel },
-    { key: 'score', label: '合計点', value: ranked.score == null ? '判定保留' : String(ranked.score) },
-    { key: 'reasons', label: '判定理由', value: formatReasons(ranked) },
     { key: 'assumed', label: '仮定した姿とLv', value: formatAssumedState(evaluated) },
     { key: 'ingredients', label: '食材配列と個数', value: formatIngredientSequence(evaluated) },
     { key: 'nature', label: '性格', value: evaluated.nature ?? '未確認' },
@@ -376,13 +346,7 @@ export function compareFields(ranked: RankedIndividual): CompareField[] {
 function assignPlaces(entries: ComparedIndividual[]): ComparedIndividual[] {
   const ranked = entries
     .filter((entry) => entry.ranked.rank !== 'pending')
-    .sort((left, right) => {
-      const scoreDiff = (right.ranked.score ?? Number.NEGATIVE_INFINITY) - (left.ranked.score ?? Number.NEGATIVE_INFINITY)
-      if (scoreDiff !== 0) {
-        return scoreDiff
-      }
-      return RANK_ORDER[left.ranked.rank] - RANK_ORDER[right.ranked.rank]
-    })
+    .sort((left, right) => compareRanked(left.ranked, right.ranked))
 
   let place = 1
   return ranked.map((entry, index) => {
@@ -443,7 +407,7 @@ export function compareSameSpecies(
   origin: Individual,
   selected: Individual[],
   settings: EvaluationSettings,
-  sharedEvolutionId: string | null = defaultSharedEvolutionId(selected),
+  sharedEvolutionId: string | null = initialSharedEvolutionId(selected, settings),
   catalog: MasterCatalog = publishedMasterCatalog,
 ): SameSpeciesCompareResult {
   const choices = sharedEvolutionChoices(selected, catalog)
@@ -454,7 +418,7 @@ export function compareSameSpecies(
     sharedEvolutionId == null &&
     selected.some((individual) => planEvolution(individual, catalog).needsChoice)
 
-  const compared = selected.map((individual) => {
+  const candidates = selected.map((individual) => {
     const localSettings = settingsForSharedCompare(individual, settings, sharedEvolutionId, catalog)
     const ranked = rankIndividual(individual, localSettings)
     const evaluated = ranked.evaluated
@@ -470,11 +434,37 @@ export function compareSameSpecies(
     if (cannotShareEvolution && selected.length > 1) {
       reasons.push('選んだ個体で共通の進化先を揃えられないため、同条件の順位に入れていません。')
     }
-    const aligned = reasons.length === 0
+    return { individual, localSettings, ranked, reasons }
+  })
+
+  // 共通の目的食材は並べ替えで変えない。起点を外した場合は選択中の候補を使う。
+  const eligible = candidates.filter(({ reasons }) => reasons.length === 0)
+  const reference = eligible.find(({ individual, ranked }) => individual.id === origin.id && ranked.role)
+    ?? eligible.find(({ ranked }) => ranked.role)
+  const ingredientCandidates = (eligible.length ? eligible : candidates)
+    .filter(({ ranked }) => ranked.targetIngredient)
+  const source = ingredientCandidates.find(({ individual }) => individual.id === origin.id)
+    ?? ingredientCandidates[0]
+  const sharedIngredient = source?.ranked.targetIngredient ?? null
+  const autoTarget = sharedIngredient && !settings.targetIngredient
+    ? { current: sharedIngredient, next: source.ranked.nextUnlock?.targetIngredient ?? sharedIngredient }
+    : undefined
+
+  const compared = candidates.map(({ individual, localSettings, ranked: original, reasons }) => {
+    if (reference?.ranked.role && original.role && reference.ranked.role !== original.role) {
+      reasons.push('得意から決まる役割が異なります。想定する役割を指定してください。')
+    }
+    const needsSharedTarget = autoTarget && original.role === 'ingredient' && (
+      original.targetIngredient !== autoTarget.current ||
+      (original.nextUnlock && original.nextUnlock.targetIngredient !== autoTarget.next)
+    )
+    const ranked = needsSharedTarget
+      ? rankIndividual(individual, localSettings, autoTarget)
+      : original
     return {
       identity: compareIdentity(individual),
       ranked,
-      aligned,
+      aligned: reasons.length === 0,
       mismatchReasons: reasons,
       place: null,
       fields: compareFields(ranked),
@@ -482,13 +472,8 @@ export function compareSameSpecies(
   })
 
   const alignedEntries = compared.filter((entry) => entry.aligned)
-  const placed = assignPlaces(alignedEntries)
-  const placedById = new Map(placed.map((entry) => [entry.identity.individualId, entry]))
-  const aligned = alignedEntries
-    .map((entry) => placedById.get(entry.identity.individualId) ?? entry)
-    .sort((left, right) => (left.place ?? 0) - (right.place ?? 0))
-  const pending = aligned.filter((entry) => entry.ranked.rank === 'pending')
-  const rankedAligned = aligned.filter((entry) => entry.ranked.rank !== 'pending')
+  const rankedAligned = assignPlaces(alignedEntries)
+  const pending = alignedEntries.filter((entry) => entry.ranked.rank === 'pending')
   const unaligned = compared.filter((entry) => !entry.aligned)
 
   const sharedPokemon = sharedEvolutionId ? catalog.pokemonById.get(sharedEvolutionId) : undefined
@@ -497,6 +482,8 @@ export function compareSameSpecies(
     originId: origin.id,
     species: origin.species,
     sharedEvolutionId,
+    sharedIngredient,
+    ingredientReference: autoTarget ? displayName(source.individual) : null,
     sharedEvolutionLabel: sharedPokemon
       ? sharedPokemon.form
         ? `${sharedPokemon.species}（${sharedPokemon.form}）`
@@ -510,23 +497,6 @@ export function compareSameSpecies(
     unaligned,
     differingFieldKeys: differingFieldKeys([...rankedAligned, ...pending, ...unaligned]),
   }
-}
-
-export function ranksMatchSingleEvaluation(
-  individual: Individual,
-  settings: EvaluationSettings,
-  sharedEvolutionId: string | null,
-): boolean {
-  const comparedSettings = settingsForSharedCompare(individual, settings, sharedEvolutionId)
-  const compared = rankIndividual(individual, comparedSettings)
-  const single = rankIndividual(individual, comparedSettings)
-  return (
-    compared.rank === single.rank &&
-    compared.score === single.score &&
-    compared.rankLabel === single.rankLabel &&
-    compared.reasons.map((reason) => reason.text).join('\n') ===
-      single.reasons.map((reason) => reason.text).join('\n')
-  )
 }
 
 export function roleLabelForCompare(role: RankRoleMode): string {

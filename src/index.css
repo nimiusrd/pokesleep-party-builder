@@ -384,6 +384,54 @@ a {
   font-weight: 700;
 }
 
+.rank-results {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 6px;
+  margin: 0 0 10px;
+}
+
+.rank-results div {
+  padding: 8px 12px;
+  border: 1px solid #d9d0c1;
+  border-radius: 10px;
+}
+
+.rank-results .is-selected {
+  background: #e8f1e9;
+  border-color: #1f4d3a;
+  color: #1f4d3a;
+}
+
+.rank-results dt,
+.rank-cap {
+  font-size: 0.88rem;
+}
+
+.rank-results dd {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.rank-cap {
+  color: #814511;
+  font-weight: 700;
+}
+
+.rank-detail summary {
+  cursor: pointer;
+  color: #1f4d3a;
+  font-weight: 700;
+  padding: 10px 0;
+}
+
+.roster-list .rank-list > li {
+  display: list-item;
+  padding: 0;
+  border: 0;
+}
+
 .rank-list {
   margin: 0;
   padding-left: 1.2rem;

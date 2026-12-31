@@ -13,7 +13,7 @@ import {
   RANK_TABLE_VERSION,
 } from '../domain/rankTable.ts'
 
-export function EvaluationSettingsPanel() {
+export function EvaluationSettingsPanel({ comparing = false }: { comparing?: boolean }) {
   const { settings, setMode, setTargetLevel, setRankRole, setRankEmphasis, setTargetIngredient } =
     useEvaluation()
   const [targetInput, setTargetInput] = useState(String(settings.targetLevel))
@@ -124,7 +124,7 @@ export function EvaluationSettingsPanel() {
       </div>
 
       <div className="choice-set" role="radiogroup" aria-label="評価の重点">
-        <p className="choice-legend">評価の重点</p>
+        <p className="choice-legend">評価の重点（比較・並べ替えの基準）</p>
         <label className="choice">
           <input
             type="radio"
@@ -161,7 +161,8 @@ export function EvaluationSettingsPanel() {
         ))}
       </datalist>
       <p className="hint">
-        目的の食材を空欄にすると、食材役では各個体の解放済み1枠を仮定します。
+        空欄なら解放済みの一致点が最大の食材を仮選択します。同点なら早い枠を優先します。
+        {comparing ? '比較では起点の仮選択を全員に適用します。起点を外した場合や食材が不明な場合は、ほかの候補を使います。' : ''}
       </p>
       <p className="hint">
         {RANK_TABLE_SOURCE_NOTE} 評価表の版は {RANK_TABLE_VERSION} です。

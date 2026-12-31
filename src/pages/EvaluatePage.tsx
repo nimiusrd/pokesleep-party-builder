@@ -3,13 +3,13 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { EvaluationSettingsPanel } from '../components/EvaluationSettingsPanel.tsx'
 import { RankDetail } from '../components/RankDetail.tsx'
 import {
-  evaluateRoster,
   evaluatedAsIndividual,
   evaluatedCandidateSummary,
   formatAssumedState,
   sameSpeciesKey,
 } from '../domain/evaluation.ts'
-import { formatRankLine, rankRoster } from '../domain/rankEvaluation.ts'
+import { compareRanked, rankRoster } from '../domain/rankEvaluation.ts'
+import { RANK_EMPHASIS_LABELS } from '../domain/rankTable.ts'
 import { displayName, displaySpecies, shortId } from '../domain/individual.ts'
 import { clearSlot, createParty, emptySlots, placeIndividual, slotIndexOf } from '../domain/party.ts'
 import {
@@ -31,6 +31,7 @@ export function EvaluatePage() {
   const [parties, setParties] = useState<Party[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [sortByRank, setSortByRank] = useState(false)
   const [compareSpecies, setCompareSpecies] = useState('')
   const [trialSlots, setTrialSlots] = useState<PartySlots>(emptySlots())
   const [trialPicker, setTrialPicker] = useState<number | null>(null)
@@ -57,21 +58,20 @@ export function EvaluatePage() {
     void reload()
   }, [storage])
 
-  const evaluatedById = useMemo(
-    () => evaluateRoster(individuals, settings),
-    [individuals, settings],
-  )
   const rankedById = useMemo(() => rankRoster(individuals, settings), [individuals, settings])
+  const ordered = sortByRank
+    ? [...individuals].sort((left, right) => compareRanked(rankedById.get(left.id)!, rankedById.get(right.id)!))
+    : individuals
   const evaluatedIndividuals = useMemo(() => {
     const views = new Map<string, Individual>()
     for (const individual of individuals) {
-      const evaluated = evaluatedById.get(individual.id)
+      const evaluated = rankedById.get(individual.id)?.evaluated
       if (evaluated) {
         views.set(individual.id, evaluatedAsIndividual(individual, evaluated))
       }
     }
     return views
-  }, [evaluatedById, individuals])
+  }, [rankedById, individuals])
 
   const speciesOptions = useMemo(() => {
     const keys = new Map<string, string>()
@@ -130,81 +130,81 @@ export function EvaluatePage() {
       ) : null}
 
       {!loading && individuals.length > 0 ? (
-        <ul className="roster-list">
-          {individuals.map((individual) => {
-            const evaluated = evaluatedById.get(individual.id)
-            const ranked = rankedById.get(individual.id)
-            if (!evaluated) {
-              return null
-            }
-            const selected =
-              settings.evolutionByIndividualId[individual.id] ??
-              evaluated.assumedMasterId ??
-              evaluated.evolution.currentMasterId ??
-              ''
-            return (
-              <li key={individual.id} id={`individual-${individual.id}`}>
-                <div>
-                  <p className="roster-name">
-                    {displayName(individual)}
-                    {focusId === individual.id ? '（詳細）' : ''}
-                  </p>
-                  <p className="roster-meta">
-                    記録: {displaySpecies(individual)}
-                    {individual.level != null ? ` / Lv${individual.level}` : ' / Lv未入力'}
-                  </p>
-                  <p className="status">{formatAssumedState(evaluated)}</p>
-                  {ranked ? <p className="rank-line">ランク: {ranked.rankLabel}</p> : null}
-                  {ranked ? <p className="roster-meta">{formatRankLine(ranked)}</p> : null}
-                  <p className="roster-meta">{evaluatedCandidateSummary(evaluated)}</p>
-                  <p className="roster-meta">
-                    性格: {evaluated.nature ?? '未入力'} / タイプ: {evaluated.type ?? '未入力'} / 得意:{' '}
-                    {evaluated.specialty ?? '未入力'}
-                  </p>
-                  <p className="roster-meta">
-                    メインスキル: {evaluated.mainSkill ?? '未確認'}
-                    {evaluated.mainSkillLevel != null ? ` Lv${evaluated.mainSkillLevel}` : ''}
-                  </p>
-                  <p className="roster-meta">SP: {evaluated.sp ?? '未入力'}（推計なし）</p>
-                  {evaluated.evolution.options.length > 1 && settings.mode === 'trained' ? (
-                    <label className="stack-label">
-                      {displayName(individual)}の仮定する姿
-                      <select
-                        value={selected}
-                        onChange={(event) => setEvolution(individual.id, event.target.value || null)}
-                      >
-                        {evaluated.evolution.needsChoice && !settings.evolutionByIndividualId[individual.id] ? (
-                          <option value={evaluated.evolution.currentMasterId ?? ''}>
-                            分岐があるので選んでください
-                          </option>
-                        ) : null}
-                        {evaluated.evolution.options.map((option) => (
-                          <option key={option.id} value={option.id}>
-                            {option.label}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  ) : null}
-                  {evaluated.notes.map((note) => (
-                    <p key={note} className="hint">
-                      {note}
+        <section aria-label="個体の評価一覧">
+          <label className="checkbox-label">
+            <input
+              type="checkbox"
+              checked={sortByRank}
+              onChange={(event) => setSortByRank(event.target.checked)}
+            />
+            {RANK_EMPHASIS_LABELS[settings.rankEmphasis]}の確定ランク順で表示（同ランクは点数順）
+          </label>
+          <ul className="roster-list">
+            {ordered.map((individual) => {
+              const ranked = rankedById.get(individual.id)!
+              const evaluated = ranked.evaluated
+              const selected = ranked.needsEvolutionChoice ? '' : evaluated.assumedMasterId ?? ''
+              return (
+                <li key={individual.id} id={`individual-${individual.id}`}>
+                  <div>
+                    <p className="roster-name">
+                      {displayName(individual)}
+                      {focusId === individual.id ? '（詳細）' : ''}
                     </p>
-                  ))}
-                  {ranked ? (
+                    <p className="roster-meta">
+                      記録: {displaySpecies(individual)}
+                      {individual.level != null ? ` / Lv${individual.level}` : ' / Lv未入力'}
+                    </p>
+                    <p className="status">{formatAssumedState(evaluated)}</p>
                     <RankDetail ranked={ranked} heading={`${displayName(individual)}の役割ランク`} />
-                  ) : null}
-                  <p className="roster-id">ID: {shortId(individual.id)}</p>
-                  <p>
-                    <Link to={`/compare?from=${individual.id}`}>
-                      {displayName(individual)}の同種を比較
-                    </Link>
-                  </p>
-                </div>
-              </li>
-            )
-          })}
-        </ul>
+                    <h4>個体の記録と育成の仮定</h4>
+                    <p className="roster-meta">{evaluatedCandidateSummary(evaluated)}</p>
+                    <p className="roster-meta">
+                      性格: {evaluated.nature ?? '未入力'} / タイプ: {evaluated.type ?? '未入力'} / 得意:{' '}
+                      {evaluated.specialty ?? '未入力'}
+                    </p>
+                    <p className="roster-meta">
+                      メインスキル: {evaluated.mainSkill ?? '未確認'}
+                      {evaluated.mainSkillLevel != null ? ` Lv${evaluated.mainSkillLevel}` : ''}
+                    </p>
+                    <p className="roster-meta">SP: {evaluated.sp ?? '未入力'}（推計なし）</p>
+                    {evaluated.evolution.options.length > 1 && settings.mode === 'trained' ? (
+                      <label className="stack-label">
+                        {displayName(individual)}の仮定する姿
+                        <select
+                          value={selected}
+                          onChange={(event) => setEvolution(individual.id, event.target.value || null)}
+                        >
+                          {ranked.needsEvolutionChoice ? (
+                            <option value="">
+                              分岐があるので選んでください
+                            </option>
+                          ) : null}
+                          {evaluated.evolution.options.map((option) => (
+                            <option key={option.id} value={option.id}>
+                              {option.label}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    ) : null}
+                    {evaluated.notes.map((note) => (
+                      <p key={note} className="hint">
+                        {note}
+                      </p>
+                    ))}
+                    <p className="roster-id">ID: {shortId(individual.id)}</p>
+                    <p>
+                      <Link to={`/compare?from=${individual.id}`}>
+                        {displayName(individual)}の同種を比較
+                      </Link>
+                    </p>
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
       ) : null}
 
       {!loading && individuals.length > 0 ? (
@@ -243,7 +243,7 @@ export function EvaluatePage() {
           <ol className="editor-slots">
             {trialSlots.map((slot, index) => {
               const individual = slot ? individuals.find((entry) => entry.id === slot) : undefined
-              const evaluated = slot ? evaluatedById.get(slot) : undefined
+              const evaluated = slot ? rankedById.get(slot)?.evaluated : undefined
               return (
                 <li key={`trial-slot-${index}`}>
                   <div>
@@ -290,7 +290,7 @@ export function EvaluatePage() {
                 {individuals.map((individual) => {
                   const placedIndex = slotIndexOf(trialSlots, individual.id)
                   const placedElsewhere = placedIndex !== -1 && placedIndex !== trialPicker
-                  const evaluated = evaluatedById.get(individual.id)
+                  const evaluated = rankedById.get(individual.id)?.evaluated
                   return (
                     <li key={individual.id}>
                       <div>
