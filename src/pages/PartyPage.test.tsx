@@ -114,12 +114,12 @@ describe('Party page', () => {
     expect(screen.queryByRole('button', { name: 'にを1枠に入れる' })).not.toBeInTheDocument()
 
     await user.clear(screen.getByLabelText('名前で絞り込み'))
-    await user.type(screen.getByLabelText('タイプで絞り込み'), 'くさ')
+    await user.type(screen.getByLabelText('タイプで絞り込み'), 'くさ{Enter}')
     expect(screen.getByRole('button', { name: 'たねを1枠に入れる' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'いちを1枠に入れる' })).not.toBeInTheDocument()
 
     await user.clear(screen.getByLabelText('タイプで絞り込み'))
-    await user.type(screen.getByLabelText('得意で絞り込み'), '食材')
+    await user.type(screen.getByLabelText('得意で絞り込み'), '食材{Enter}')
     expect(screen.getByRole('button', { name: 'にを1枠に入れる' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'たねを1枠に入れる' })).not.toBeInTheDocument()
   })
@@ -397,6 +397,94 @@ describe('Party page', () => {
     expect(second.id).not.toBe(first.id)
   })
 
+  it('fills the fixed favorites on field selection, uses them for matching, and saves them', async () => {
+    const user = userEvent.setup()
+    const repository = createIndexedDbRepository()
+    const water = await repository.createIndividual({
+      ...createEmptyDraft(),
+      species: 'シャワーズ',
+      nickname: 'みず',
+      type: 'みず',
+    })
+    await repository.saveParty(createParty('砂浜の編成', [water.id, null, null, null, null]))
+    renderParty(repository)
+    await showCurrentEvaluation(user)
+    await user.click(await screen.findByRole('button', { name: '編集' }))
+    const field = screen.getByRole('combobox', { name: 'フィールド' })
+    await user.type(field, 'しあん')
+    expect(screen.getByRole('radio', { name: '未設定' })).toBeChecked()
+    await user.click(screen.getByRole('option', { name: 'シアンの砂浜' }))
+    expect(screen.getByRole('radio', { name: '通常' })).toBeChecked()
+    expect(screen.getByLabelText('好物のきのみ1の名前')).toHaveValue('オレンのみ')
+    expect(screen.getByLabelText('好物のきのみ1の対応タイプ')).toHaveValue('みず')
+    expect(screen.getByLabelText('好物のきのみ2の名前')).toHaveValue('モモンのみ')
+    expect(screen.getByLabelText('好物のきのみ2の対応タイプ')).toHaveValue('フェアリー')
+    expect(screen.getByLabelText('好物のきのみ3の名前')).toHaveValue('シーヤのみ')
+    expect(screen.getByLabelText('好物のきのみ3の対応タイプ')).toHaveValue('ひこう')
+    const summary = screen.getByRole('region', { name: '編集中の編成の確認' })
+    expect(summary).toHaveTextContent('1枠: 一致（好物 / みず / オレンのみ）')
+
+    await user.click(screen.getByRole('radio', { name: 'EX' }))
+    expect(screen.getByLabelText('メインのきのみの名前')).toHaveValue('')
+    expect(screen.getByLabelText('サブのきのみ2の対応タイプ')).toHaveValue('')
+    await user.click(screen.getByRole('radio', { name: '通常' }))
+    await user.click(screen.getByRole('button', { name: '編成を保存' }))
+    await waitFor(async () => {
+      const [saved] = await repository.listParties()
+      expect(saved.fieldConditions).toEqual({
+        fieldName: 'シアンの砂浜',
+        mode: 'normal',
+        favoriteBerries: [
+          { role: 'favorite', berryName: 'オレンのみ', mappedType: 'みず' },
+          { role: 'favorite', berryName: 'モモンのみ', mappedType: 'フェアリー' },
+          { role: 'favorite', berryName: 'シーヤのみ', mappedType: 'ひこう' },
+        ],
+        typeBerryMappings: [],
+      })
+    })
+  })
+
+  it('keeps the berry and type in the same row in sync when either selection changes', async () => {
+    const user = userEvent.setup()
+    renderParty(createIndexedDbRepository())
+    await showCurrentEvaluation(user)
+    await user.click(await screen.findByRole('button', { name: '新しい編成' }))
+    await user.type(screen.getByLabelText('フィールド'), 'しあん{Enter}')
+
+    const berry = screen.getByLabelText('好物のきのみ1の名前')
+    const type = screen.getByLabelText('好物のきのみ1の対応タイプ')
+    await user.type(berry, 'ひめり')
+    expect(type).toHaveValue('みず')
+    await user.keyboard('{Enter}')
+    expect(type).toHaveValue('ほのお')
+    await user.type(type, 'くさ')
+    expect(berry).toHaveValue('ヒメリのみ')
+    await user.click(screen.getByRole('option', { name: 'くさ' }))
+    expect(type).toHaveValue('くさ')
+    expect(berry).toHaveValue('ドリのみ')
+    await user.clear(type)
+    expect(berry).toHaveValue('')
+    expect(screen.getByLabelText('好物のきのみ2の名前')).toHaveValue('モモンのみ')
+    await user.type(berry, 'うぶ{Enter}')
+    expect(type).toHaveValue('でんき')
+    await user.click(berry)
+    await user.click(screen.getByRole('option', { name: '選択を解除' }))
+    expect(type).toHaveValue('')
+    expect(screen.getByLabelText('好物のきのみ2の対応タイプ')).toHaveValue('フェアリー')
+
+    await user.click(screen.getByRole('button', { name: 'タイプときのみの対応を追加' }))
+    const supplement = screen.getByLabelText('手動補足1のきのみ')
+    await user.type(supplement, 'やちぇ{Enter}')
+    expect(screen.getByLabelText('手動補足1のタイプ')).toHaveValue('ドラゴン')
+    await user.clear(supplement)
+    const supplementType = screen.getByLabelText('手動補足1のタイプ')
+    expect(supplementType).toHaveValue('')
+    await user.type(supplementType, 'いわ{Enter}')
+    expect(supplement).toHaveValue('オボンのみ')
+    await user.clear(supplementType)
+    expect(supplement).toHaveValue('')
+  })
+
   it('saves field conditions, keeps alternatives independent, and compares mission plans', async () => {
     const user = userEvent.setup()
     const repository = createIndexedDbRepository()
@@ -438,11 +526,17 @@ describe('Party page', () => {
     await user.click(await screen.findByRole('button', { name: '新しい編成' }))
     await user.type(screen.getByLabelText('編成名'), 'ミッション案')
     await user.selectOptions(screen.getByLabelText('用途'), 'mission')
-    await user.type(screen.getByLabelText('フィールド'), 'ワカクサ本島')
+    const field = screen.getByRole('combobox', { name: 'フィールド' })
+    await user.type(field, 'わかくさ')
+    await user.click(screen.getByRole('option', { name: 'ワカクサ本島' }))
     await user.click(screen.getByRole('radio', { name: 'EX' }))
-    await user.type(screen.getByLabelText('メインのきのみの対応タイプ'), 'エスパー')
-    await user.type(screen.getByLabelText('サブのきのみ1の対応タイプ'), 'あく')
-    await user.type(screen.getByLabelText('サブのきのみ2の対応タイプ'), 'みず')
+    await user.type(screen.getByLabelText('メインのきのみの名前'), 'まご')
+    await user.click(screen.getByRole('option', { name: 'マゴのみ' }))
+    expect(screen.getByLabelText('メインのきのみの対応タイプ')).toHaveValue('エスパー')
+    await user.type(screen.getByLabelText('サブのきのみ1の名前'), 'うい{Enter}')
+    expect(screen.getByLabelText('サブのきのみ1の対応タイプ')).toHaveValue('あく')
+    await user.type(screen.getByLabelText('サブのきのみ2の対応タイプ'), 'みず{Enter}')
+    expect(screen.getByLabelText('サブのきのみ2の名前')).toHaveValue('オレンのみ')
 
     await user.click(screen.getByRole('button', { name: '1枠に追加' }))
     await user.click(screen.getByRole('button', { name: 'みゅうを1枠に入れる' }))
@@ -474,10 +568,15 @@ describe('Party page', () => {
     const after = parties.find((party) => party.name === '達成後案')
     expect(mission?.purpose).toBe('mission')
     expect(mission?.slots[1]).toBe(dark.id)
+    expect(mission?.fieldConditions.fieldName).toBe('ワカクサ本島')
     expect(mission?.fieldConditions.mode).toBe('ex')
+    expect(mission?.fieldConditions.favoriteBerries[2]).toEqual({
+      role: 'sub', berryName: 'オレンのみ', mappedType: 'みず',
+    })
     expect(after?.purpose).toBe('after-mission')
     expect(after?.slots[0]).toBe(mew.id)
     expect(after?.slots[1]).toBe(otherDark.id)
+    expect(after?.fieldConditions.favoriteBerries[0]?.berryName).toBe('マゴのみ')
     expect(after?.fieldConditions.favoriteBerries[0]?.mappedType).toBe('エスパー')
 
     await user.selectOptions(screen.getByLabelText('比較する編成1'), mission!.id)
@@ -523,7 +622,13 @@ describe('Party page', () => {
 
     expect(await screen.findByRole('heading', { name: '進化確認' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: '編集' }))
-    expect(screen.getByLabelText('フィールド')).toHaveValue('未知の島')
+    const field = screen.getByRole('combobox', { name: 'フィールド' })
+    expect(field).toHaveValue('未知の島')
+    await user.click(field)
+    expect(screen.queryByRole('option', { name: '未知の島' })).not.toBeInTheDocument()
+    await user.type(field, '候補外{Enter}')
+    await user.tab()
+    expect(field).toHaveValue('未知の島')
     const editorSummary = screen.getByRole('region', { name: '編集中の編成の確認' })
     expect(within(editorSummary).getByText(/1枠: 一致（好物 \/ あく/)).toBeInTheDocument()
     expect(within(editorSummary).getAllByText(/未知の島/).length).toBeGreaterThan(0)

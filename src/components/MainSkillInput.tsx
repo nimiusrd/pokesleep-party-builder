@@ -1,5 +1,6 @@
-import { useId } from 'react'
-import { MEW_INITIAL_SKILL, MEW_SKILL_OPTIONS } from '../ocr/dictionaries.ts'
+import { MAIN_SKILL_OPTIONS, MEW_OPTIONS } from '../domain/individualOptions.ts'
+import { MEW_INITIAL_SKILL } from '../ocr/dictionaries.ts'
+import { SearchSelect } from './SearchSelect.tsx'
 
 type Props = {
   species: string
@@ -9,26 +10,16 @@ type Props = {
 }
 
 export function MainSkillInput({ species, form, value, onChange }: Props) {
-  const listId = useId()
   const mew = species.trim() === 'ミュウ' && !form.trim()
   return (
-    <>
-      <label>
-        メインスキル
-        <input
-          value={value}
-          onChange={(event) => onChange(event.target.value)}
-          list={mew ? listId : undefined}
-          autoComplete="off"
-        />
-      </label>
-      {mew && (
-        <datalist id={listId}>
-          {MEW_SKILL_OPTIONS.map((skill) => (
-            <option key={skill} value={`オールマイティー(${skill})`} label={skill === MEW_INITIAL_SKILL ? '初期' : skill} />
-          ))}
-        </datalist>
-      )}
-    </>
+    <div>
+      <SearchSelect
+        label="メインスキル"
+        options={mew ? MEW_OPTIONS : MAIN_SKILL_OPTIONS}
+        value={value}
+        onChange={onChange}
+      />
+      {mew && <p className="hint">初期設定は「{MEW_INITIAL_SKILL}」です。現在の設定が不明なら空欄にできます。</p>}
+    </div>
   )
 }

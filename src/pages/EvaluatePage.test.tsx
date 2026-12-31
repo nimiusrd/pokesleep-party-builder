@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
@@ -17,6 +17,21 @@ function renderEvaluate(repository = createIndexedDbRepository()) {
 }
 
 describe('Evaluate page', () => {
+  it('searches comparison choices by display name and keeps the selected form distinct', async () => {
+    const user = userEvent.setup()
+    const repository = createIndexedDbRepository()
+    await repository.createIndividual({ ...createEmptyDraft(), species: 'ウパー' })
+    const regional = await repository.createIndividual({ ...createEmptyDraft(), species: 'ウパー', form: 'パルデア' })
+    renderEvaluate(repository)
+    const select = await screen.findByRole('combobox', { name: '比較する種族' })
+    await user.type(select, 'ぱるであ')
+    const options = within(screen.getByRole('listbox', { name: '比較する種族の候補' }))
+    await user.click(options.getByRole('option', { name: 'ウパー（パルデア）' }))
+    expect(select).toHaveValue('ウパー（パルデア）')
+    expect(screen.getByRole('link', { name: 'ウパー（パルデア）の同種を比較' }))
+      .toHaveAttribute('href', `/compare?from=${regional.id}`)
+  })
+
   it('shows trained defaults, lets the user change target level, and switch to current', async () => {
     const user = userEvent.setup()
     const repository = createIndexedDbRepository()
@@ -37,13 +52,13 @@ describe('Evaluate page', () => {
     renderEvaluate(repository)
 
     expect(await screen.findByRole('radio', { name: '育成後' })).toBeChecked()
-    expect(screen.getByLabelText('目標Lv')).toHaveValue(60)
+    expect(screen.getByLabelText('目標Lv')).toHaveValue('60')
     expect(await screen.findByText('育成後の仮定: ウェーニバル / Lv60', { selector: '.status' })).toBeInTheDocument()
     expect(screen.getByText(/タイプ: かくとう/)).toBeInTheDocument()
 
     const target = screen.getByLabelText('目標Lv')
     await user.clear(target)
-    await user.type(target, '30')
+    await user.type(target, '30{Enter}')
     await user.tab()
     expect(await screen.findByText('育成後の仮定: ウェーニバル / Lv30', { selector: '.status' })).toBeInTheDocument()
 
@@ -109,7 +124,7 @@ describe('Evaluate page', () => {
 
     const target = screen.getByLabelText('目標Lv')
     await user.clear(target)
-    await user.type(target, '49')
+    await user.type(target, '49{Enter}')
     await user.tab()
     expect(await screen.findByText('育成後の仮定: ライチュウ / Lv49', { selector: '.status' })).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'きのみの役割ランク' })).toHaveTextContent('未解放')

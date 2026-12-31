@@ -183,7 +183,7 @@ describe('Compare page', () => {
 
     const target = screen.getByLabelText('目標Lv')
     await user.clear(target)
-    await user.type(target, '30')
+    await user.type(target, '30{Enter}')
     await user.tab()
     expect(await screen.findAllByText(/育成後の仮定: ウェーニバル \/ Lv30/)).not.toHaveLength(0)
   })
@@ -366,7 +366,7 @@ describe('v2 comparison screen', () => {
     await user.click(screen.getByRole('radio', { name: 'おてつだいボーナス重視' }))
     expect(screen.getByText(/順位はおてつだいボーナス重視の確定ランク順/)).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: /^1位 \/ チーム/ })).toBeInTheDocument()
-    await user.type(screen.getByLabelText('目的の食材'), 'ワカクサ大豆')
+    await user.type(screen.getByLabelText('目的の食材'), 'ワカクサ大豆{Enter}')
     await user.tab()
     expect(screen.getByText('共通の目的食材: ワカクサ大豆')).toBeInTheDocument()
     for (const region of screen.getAllByRole('region', { name: /の役割ランク$/ })) {

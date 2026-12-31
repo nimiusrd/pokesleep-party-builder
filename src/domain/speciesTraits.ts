@@ -3,9 +3,10 @@ import { isChangeableMainSkill } from '../ocr/matchMainSkill.ts'
 import { blankToNull, numberToInput, parseOptionalNumber } from './text.ts'
 import type { Individual, IndividualDraft } from './types.ts'
 
-const speciesWithForms = new Set(
-  [...publishedMasterCatalog.pokemonById.values()].filter((entry) => entry.form).map((entry) => entry.species),
-)
+const formsBySpecies = new Map<string, string[]>()
+for (const { species, form } of publishedMasterCatalog.pokemonById.values()) {
+  if (form) formsBySpecies.set(species, [...formsBySpecies.get(species) ?? [], form])
+}
 
 type IngredientInputs = [string | null, string | null, string | null]
 
@@ -62,8 +63,8 @@ export function resolveSpeciesTraits(fields: SpeciesFields, existing?: Individua
   }
   const ingredients = [ingredientAt(0), ingredientAt(1), ingredientAt(2)]
   return {
-    // マスター未登録の種族や、登録済みの独自のすがたは手入力できるようにする。
-    showForm: Boolean(form || (species && (!master || speciesWithForms.has(species)))),
+    formOptions: formsBySpecies.get(species ?? '') ?? [],
+    hasRegularForm: !!findMasterPokemon(publishedMasterCatalog, species, null),
     type: fields.type ?? saved?.type ?? master?.type ?? '',
     specialty: fields.specialty ?? saved?.specialty ?? master?.specialty ?? '',
     mainSkill: fields.mainSkill ?? saved?.mainSkill ?? fixedSkill,

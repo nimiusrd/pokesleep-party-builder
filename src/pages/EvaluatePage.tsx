@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { EvaluationSettingsPanel } from '../components/EvaluationSettingsPanel.tsx'
 import { RankDetail } from '../components/RankDetail.tsx'
+import { SearchSelect } from '../components/SearchSelect.tsx'
 import {
   evaluatedAsIndividual,
   evaluatedCandidateSummary,
@@ -78,7 +79,7 @@ export function EvaluatePage() {
     for (const individual of individuals) {
       keys.set(sameSpeciesKey(individual), displaySpecies(individual))
     }
-    return [...keys.entries()].sort((left, right) => left[1].localeCompare(right[1], 'ja'))
+    return new Map([...keys].sort((left, right) => left[1].localeCompare(right[1], 'ja')))
   }, [individuals])
 
   const compared = individuals.filter((individual) => sameSpeciesKey(individual) === compareSpecies)
@@ -213,17 +214,13 @@ export function EvaluatePage() {
           <p>
             同じ種族の育成候補を、共通の目標Lvと進化先で並べます。5匹の編成比較とは別です。個体詳細から同種の候補を複数選べます。
           </p>
-          <label className="stack-label">
-            比較する種族
-            <select value={compareSpecies} onChange={(event) => setCompareSpecies(event.target.value)}>
-              <option value="">選んでください</option>
-              {speciesOptions.map(([key, label]) => (
-                <option key={key} value={key}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
+          <SearchSelect
+            label="比較する種族"
+            value={compareSpecies}
+            options={[...speciesOptions.keys()]}
+            getLabel={(key) => speciesOptions.get(key)!}
+            onChange={setCompareSpecies}
+          />
           {compared.length > 0 ? (
             <p>
               <Link to={`/compare?from=${compared[0]!.id}`}>

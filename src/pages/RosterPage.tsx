@@ -100,7 +100,7 @@ export function RosterPage() {
   return (
     <section className="panel">
       <h2>手持ち</h2>
-      <p>個体を手入力して、このブラウザ内に保存します。未読の項目は空欄のまま残せます。</p>
+      <p>個体はこのブラウザ内に保存します。不明な項目は空欄にできます。</p>
 
       {editor.mode === 'closed' ? (
         <button

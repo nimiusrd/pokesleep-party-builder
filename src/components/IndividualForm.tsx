@@ -1,8 +1,13 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { canonicalSubskillUnlockLevel, createEmptyDraft } from '../domain/individual.ts'
-import { changeSpecies, ingredientsForDraft, resolveSpeciesTraits, type SpeciesFields } from '../domain/speciesTraits.ts'
+import { LEVEL_OPTIONS, SKILL_LEVEL_OPTIONS, SPECIALTY_OPTIONS, TYPE_OPTIONS } from '../domain/individualOptions.ts'
+import { ingredientsForDraft, resolveSpeciesTraits, type SpeciesFields } from '../domain/speciesTraits.ts'
 import { blankToNull, numberToInput, parseOptionalNumber, textToInput } from '../domain/text.ts'
 import { SUBSKILL_UNLOCK_LEVELS, type Individual, type IndividualDraft } from '../domain/types.ts'
+import { NATURES, SUBSKILLS } from '../ocr/dictionaries.ts'
+import { IngredientSelects } from './IngredientSelects.tsx'
+import { SearchSelect } from './SearchSelect.tsx'
+import { SpeciesSelect } from './SpeciesSelect.tsx'
 import { MainSkillInput } from './MainSkillInput.tsx'
 
 type IndividualFormProps = {
@@ -103,25 +108,9 @@ export function IndividualForm({
 
   return (
     <form className="stack-form" onSubmit={handleSubmit}>
+      <p className="hint">種族やスキルは名前の一部で検索できます。候補をタップするか、Enterで確定してください。</p>
       <div className="field-grid">
-        <label>
-          種族
-          <input
-            value={form.species}
-            onChange={(event) => setForm({ ...form, ...changeSpecies(form, event.target.value) })}
-            autoComplete="off"
-          />
-        </label>
-        {traits.showForm && (
-          <label>
-            フォルム
-            <input
-              value={form.form}
-              onChange={(event) => update('form', event.target.value)}
-              autoComplete="off"
-            />
-          </label>
-        )}
+        <SpeciesSelect fields={form} traits={traits} onChange={(changes) => setForm({ ...form, ...changes })} />
         <label>
           ニックネーム
           <input
@@ -130,14 +119,13 @@ export function IndividualForm({
             autoComplete="off"
           />
         </label>
-        <label>
-          Lv
-          <input
-            inputMode="decimal"
-            value={form.level}
-            onChange={(event) => update('level', event.target.value)}
-          />
-        </label>
+        <SearchSelect
+          label="Lv"
+          numeric
+          options={LEVEL_OPTIONS}
+          value={form.level}
+          onChange={(value) => update('level', value)}
+        />
         <label>
           SP
           <input
@@ -146,60 +134,44 @@ export function IndividualForm({
             onChange={(event) => update('sp', event.target.value)}
           />
         </label>
-        <label>
-          タイプ
-          <input
-            value={traits.type}
-            onChange={(event) => update('type', event.target.value)}
-            autoComplete="off"
-          />
-        </label>
-        <label>
-          得意
-          <input
-            value={traits.specialty}
-            onChange={(event) => update('specialty', event.target.value)}
-            autoComplete="off"
-          />
-        </label>
-        <label>
-          性格
-          <input
-            value={form.nature}
-            onChange={(event) => update('nature', event.target.value)}
-            autoComplete="off"
-          />
-        </label>
+        <SearchSelect
+          label="タイプ"
+          options={TYPE_OPTIONS}
+          value={traits.type}
+          onChange={(value) => update('type', value)}
+        />
+        <SearchSelect
+          label="得意"
+          options={SPECIALTY_OPTIONS}
+          value={traits.specialty}
+          onChange={(value) => update('specialty', value)}
+        />
+        <SearchSelect
+          label="性格"
+          options={NATURES}
+          value={form.nature}
+          onChange={(value) => update('nature', value)}
+        />
       </div>
 
       <fieldset>
         <legend>食材</legend>
-        {traits.ingredientNames.map((name, index) => (
+        {traits.ingredientSlots.map((slot, index) => (
           <div className="ingredient-row" key={`ingredient-${index + 1}`}>
-            <label>
-              食材{index + 1}
-              <input
-                value={name}
-                onChange={(event) => {
-                  const next = [...form.ingredientNames] as FormState['ingredientNames']
-                  next[index] = event.target.value
-                  update('ingredientNames', next)
-                }}
-                autoComplete="off"
-              />
-            </label>
-            <label>
-              個数
-              <input
-                inputMode="decimal"
-                value={traits.ingredientCounts[index]}
-                onChange={(event) => {
-                  const next = [...form.ingredientCounts] as FormState['ingredientCounts']
-                  next[index] = event.target.value
-                  update('ingredientCounts', next)
-                }}
-              />
-            </label>
+            <IngredientSelects
+              index={index}
+              slot={slot}
+              onNameChange={(value) => {
+                const next = [...form.ingredientNames] as FormState['ingredientNames']
+                next[index] = value
+                update('ingredientNames', next)
+              }}
+              onCountChange={(value) => {
+                const next = [...form.ingredientCounts] as FormState['ingredientCounts']
+                next[index] = value
+                update('ingredientCounts', next)
+              }}
+            />
           </div>
         ))}
       </fieldset>
@@ -211,31 +183,29 @@ export function IndividualForm({
           value={traits.mainSkill}
           onChange={(value) => update('mainSkill', value)}
         />
-        <label>
-          メインスキルLv
-          <input
-            inputMode="decimal"
-            value={form.mainSkillLevel}
-            onChange={(event) => update('mainSkillLevel', event.target.value)}
-          />
-        </label>
+        <SearchSelect
+          label="メインスキルLv"
+          numeric
+          options={SKILL_LEVEL_OPTIONS}
+          value={form.mainSkillLevel}
+          onChange={(value) => update('mainSkillLevel', value)}
+        />
       </div>
 
       <fieldset>
         <legend>サブスキル</legend>
         {unlockLevels.map((unlockLevel, index) => (
-          <label key={unlockLevel}>
-            Lv{unlockLevel}
-            <input
-              value={form.subskills[index] ?? ''}
-              onChange={(event) => {
-                const next = [...form.subskills]
-                next[index] = event.target.value
-                update('subskills', next)
-              }}
-              autoComplete="off"
-            />
-          </label>
+          <SearchSelect
+            key={unlockLevel}
+            label={`Lv${unlockLevel}`}
+            options={SUBSKILLS}
+            value={form.subskills[index] ?? ''}
+            onChange={(value) => {
+              const next = [...form.subskills]
+              next[index] = value
+              update('subskills', next)
+            }}
+          />
         ))}
       </fieldset>
 

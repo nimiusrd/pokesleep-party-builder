@@ -1,4 +1,5 @@
 import { publishedMasterCatalog } from '../data/masterCatalog.ts'
+import { BERRY_TYPES, type BerryName } from './berries.ts'
 import { blankToNull } from './text.ts'
 import type {
   FavoriteBerrySlot,
@@ -13,6 +14,20 @@ import type {
 
 export const NORMAL_FAVORITE_COUNT = 3
 export const EX_SUB_FAVORITE_COUNT = 2
+
+// 通常の好物が固定されている場合だけ初期値を持つ。EX には適用しない。
+type FixedBerries = readonly [BerryName, BerryName, BerryName]
+const normalFavorites = new Map<string, FixedBerries | null>([
+  ['ワカクサ本島', null],
+  ['シアンの砂浜', ['オレンのみ', 'モモンのみ', 'シーヤのみ']],
+  ['トープ洞窟', ['ヒメリのみ', 'フィラのみ', 'オボンのみ']],
+  ['ウノハナ雪原', ['チーゴのみ', 'キーのみ', 'ウイのみ']],
+  ['ラピスラズリ湖畔', ['ドリのみ', 'マゴのみ', 'クラボのみ']],
+  ['ゴールド旧発電所', ['ウブのみ', 'ブリーのみ', 'ベリブのみ']],
+  ['アンバー渓谷', ['カゴのみ', 'ラムのみ', 'ヤチェのみ']],
+])
+
+export const FIELD_NAMES = [...normalFavorites.keys()]
 
 export const FIELD_MODE_LABELS: Record<FieldMode, string> = {
   normal: '通常',
@@ -193,22 +208,52 @@ export function normalizeFieldConditions(value: unknown): PartyFieldConditions {
   }
 }
 
+function fixedBerriesFor(fieldName: string | null, mode: FieldMode | null) {
+  return mode === 'normal' && fieldName ? normalFavorites.get(fieldName) ?? null : null
+}
+
+function changeField(
+  conditions: PartyFieldConditions,
+  fieldName: string | null,
+  mode: FieldMode | null,
+): PartyFieldConditions {
+  const next = copyFieldConditions(conditions)
+  next.fieldName = fieldName
+  next.mode = mode
+  const fixed = fixedBerriesFor(fieldName, mode)
+  const previousFixed = fixedBerriesFor(conditions.fieldName, conditions.mode)
+  next.favoriteBerries = favoriteSlotsForMode(mode).map((template, index) => {
+    const berryName = fixed?.[index]
+    if (berryName) {
+      return { ...template, berryName, mappedType: BERRY_TYPES[berryName] }
+    }
+
+    // 抽選のフィールドや EX に切り替えたら、以前の固定値と一致する組だけを外す。
+    const previous = conditions.favoriteBerries[index]
+    const oldBerry = previousFixed?.[index]
+    if (!previous) return template
+    const wasFixed = oldBerry && previous.berryName === oldBerry && previous.mappedType === BERRY_TYPES[oldBerry]
+    if (wasFixed) return template
+    return { ...previous, role: template.role }
+  })
+  return next
+}
+
+export function applyFieldName(
+  conditions: PartyFieldConditions,
+  fieldName: string | null,
+): PartyFieldConditions {
+  const mode = conditions.mode ?? (fixedBerriesFor(fieldName, 'normal') ? 'normal' : null)
+  // モード未設定でも、旧データには手入力の好物が残っている場合がある。
+  if (!mode) return { ...copyFieldConditions(conditions), fieldName }
+  return changeField(conditions, fieldName, mode)
+}
+
 export function applyFieldMode(
   conditions: PartyFieldConditions,
   mode: FieldMode | null,
 ): PartyFieldConditions {
-  const next = copyFieldConditions(conditions)
-  next.mode = mode
-  const templates = favoriteSlotsForMode(mode)
-  next.favoriteBerries = templates.map((template, index) => {
-    const previous = conditions.favoriteBerries[index]
-    return {
-      role: template.role,
-      berryName: previous?.berryName ?? null,
-      mappedType: previous?.mappedType ?? null,
-    }
-  })
-  return next
+  return changeField(conditions, conditions.fieldName, mode)
 }
 
 export function publishedMasterTypes(): string[] {
@@ -415,7 +460,8 @@ export function matchPartyFieldConditions(
       favorite,
       kind: matchMemberToFavorite(type, berryName, favorite),
     }))
-    const matchedRoles = kinds.filter((item) => item.kind === 'match').map((item) => item.favorite.role)
+    const matches = kinds.filter((item) => item.kind === 'match').map((item) => item.favorite)
+    const matchedRoles = matches.map((favorite) => favorite.role)
     let status: SlotMatchStatus = 'mismatch'
     if (matchedRoles.length > 0) {
       status = 'match'
@@ -428,7 +474,7 @@ export function matchPartyFieldConditions(
       individualId: slot,
       status,
       type,
-      berryName,
+      berryName: berryName ?? matches.find((favorite) => favorite.berryName)?.berryName ?? null,
       matchedRoles,
     }
     return { ...match, text: slotText(match) }
