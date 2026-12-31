@@ -1,0 +1,4 @@
+interface:
+  display_name: "ポケスリ種族判定の検証"
+  short_description: "表示名なしの種族候補と最終進化先の重複を全構成で検証する"
+  default_prompt: "Use $pokesleep-species-audit to check species ties across evolution stages."
