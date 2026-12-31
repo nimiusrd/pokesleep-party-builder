@@ -8,6 +8,8 @@
 
 読み取りには端末内OCRを使います。SDK、Worker、WASM、検出・認識モデルは取り込み時に同じ配信パスから遅延ロードします。モデル名、サイズ、SHA-256、再配布条件は `ocr-assets.manifest.json` と配信物の `ocr/NOTICE.txt` に記録しています。食材アイコンの候補は、背景色との差から作った特徴量だけを使い、ゲーム画像や切り抜きは配布物に含めません。
 
+取り込み時は[最大所持数](docs/inventory-61.md)で同順位の種族候補を比較します。現在のLv、サブスキル、最大所持数を修正すると再計算します。おやすみリボンの累計加算は分かる場合のみ指定してください。最大所持数とリボンの入力は取り込み時の推定にだけ使い、個体には保存しません。
+
 ## 必要なもの
 
 - Node.js 22 以降
@@ -33,6 +35,8 @@ npm test
 ```bash
 npm run typecheck
 ```
+
+種族推定の補正規則は Z3 で検査し、マスターの識別可能性は種族・すがたの全ペアで集計します。[検証コマンド、集計の読み方、反例の再現手順](verification/README.md)を参照してください。
 
 ## ビルド
 
@@ -90,13 +94,13 @@ npm run verify:pages
 1. GitHub でこのリポジトリを開く
 2. **Settings** → **Pages** を開く
 3. **Build and deployment** の **Source** で **GitHub Actions** を選ぶ
-4. `main` へ変更が入ると、`.github/workflows/ci.yml` が型チェック・テスト・ビルドを実行し、検証済みの静的成果物だけを Pages へデプロイします
+4. `main` へ変更が入ると、`.github/workflows/ci.yml` の型チェック・テスト・ビルドと種族推定の検証がすべて成功した場合に、静的成果物を Pages へデプロイします
 
 公開 URL は次の形式です。
 
 `https://nimiusrd.github.io/pokesleep-party-builder/`
 
-Pull Request では型チェック・テスト・ビルドだけを実行し、Pages へはデプロイしません。
+Pull Request でも同じ検証を行い、集計を Actions の Job Summary に掲載します。Pages へのデプロイは行いません。
 
 ## 参考資料・謝辞
 
@@ -108,7 +112,7 @@ Pull Request では型チェック・テスト・ビルドだけを実行し、P
 - [ポケスリ総合資料サイト（PokéSleep Super Wiki）](https://wiki.pokesleep.com/ja)
 - [nitoyon/pokesleep-tool](https://github.com/nitoyon/pokesleep-tool/tree/91a8afe043ca5ea7f0903c8172aede3cbb44bc9d)（[MIT License](https://github.com/nitoyon/pokesleep-tool/blob/91a8afe043ca5ea7f0903c8172aede3cbb44bc9d/LICENSE.md) / Copyright (c) 2023-2026 nitoyon）
 
-マスターの収録対象外である最大所持数の比較には、[Game8](https://game8.jp/pokemonsleep/)と[ポケらく](https://pokemongo-raku.com/)も参照しました。
+最大所持数の照合には、[Game8](https://game8.jp/pokemonsleep/)、[ポケらく](https://pokemongo-raku.com/)、[ポケスリ道](https://arisedo.net/)も参照しました。
 
 ## ライセンス
 

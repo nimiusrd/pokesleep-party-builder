@@ -1,0 +1,172 @@
+"""Issue #62. Symbolic inventory and bounded ranking, independent of the app."""
+import argparse
+import json
+import os
+from pathlib import Path
+
+import z3 as z
+
+LEVELS = (10, 25, 50, 70, 80)
+RANK_BOUND = 5
+MATCH, MISMATCH, UNKNOWN = 1, 0, -1
+OUTPUT = Path(__file__).parent / "out"
+
+
+def check(name, assumptions, property_, timeout_ms=10_000):
+    """Check non-vacuity before attempting to refute the claim."""
+    solver = z.Solver()
+    solver.set(timeout=timeout_ms)
+    solver.add(*assumptions)
+    premise = solver.check()
+    record = {"property": name, "premise": str(premise)}
+    if premise == z.sat:
+        solver.add(z.Not(property_))
+        result = solver.check()
+        record["negation"] = str(result)
+        if result == z.unsat:
+            return {**record, "status": "proved"}
+        if result == z.sat:
+            model = solver.model()
+            record["counterexample"] = {d.name(): str(model[d]) for d in model.decls()}
+            record["status"] = "counterexample"
+    elif premise == z.unsat:
+        record["status"] = "inconsistent"
+    if "status" not in record:
+        record.update(status="incomplete", reason=solver.reason_unknown())
+    record["smt2"] = solver.to_smt2()
+    return record
+
+
+def one_of(value, choices):
+    return z.Or([value == choice for choice in choices])
+
+
+def inventory_checks(omit_eight=False):
+    level, base, shown, ribbon = z.Ints("level base shown ribbon")
+    grades = z.Ints("skill10 skill25 skill50 skill70 skill80")
+    # Generation: a skill is neutral, S, M or L. The base already includes evolution.
+    def generate(r):
+        bonus = [z.If(level < unlock, 0,
+                      z.If(g == 1, 6, z.If(g == 2, 12, z.If(g == 3, 18, 0))))
+                 for unlock, g in zip(LEVELS, grades)]
+        return base + z.Sum(bonus) + r
+
+    domain = [level >= 1, level <= 100, base > 0, shown > 0,
+              one_of(ribbon, [0, 1, 3, 6, 8]), *[one_of(g, range(4)) for g in grades]]
+    generated = [*domain, shown == generate(ribbon)]
+    # Inference: subtract each unlocked correction from the observation.
+    allowed = (0, 1, 3, 6) if omit_eight else (0, 1, 3, 6, 8)
+    has_base, has_shown, has_level = z.Bools("has_base has_shown has_level")
+    known = z.Bools("known10 known25 known50 known70 known80")
+    complete = z.And(has_base, has_shown, has_level, *[
+        z.Or(level < lv, flag) for lv, flag in zip(LEVELS, known)
+    ])
+
+    def infer(values, mask, ribbon_known, available=True):
+        delta = shown - base
+        needs = [available]
+        for lv, value, present in zip(LEVELS, values, mask):
+            delta -= z.If(level >= lv, 6 * value, 0)
+            needs.append(z.Implies(level >= lv, present))
+        fits = z.And(one_of(delta, allowed), z.Implies(ribbon_known, delta == ribbon))
+        return z.If(z.And(needs), z.If(fits, MATCH, MISMATCH), UNKNOWN)
+
+    visible = [True] * 5
+    for fixed in (True, False):
+        mode = "known" if fixed else "unknown"
+        verdict = infer(grades, visible, fixed)
+        yield check(f"correct-base/ribbon-{mode}", generated, verdict == MATCH)
+        possible = shown == generate(ribbon) if fixed else z.Or([
+            shown == generate(r) for r in (0, 1, 3, 6, 8)
+        ])
+        yield check(f"exact-verdict/ribbon-{mode}", domain,
+                    verdict == z.If(possible, MATCH, MISMATCH))
+
+    fixed = z.Bool("ribbon_known")
+    partial = infer(grades, known, fixed, z.And(has_base, has_shown, has_level))
+    yield check("missing-required-input", [*domain, z.Not(complete)], partial == UNKNOWN)
+    yield check("known-required-inputs", [*domain, complete], partial == infer(grades, visible, fixed))
+    changed = z.Ints("other10 other25 other50 other70 other80")
+    only_locked = [z.Implies(level >= lv, a == b) for lv, a, b in zip(LEVELS, grades, changed)]
+    yield check("locked-slots", [*domain, complete, *only_locked, z.Or([a != b for a, b in zip(grades, changed)])],
+                partial == infer(changed, visible, fixed))
+    for i, lv in enumerate(LEVELS):
+        before = z.substitute(generate(ribbon), (level, z.IntVal(lv - 1)))
+        yield check(f"unlock-{lv}", [*generated, level == lv, grades[i] > 0],
+                    z.And(shown - before == 6 * grades[i], infer(grades, visible, fixed) == MATCH))
+    yield check("combined-bonuses", [*generated, level >= 50, *[g == i for i, g in enumerate(grades[:3], 1)],
+                                     grades[3] == 0, grades[4] == 0],
+                z.And(shown == base + 36 + ribbon, infer(grades, visible, fixed) == MATCH))
+    yield check("difference-seven", [*domain, shown == generate(7)], infer(grades, visible, False) == MISMATCH)
+
+
+def ranking_checks():
+    # Symbolic sorted prefix of length 0..RANK_BOUND. Each input index is a distinct identity.
+    ids = range(RANK_BOUND)
+    n = z.Int("length")
+    score = [z.Int(f"score{i}") for i in ids]
+    conflicts = [z.Int(f"conflicts{i}") for i in ids]
+    verdict = [z.Int(f"verdict{i}") for i in ids]
+    pairs = [(i, j) for i in ids for j in ids if i < j]
+    domain = [n >= 0, n <= RANK_BOUND, *[c >= 0 for c in conflicts],
+              *[one_of(v, [MATCH, MISMATCH, UNKNOWN]) for v in verdict]]
+    for i, j in pairs:
+        domain.append(z.Or(score[i] > score[j], z.And(score[i] == score[j], conflicts[i] <= conflicts[j])))
+
+    def tied(i, j):
+        return z.And(score[i] == score[j], conflicts[i] == conflicts[j])
+
+    def member(i, j):
+        return z.And(j < n, tied(i, j))
+
+    def number(terms):
+        return z.Sum([z.If(term, 1, 0) for term in terms])
+
+    # Encode a partition by the number of preceding members, not pairwise ordering axioms.
+    pos = []
+    for i in ids:
+        start = i - number(member(i, j) for j in range(i))
+        blocked = z.Or([z.And(member(i, j), verdict[j] == UNKNOWN) for j in ids])
+        preceding = number(z.And(member(i, j), verdict[j] == verdict[i]) for j in range(i))
+        matches = number(z.And(member(i, j), verdict[j] == MATCH) for j in ids)
+        pos.append(z.If(z.Or(i >= n, blocked), i,
+                        start + preceding + z.If(verdict[i] == MATCH, 0, matches)))
+
+    yield check("permutation", domain, z.And(z.Distinct(pos), *[
+        z.Implies(i < n, z.And(pos[i] >= 0, pos[i] < n)) for i in ids]))
+    yield check("different-priorities", domain, z.And([
+        z.Implies(z.And(j < n, z.Not(tied(i, j))), pos[i] < pos[j]) for i, j in pairs]))
+    yield check("unknown-freezes-whole-tie", domain, z.And([
+        z.Implies(z.And(i < n, j < n, tied(i, j), verdict[j] == UNKNOWN), pos[i] == i)
+        for i in ids for j in ids]))
+    yield check("stable-match-first", domain, z.And([
+        z.Implies(z.And(j < n, tied(i, j), *[
+            z.Implies(member(i, k), verdict[k] != UNKNOWN) for k in ids]),
+            (pos[i] < pos[j]) == (verdict[i] >= verdict[j]))
+        for i, j in pairs]))
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--omit-eight", action="store_true", help="inject a test fault into the inference model")
+    args = parser.parse_args()
+    checks = [*inventory_checks(args.omit_eight), *ranking_checks()]
+    failed = [c for c in checks if c["status"] != "proved"]
+    report = {"z3": z.get_version_string(), "rankBound": RANK_BOUND, "omitEight": args.omit_eight, "checks": checks}
+    OUTPUT.mkdir(exist_ok=True)
+    (OUTPUT / "model.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    summary = (f"## 最大所持数のZ3検査（{report['z3']}）\n\n"
+               f"前提が SAT、反例が UNSAT の性質は {len(checks)-len(failed)} / {len(checks)} 件。"
+               f"所持数補正・欠損・解放境界と、0〜{RANK_BOUND} 件の同順位処理を検査。\n")
+    for case in failed:
+        summary += f"\n- {case['property']} — {case['status']}\n"
+        print(json.dumps({k: v for k, v in case.items() if k != "smt2"}))
+    print(summary)
+    if path := os.getenv("GITHUB_STEP_SUMMARY"):
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(summary)
+    return int(bool(failed))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
