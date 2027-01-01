@@ -44,6 +44,7 @@ type DetailForm = IndividualInput & {
   suggestionPurpose: SuggestionPurpose
   observedInventory: string
   ribbonBonus: number | null
+  ribbon?: DetailExtraction['ribbon']
   trustedLevel: boolean
   trustedSubskills: boolean[]
   berry?: DetailExtraction['berry']
@@ -117,7 +118,8 @@ function detailFormFromExtraction(extraction: DetailExtraction): DetailForm {
     ingredientSources: ['unconfirmed', 'unconfirmed', 'unconfirmed'],
     level: extraction.level.value == null ? '' : String(extraction.level.value),
     observedInventory: extraction.observedInventory.status === 'ok' ? numberToInput(extraction.observedInventory.value) : '',
-    ribbonBonus: null,
+    ribbon: extraction.ribbon,
+    ribbonBonus: extraction.ribbon?.bonus ?? null,
     trustedLevel: extraction.level.status === 'ok',
     trustedSubskills: extraction.subskills.map((slot) =>
       (slot.status === 'ok' || slot.status === 'corrected') && reviewIfLowScore(slot.score, 'ok') === 'ok'),
@@ -944,6 +946,20 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
               {RIBBON_BONUSES.map((bonus) => <option key={bonus} value={bonus}>+{bonus}個</option>)}
             </select>
           </label>
+          {detailForm.ribbon && (
+            <p className="hint">
+              {detailForm.ribbon.reason === 'matched'
+                ? `画像からの推定は+${detailForm.ribbon.bonus}個です。照合には選択欄の値を使います。`
+                : {
+                    header: '画面上部のリボン欄を確認できませんでした。',
+                    dialog: '「証の一覧」の表示中はリボンを判定できません。',
+                    pixels: 'リボンの色や形を十分に読み取れませんでした。',
+                    dictionary: 'リボン辞書を読み込めませんでした。',
+                    distance: 'リボンの特徴がどの段階とも一致しませんでした。',
+                    gap: 'リボンの段階を絞り込めませんでした。',
+                  }[detailForm.ribbon.reason]}
+            </p>
+          )}
           <p className="hint">
             {adjusted != null && inventory?.level == null && 'サブスキルのロック表示を使って照合しました。'}
             {adjusted == null

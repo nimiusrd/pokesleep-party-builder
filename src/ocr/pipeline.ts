@@ -2,8 +2,9 @@ import { fillMissingFields, planDetailRegions } from './detailRegions.ts'
 import { suggestIngredients } from './ingredientDictionary.ts'
 import { extractDetail, findIngredientQuantityBoxes, readBerryCount } from './extractDetail.ts'
 import { findBerryRow } from './ingredientLayout.ts'
-import { berryDictionaryUrl } from './assets.ts'
+import { berryDictionaryUrl, ribbonDictionaryUrl } from './assets.ts'
 import { berryAboveCard, berryByLabel, extractBerryFeature, matchBerryFeature, parseBerryDictionary, type BerryMatch } from './berryIcon.ts'
+import { extractRibbonFeature, findRibbonRegion, matchRibbonFeature, parseRibbonDictionary, type RibbonMatch } from './ribbonIcon.ts'
 import {
   readIngredientFeature,
   planIngredientCrops,
@@ -32,6 +33,17 @@ async function suggestBerry(feature: number[] | null, foundRegion: boolean, sign
     signal?.throwIfAborted()
   }
   return { type: null, reason: 'dictionary' }
+}
+
+async function suggestRibbon(feature: number[] | 'header' | 'dialog' | null, signal?: AbortSignal): Promise<RibbonMatch> {
+  if (!Array.isArray(feature)) return { bonus: null, reason: feature ?? 'pixels' }
+  try {
+    const response = await fetch(ribbonDictionaryUrl(), { signal })
+    if (response.ok) return matchRibbonFeature(feature, parseRibbonDictionary(await response.json()))
+  } catch {
+    signal?.throwIfAborted()
+  }
+  return { bonus: null, reason: 'dictionary' }
 }
 
 type RecognitionOptions = { backend?: 'auto' | 'wasm'; signal?: AbortSignal; allowLocalFeatures?: boolean }
@@ -71,6 +83,8 @@ async function readScreenshot(file: Blob, options: RecognitionOptions) {
     const { label, quantity } = findBerryRow(allBoxes, ocr.size, card)
     const region = card ?? (label && berryByLabel(pixels, label, quantity))
     const berryFeature = region && extractBerryFeature(pixels, region, quantity)
+    const ribbon = findRibbonRegion(allBoxes, pixels)
+    const ribbonFeature = typeof ribbon === 'string' ? ribbon : extractRibbonFeature(pixels, ribbon)
     detail.berryCount = readBerryCount(quantity)
     const level = detail.level.status === 'ok' ? detail.level.value : null
     const crops = planIngredientCrops(ocr.size, quantities, allBoxes, level)
@@ -79,7 +93,7 @@ async function readScreenshot(file: Blob, options: RecognitionOptions) {
       return crop && readIngredientFeature(pixels, crop)
     })
     return {
-      detail, features, berryFeature, foundRegion: !!region,
+      detail, features, berryFeature, ribbonFeature, foundRegion: !!region,
       backend: ocr.backend, width: pixels.width, height: pixels.height,
     }
   } finally {
@@ -92,12 +106,14 @@ export async function recognizeScreenshot(
   options: RecognitionOptions = {},
 ): Promise<RecognitionOutput> {
   const started = performance.now()
-  const { detail, features, berryFeature, foundRegion, backend, width, height } = await readScreenshot(file, options)
-  const [{ matches, error }, berry] = await Promise.all([
+  const { detail, features, berryFeature, ribbonFeature, foundRegion, backend, width, height } = await readScreenshot(file, options)
+  const [{ matches, error }, berry, ribbon] = await Promise.all([
     suggestIngredients(features, { allowLocalFeatures: options.allowLocalFeatures }),
     suggestBerry(berryFeature, foundRegion, options.signal),
+    suggestRibbon(ribbonFeature, options.signal),
   ])
   detail.berry = berry
+  detail.ribbon = ribbon
   options.signal?.throwIfAborted()
   detail.ingredients.forEach((slot, i) => {
     const match = matches[i]

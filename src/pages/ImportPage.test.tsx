@@ -2009,6 +2009,48 @@ describe('Import page', () => {
     expect(screen.getAllByText('進化系列の第2段階').length).toBeGreaterThan(0)
   })
 
+  it('uses the ribbon once per image and reranks ties after manual changes including unknown and zero', async () => {
+    const user = userEvent.setup()
+    const extraction = detailExtraction({
+      mainSkill: { raw: 'げんきチャージS', value: 'げんきチャージS', status: 'ok', score: 1 },
+      level: { raw: '5', value: 5, status: 'ok', score: 1 },
+      observedInventory: { raw: '20個', value: 20, status: 'ok', score: 1 },
+      ribbon: { bonus: 8, reason: 'matched' },
+    })
+    extraction.ingredients.forEach((slot, i) => {
+      slot.image = ranked('とくせんエッグ')
+      slot.count.value = [1, 2, 4][i]
+    })
+    recognizeScreenshot.mockResolvedValueOnce(detailResult(extraction))
+      .mockResolvedValueOnce(detailResult({ ...extraction, ribbon: { bonus: null, reason: 'header' } }))
+    renderImport()
+    const input = screen.getByLabelText('PNG / JPEG を選ぶ')
+    await user.upload(input, new File(['test'], 'first.png', { type: 'image/png' }))
+    const species = await screen.findByLabelText('種族')
+    const label = 'おやすみリボンの累計加算'
+    const ribbon = screen.getByLabelText(label)
+    expect(ribbon).toHaveValue('8')
+    expect(screen.getByText(/画像からの推定は\+8個/)).toBeInTheDocument()
+    expect(species).toHaveValue('チルット')
+    await user.selectOptions(ribbon, '1')
+    expect(species).toHaveValue('チルタリス')
+    await user.selectOptions(ribbon, '')
+    expect(species).toHaveValue('')
+    expect(screen.getByText('最大所持数が一致（基準12個）')).toBeInTheDocument()
+    expect(screen.getByText('最大所持数が一致（基準19個）')).toBeInTheDocument()
+    await user.clear(screen.getByLabelText('表示名'))
+    expect(ribbon).toHaveValue('')
+    await user.selectOptions(ribbon, '0')
+    expect(screen.getByText('最大所持数が不一致（基準12個）')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'チルタリス（通常）を選択' }))
+    await user.selectOptions(ribbon, '8')
+    expect(species).toHaveValue('チルタリス')
+    await user.upload(input, new File(['test'], 'second.png', { type: 'image/png' }))
+    expect(await screen.findByText(/リボン欄を確認できませんでした/)).toBeInTheDocument()
+    expect(screen.getByLabelText(label)).toHaveValue('')
+    expect(screen.getByLabelText('種族')).toHaveValue('')
+  })
+
   it('breaks an inventory tie using locked slots without filling or saving a guessed level', async () => {
     const user = userEvent.setup()
     const repository = createIndexedDbRepository()

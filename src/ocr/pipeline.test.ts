@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ribbonHeader } from '../test/ribbonHeader.ts'
 import { rememberIngredientFeature } from './featureStore.ts'
 import { DEFAULT_BACKGROUND, extractIngredientFeature } from './ingredientIcon.ts'
 import { recognizeImage } from './engine.ts'
@@ -96,6 +97,34 @@ describe('detail pipeline on synthetic pixels', () => {
       : { type: null, reason: 'dictionary' })
     expect(discardCanvas).toHaveBeenCalledOnce()
   })
+
+  it.each(['ok', 'missing', 'offline', 'invalid', 'no header', 'unearned', 'dialog'])(
+    'uses the ribbon only for a readable header and keeps other readings independent (%s)', async (mode) => {
+      const { pixels, boxes } = ribbonHeader(720, mode === 'unearned' ? 0 : 8)
+      if (mode === 'no header') boxes.length = 0
+      if (mode === 'dialog') boxes.push(box('証の一覧', 350, 200))
+      const { width, height } = pixels
+      vi.mocked(loadImageFile).mockResolvedValueOnce({
+        canvas: document.createElement('canvas'), readPixels: () => pixels,
+      })
+      vi.mocked(recognizeImage).mockResolvedValueOnce({ size: { width, height }, boxes, backend: 'wasm', elapsedMs: 1 })
+      const fetchDictionary = vi.fn(async (url: string) => {
+        if (!url.endsWith('/ocr/ribbon-features.json') || mode === 'missing') return new Response(null, { status: 404 })
+        if (mode === 'offline') throw new Error('offline')
+        if (mode === 'invalid') return Response.json({})
+        return new Response(readFileSync('public/ocr/ribbon-features.json', 'utf8'))
+      })
+      vi.stubGlobal('fetch', fetchDictionary)
+      const { detail } = await recognizeScreenshot(new Blob(), { allowLocalFeatures: false })
+      const skipped = ['no header', 'unearned', 'dialog'].includes(mode)
+      expect(fetchDictionary.mock.calls.some(([url]) => url.endsWith('/ocr/ribbon-features.json'))).toBe(!skipped)
+      if (mode === 'ok') expect(detail.ribbon).toEqual({ bonus: 8, reason: 'matched' })
+      else expect(detail.ribbon).toEqual({ bonus: null, reason: mode === 'dialog' ? 'dialog' : skipped ? 'header' : 'dictionary' })
+      expect(detail.observedInventory.value).toBeNull()
+      expect(detail.subskills.every((skill) => skill.value == null)).toBe(true)
+      expect(discardCanvas).toHaveBeenCalledOnce()
+      expect(discardCanvas).toHaveBeenCalledBefore(fetchDictionary)
+    })
 
   it.each([true, false])('reads the inventory crop unless overlapping values conflict (%s)', async (conflict) => {
     const size = { width: 600, height: 800 }
