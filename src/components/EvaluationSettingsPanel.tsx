@@ -3,6 +3,7 @@ import { useEvaluation } from '../evaluation/EvaluationContext.tsx'
 import { LEVEL_OPTIONS } from '../domain/individualOptions.ts'
 import { INGREDIENTS } from '../ocr/dictionaries.ts'
 import {
+  BERRY_FINDING_POINTS,
   formatSignedPoints,
   HELPING_BONUS_POINTS,
   INGREDIENT_NATURE_POINTS,
@@ -140,6 +141,9 @@ export function EvaluationSettingsPanel({ comparing = false }: { comparing?: boo
         目的の食材は一致の確認に使い、点数やランクには影響しません。
         空欄なら初期・Lv.30・Lv.60の重みを1・1・2として、合計が最大の食材を仮選択します。同じなら早い枠を優先します。
         {comparing ? '比較では起点の仮選択を全員に適用します。起点を外した場合や食材が不明な場合は、ほかの候補を使います。' : ''}
+      </p>
+      <p className="hint">
+        きのみ役のきのみの数Sは基礎点が{BERRY_FINDING_POINTS}点です。きのみ役は合計点だけでランクが決まります。
       </p>
       <p className="hint">
         スキル役のきのみの数Sはメインスキルに応じて0〜2点です。

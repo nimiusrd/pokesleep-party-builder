@@ -369,15 +369,15 @@ describe('v3 comparison screen', () => {
     expect(await repository.getIndividual(next.id)).toEqual(next)
   })
 
-  it('shows the other capped rank on the matching comparison card as the mode and selection change', async () => {
+  it('shows the other weighted rank on the matching comparison card as the mode and selection change', async () => {
     const user = userEvent.setup()
     const repository = createIndexedDbRepository()
     const draft = {
-      ...createEmptyDraft(), species: 'ピカチュウ', nature: 'ゆうかん',
+      ...createEmptyDraft(), species: 'ピカチュウ', nature: 'まじめ',
       subskills: [
         { unlockLevel: 10, name: 'おてつだいボーナス' },
-        { unlockLevel: 25, name: 'おてつだいスピードM' },
-        { unlockLevel: 50, name: 'おてつだいスピードS' },
+        { unlockLevel: 25, name: '睡眠EXPボーナス' },
+        { unlockLevel: 50, name: '最大所持数アップS' },
         { unlockLevel: 70, name: 'きのみの数S' },
         { unlockLevel: 80, name: '最大所持数アップL' },
       ],
@@ -392,14 +392,14 @@ describe('v3 comparison screen', () => {
     )
 
     const rating = await screen.findByRole('region', { name: /^ひかり .*の役割ランク$/ })
-    expect(within(rating).getByText('実用 S（2段階差）')).toBeVisible()
+    expect(within(rating).getByText('実用 A（2段階差）')).toBeVisible()
     expect(screen.getByRole('region', { name: /^こむぎ .*の比較$/ })).not.toHaveTextContent('段階差')
     expect(screen.getByRole('region', { name: /^すず .*の比較$/ })).not.toHaveTextContent('段階差')
 
     await user.click(screen.getByRole('radio', { name: '実用' }))
     await user.click(screen.getByLabelText('差がある項目だけ見る'))
     expect(screen.getByRole('heading', { name: /^2位 \/ ひかり/ })).toBeVisible()
-    expect(within(rating).getByText('完成 SSS（2段階差）')).toBeVisible()
+    expect(within(rating).getByText('完成 SS（2段階差）')).toBeVisible()
     await user.click(screen.getByRole('checkbox', { name: /^ひかり / }))
     expect(screen.queryByText(/段階差/)).not.toBeInTheDocument()
   })

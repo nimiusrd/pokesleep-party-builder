@@ -24,18 +24,18 @@ describe('Roster evaluation', () => {
     const repository = createIndexedDbRepository()
     const skills = ['おてつだいスピードM', 'おてつだいボーナス', 'げんき回復ボーナス', '最大所持数アップL', '睡眠EXPボーナス']
     const draft = {
-      ...createEmptyDraft(), species: 'ワニノコ', level: 25,
+      ...createEmptyDraft(), species: 'ヒコザル', level: 25,
       subskills: SUBSKILL_UNLOCK_LEVELS.map((unlockLevel, i) => ({ unlockLevel, name: skills[i] })),
     }
     await repository.createIndividual({ ...draft, nature: 'ひかえめ' })
     await repository.createIndividual({ ...draft, nickname: '未確認' })
     renderEvaluate(repository)
-    await user.click(await screen.findByRole('button', { name: 'ワニノコの評価の詳細' }))
+    await user.click(await screen.findByRole('button', { name: 'ヒコザルの評価の詳細' }))
     await user.click(screen.getByText('まっしろミント'))
     const period = await screen.findByRole('region', { name: 'Lv.25〜70' })
     expect(period).toHaveTextContent('たねは使用不可')
-    expect(period).toHaveTextContent('全条件共通 上限B きのみの数Sなし')
-    expect(period).toHaveTextContent('ミントのみB 6点+2点')
+    expect(period).toHaveTextContent('全条件共通 上限B スキル確率補正が0点')
+    expect(period).toHaveTextContent('ミントのみB 5点+1点')
     expect(period).not.toHaveTextContent('併用')
     await user.click(screen.getByRole('button', { name: '未確認の評価の詳細' }))
     const unknown = within(screen.getByRole('region', { name: '未確認の役割ランク' }))
@@ -111,12 +111,12 @@ describe('Roster evaluation', () => {
     const period = within(detail).getByRole('region', { name: 'Lv.50〜70' })
     expect(period).toHaveTextContent('最少1個・最大2個で確定')
     const table = within(period).getByRole('table')
-    expect(table).toHaveTextContent('条件実用完成未使用A 6点A 6点')
-    expect(table).toHaveTextContent('たねのみ最良S 8点+2点S 8点+2点')
-    expect(table).toHaveTextContent('併用最良S 8点+2点S 8点+2点')
+    expect(table).toHaveTextContent('条件実用完成未使用A 7.5点A 7.5点')
+    expect(table).toHaveTextContent('たねのみ最良S 8.5点+1点S 8.5点+1点')
+    expect(table).toHaveTextContent('併用最良S 8.5点+1点S 8.5点+1点')
     expect(table).toHaveTextContent('ミントを節約できます')
-    expect(table).toHaveTextContent('たねのみ最悪A 6点点数不変')
-    expect(table).toHaveTextContent('併用最悪A 6点点数不変')
+    expect(table).toHaveTextContent('たねのみ最悪A 7.5点点数不変')
+    expect(table).toHaveTextContent('併用最悪A 7.5点点数不変')
     await user.selectOptions(target, within(target).getByRole('option', { name: /スキルレベルアップS/ }))
     expect(detail).toHaveTextContent('1個で狙った強化が確定する期間はありません')
     expect(detail).not.toHaveTextContent('推奨')
@@ -211,7 +211,7 @@ describe('Roster evaluation', () => {
     expect(stored).not.toHaveProperty('rankEmphasis')
   })
 
-  it('shows large capped rank gaps on collapsed roster rows and swaps the badge with the selected mode', async () => {
+  it('shows large weighted rank gaps on collapsed roster rows and swaps the badge with the selected mode', async () => {
     const user = userEvent.setup()
     const repository = createIndexedDbRepository()
     for (const [nickname, level, berryLevel] of [
@@ -220,11 +220,11 @@ describe('Roster evaluation', () => {
       ['すず', 70, 70],
     ] as const) {
       await repository.createIndividual({
-        ...createEmptyDraft(), species: 'ピカチュウ', nickname, level, nature: 'ゆうかん',
+        ...createEmptyDraft(), species: 'ピカチュウ', nickname, level, nature: 'まじめ',
         subskills: [
           { unlockLevel: 10, name: 'おてつだいボーナス' },
-          { unlockLevel: 25, name: 'おてつだいスピードM' },
-          { unlockLevel: 50, name: 'おてつだいスピードS' },
+          { unlockLevel: 25, name: '睡眠EXPボーナス' },
+          { unlockLevel: 50, name: '最大所持数アップS' },
           { unlockLevel: 70, name: berryLevel === 70 ? 'きのみの数S' : '最大所持数アップL' },
           { unlockLevel: 80, name: berryLevel === 80 ? 'きのみの数S' : '最大所持数アップL' },
         ],
@@ -235,17 +235,17 @@ describe('Roster evaluation', () => {
     const second = screen.getByRole('button', { name: 'こむぎの評価の詳細' })
     const same = screen.getByRole('button', { name: 'すずの評価の詳細' })
     expect(first).toHaveAttribute('aria-expanded', 'false')
-    expect(within(first).getByText('SSS 14点')).toBeVisible()
-    expect(within(first).getByText('実用 S（2段階差）')).toBeVisible()
-    expect(first.getAttribute('aria-description')).toContain('実用 S（2段階差）')
-    expect(within(second).getByText('実用 A（3段階差）')).toBeVisible()
+    expect(within(first).getByText('SS 9点')).toBeVisible()
+    expect(within(first).getByText('実用 A（2段階差）')).toBeVisible()
+    expect(first.getAttribute('aria-description')).toContain('実用 A（2段階差）')
+    expect(within(second).getByText('実用 B（3段階差）')).toBeVisible()
     expect(same).not.toHaveTextContent('段階差')
 
     await user.click(screen.getByRole('button', { name: '評価設定' }))
     await user.click(screen.getByRole('radio', { name: '実用' }))
-    expect(within(first).getByText('S 13点')).toBeVisible()
-    expect(within(first).getByText('完成 SSS（2段階差）')).toBeVisible()
-    expect(within(second).getByText('完成 SSS（3段階差）')).toBeVisible()
+    expect(within(first).getByText('A 7.8点')).toBeVisible()
+    expect(within(first).getByText('完成 SS（2段階差）')).toBeVisible()
+    expect(within(second).getByText('完成 SS（3段階差）')).toBeVisible()
     expect(same).not.toHaveTextContent('段階差')
   })
 
@@ -289,7 +289,7 @@ describe('Roster evaluation', () => {
 
     expect(await screen.findByText('ライチュウ / 現在Lv12', { selector: '.status' })).toBeInTheDocument()
     const rating = screen.getByRole('region', { name: 'きのみの評価' })
-    expect(within(rating).getByText('SSS 14点')).toBeVisible()
+    expect(within(rating).getByText('SSS 15.5点')).toBeVisible()
     expect(rating).not.toHaveTextContent('段階差')
     expect(within(rating).getByText('きのみ役')).toBeVisible()
     const pending = screen.getByRole('region', { name: 'ほけつの評価' })
@@ -309,13 +309,13 @@ describe('Roster evaluation', () => {
     expect(screen.getByText(/性格による食材確率の補正は上昇で\+2\.5点、下降で-3点/)).toBeVisible()
 
     const detail = screen.getByRole('region', { name: 'きのみの役割ランク' })
-    expect(detail).toHaveTextContent('実用11.3点・SSS')
-    expect(detail).toHaveTextContent('完成14点・SSS')
+    expect(detail).toHaveTextContent('実用12.9点・SSS')
+    expect(detail).toHaveTextContent('完成15.5点・SSS')
     await user.click(within(detail).getByText('評価の前提と点数の内訳'))
-    expect(detail).toHaveTextContent('Lv70 おてつだいスピードM 3点 × 100% ＝ 3点')
+    expect(detail).toHaveTextContent('Lv70 おてつだいスピードM 2.5点 × 100% ＝ 2.5点')
     await user.click(screen.getByRole('radio', { name: '実用' }))
-    expect(within(rating).getByText('SSS 11.3点')).toBeVisible()
-    expect(detail).toHaveTextContent('Lv70 おてつだいスピードM 3点 × 80% ＝ 2.4点')
+    expect(within(rating).getByText('SSS 12.9点')).toBeVisible()
+    expect(detail).toHaveTextContent('Lv70 おてつだいスピードM 2.5点 × 80% ＝ 2点')
     expect(detail).toHaveTextContent('Lv80 おてつだいボーナス 3点 × 30% ＝ 0.9点')
   })
 
@@ -413,14 +413,14 @@ describe('v3 evaluation list', () => {
   it('displays the cap and sorts on final rank even when a lower rank scores more', async () => {
     const user = userEvent.setup()
     const repository = createIndexedDbRepository()
-    for (const [nickname, nature, skills] of [
-      ['上限あり', 'ゆうかん', ['おてつだいスピードM', 'おてつだいボーナス', 'おてつだいスピードS']],
-      ['上限なし', 'まじめ', ['きのみの数S', 'おてつだいスピードS', '睡眠EXPボーナス']],
-      ['理想', 'ゆうかん', ['きのみの数S', 'おてつだいスピードM', 'おてつだいボーナス']],
+    for (const [nickname, species, nature, skills] of [
+      ['上限あり', 'ヒコザル', 'ゆうかん', ['おてつだいスピードM', 'おてつだいボーナス', 'おてつだいスピードS']],
+      ['上限なし', 'ピカチュウ', 'まじめ', ['きのみの数S', 'げんき回復ボーナス', '睡眠EXPボーナス']],
+      ['理想', 'ピカチュウ', 'ゆうかん', ['きのみの数S', 'おてつだいスピードM', 'おてつだいボーナス']],
     ] as const) {
       await repository.createIndividual({
         ...createEmptyDraft(),
-        species: 'ピカチュウ',
+        species,
         nickname,
         nature,
         level: 12,
@@ -434,20 +434,20 @@ describe('v3 evaluation list', () => {
     }
     const capped = await screen.findByRole('region', { name: '上限ありの役割ランク' })
     expect(capped).toHaveTextContent('評価表 v3')
-    expect(capped).toHaveTextContent('9点・仮SS → B')
-    expect(capped).toHaveTextContent('上限B きのみの数Sなし')
+    expect(capped).toHaveTextContent('7点・仮S → B')
+    expect(capped).toHaveTextContent('上限B スキル確率補正が0点')
     await user.click(screen.getByRole('checkbox', { name: 'ランク順' }))
     await user.click(screen.getByRole('button', { name: '評価設定' }))
     await user.click(screen.getByRole('radio', { name: '完成' }))
     const list = screen.getByRole('list', { name: '個体の評価一覧' })
     const cards = within(list).getAllByRole('region', { name: /の評価$/ })
     expect(cards.map((card) => card.getAttribute('aria-label'))).toEqual(['理想の評価', '上限なしの評価', '上限ありの評価'])
-    expect(within(cards[0]).getByText('SSS 13点')).toBeVisible()
-    expect(within(cards[2]).getByText('B 9点')).toBeVisible()
+    expect(within(cards[0]).getByText('SSS 13.5点')).toBeVisible()
+    expect(within(cards[2]).getByText('B 7点')).toBeVisible()
     const [ideal, good, limited] = screen.getAllByRole('region', { name: /の役割ランク$/ })
     expect(ideal).toHaveTextContent('完成のランク: SSS')
-    expect(ideal).toHaveTextContent('実用13点・SSS')
-    expect(ideal).toHaveTextContent('完成13点・SSS')
+    expect(ideal).toHaveTextContent('実用13.5点・SSS')
+    expect(ideal).toHaveTextContent('完成13.5点・SSS')
     expect(good).toHaveTextContent('6点・A')
     expect(limited).toBe(capped)
   })

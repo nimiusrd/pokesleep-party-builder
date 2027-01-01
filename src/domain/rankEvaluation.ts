@@ -12,7 +12,7 @@ import {
   BERRY_FINDING,
   chanceLimit,
   compareRanks,
-  DEFERRED_SLOTS,
+  DEFERRED_WEIGHTS,
   formatPoints,
   FULL_WEIGHT,
   INGREDIENT_PATTERN_POINTS,
@@ -220,7 +220,7 @@ function prepareSkills(skills: Skill[], role: RankRole, mainSkill: RankedMainSki
       remaining -= base
       if (base && berry) effectiveLevel = Math.max(unlockLevel, berry.unlockLevel)
     }
-    return { unlockLevel, name, base, effectiveLevel, duplicate, chance: row?.chance }
+    return { unlockLevel, name, base, effectiveLevel, duplicate, affectsChance: row?.chanceRole === role }
   })
 }
 
@@ -242,23 +242,16 @@ function scoreMode(
   const caps: RankResult['caps'] = []
   let score = (fixed.composition?.score ?? 0) + fixed.nature
   let chance = fixed.chance
-  const slots = skills.map(({ unlockLevel, name, base, effectiveLevel, duplicate, chance: affectsChance }) => {
+  const slots = skills.map(({ unlockLevel, name, base, effectiveLevel, duplicate, affectsChance }) => {
     // 現在Lvが空欄なら、実用の採点に限ってLv.70・80枠を未解放とみなす。
-    const deferred = mode === 'practical' && (currentLevel == null || currentLevel < effectiveLevel)
-      ? DEFERRED_SLOTS[effectiveLevel] : undefined
-    const weight = deferred?.weight ?? FULL_WEIGHT
+    const weight = mode === 'practical' && (currentLevel == null || currentLevel < effectiveLevel)
+      ? DEFERRED_WEIGHTS[effectiveLevel] ?? FULL_WEIGHT : FULL_WEIGHT
     const points = duplicate ? 0 : base * weight
     score += points
     if (affectsChance) chance += points
-    if (role === 'berry' && name === BERRY_FINDING && deferred && !duplicate) {
-      caps.push({ limit: deferred.berryLimit, reason: `きのみの数SがLv${unlockLevel}で未解放` })
-    }
     return { unlockLevel, name, base, weight, score: points, duplicate }
   })
 
-  if (role === 'berry' && !skills.some(s => s.name === BERRY_FINDING)) {
-    caps.push({ limit: 'B', reason: 'きのみの数Sなし' })
-  }
   const limit = chanceLimit(role, chance)
   if (limit) {
     const label = role === 'ingredient' ? '食材' : 'スキル'
