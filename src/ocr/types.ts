@@ -28,9 +28,8 @@ export type ExtractedNumber = {
 export type IngredientDraft = {
   name: ExtractedText
   count: ExtractedNumber
-  candidate: string | null
-  candidateScore: number | null
-  alternatives?: string[]
+  state?: IngredientState
+  image?: IngredientRanking
 }
 
 export type DetailExtraction = {
@@ -56,6 +55,28 @@ export type ImageSize = {
 
 export type IngredientFeatureVector = number[]
 
+export type IngredientState = 'locked' | 'unlocked' | 'unknown'
+
+export type IngredientSample = {
+  state: IngredientState
+  clipped: boolean
+  vector: IngredientFeatureVector
+  // 上から4帯。マスクで十分に見えない帯は空欄。
+  bands: (IngredientFeatureVector | null)[]
+}
+
+export type IngredientFeature = IngredientSample & { visibleRatio: number }
+export type IngredientCandidate = { name: string; score: number }
+export type IngredientRanking = {
+  candidates: IngredientCandidate[]
+  margin: number | null
+  visibleRatio: number
+  clipped: boolean
+  state: IngredientState
+  // 画像単独の採用条件。入力時には種族・個数との整合も検査する。
+  accepted: boolean
+}
+
 export type IngredientFeatureDictionary = {
   version: number
   feature: string
@@ -63,6 +84,7 @@ export type IngredientFeatureDictionary = {
   threshold: number
   binsPerChannel: number
   ingredients: Record<string, IngredientFeatureVector[]>
+  samples?: Record<string, IngredientSample[]>
 }
 
 export type PixelBuffer = {

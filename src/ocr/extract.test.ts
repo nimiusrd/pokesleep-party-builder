@@ -307,9 +307,10 @@ describe('ingredient histogram candidates', () => {
       },
     }
 
-    expect(matchIngredientFeature(apple, dictionary)?.name).toBe('とくせんリンゴ')
+    const query = (vector: number[]) => ({ vector, bands: [], visibleRatio: 1, state: 'unlocked' as const, clipped: false })
+    expect(matchIngredientFeature(query(apple), dictionary).candidates[0].name).toBe('とくせんリンゴ')
     expect(JSON.stringify(dictionary)).not.toMatch(/png|jpeg|pixel/i)
     const distant = extractIngredientFeature(solidPixels(24, 24, [30, 180, 70]))
-    expect(matchIngredientFeature(distant, dictionary)).toBeNull()
+    expect(matchIngredientFeature(query(distant), dictionary).accepted).toBe(false)
   })
 })

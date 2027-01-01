@@ -20,7 +20,8 @@ export type SpeciesFields = {
   // null は未読・未入力。空文字は明示的な削除。
   ingredientNames: IngredientInputs
   ingredientCounts: IngredientInputs
-  // 絞り込み前の画像候補。各枠内は類似度の高い順。
+  // 自動入力できる画像候補。保留中の枠は一意のマスター値でも埋めない。
+  holdIngredients?: readonly boolean[]
   ingredientCandidates?: readonly (readonly string[])[]
 }
 
@@ -50,7 +51,7 @@ export function resolveSpeciesTraits(fields: SpeciesFields, existing?: Individua
     const imageCandidate = fields.ingredientCandidates?.[index]?.find((name) =>
       !slot || matching.some((item) => item.name === name)) ?? null
     // 個数を手で消した場合は枠内の画像候補だけを使い、マスターから補い直さない。
-    const unique = !slot?.customizable && matching.length === 1 && (count === null || digits)
+    const unique = !fields.holdIngredients?.[index] && !slot?.customizable && matching.length === 1 && (count === null || digits)
       ? matching[0] : null
     const name = inputName ?? imageCandidate ?? unique?.name ?? ''
     return {
