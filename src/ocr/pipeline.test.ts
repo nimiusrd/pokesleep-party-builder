@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { rememberIngredientFeature } from './featureStore.ts'
 import { DEFAULT_BACKGROUND, extractIngredientFeature } from './ingredientIcon.ts'
 import { recognizeImage } from './engine.ts'
-import { cropCanvas, discardLoadedImage, loadImageFile } from './imageIo.ts'
+import { cropCanvas, discardCanvas, loadImageFile } from './imageIo.ts'
 import { recognizeScreenshot } from './pipeline.ts'
 import { readSubskillLocks } from './subskillLayout.ts'
 
@@ -12,7 +12,6 @@ vi.mock('./imageIo.ts', () => ({
   loadImageFile: vi.fn(),
   cropCanvas: vi.fn(() => document.createElement('canvas')),
   discardCanvas: vi.fn(),
-  discardLoadedImage: vi.fn(),
 }))
 
 function box(text: string, x: number, y: number, width = 70) {
@@ -51,7 +50,7 @@ describe('detail pipeline on synthetic pixels', () => {
       if (mode === 'conflict') boxes.push({ ...badge, text: 'Lv.70解放済み', score: 0.9 })
       vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 503 })))
       vi.mocked(loadImageFile).mockResolvedValueOnce({
-        bitmap: {} as ImageBitmap, canvas: document.createElement('canvas'), pixels: { ...size, data },
+        canvas: document.createElement('canvas'), readPixels: () => ({ ...size, data }),
       })
       const full = { size, boxes, backend: 'wasm', elapsedMs: 1 }
       vi.mocked(recognizeImage).mockResolvedValueOnce(full).mockImplementationOnce(async () => {
@@ -84,7 +83,7 @@ describe('detail pipeline on synthetic pixels', () => {
       return Response.json(mode === 'invalid' ? {} : dictionary)
     }))
     vi.mocked(loadImageFile).mockResolvedValueOnce({
-      bitmap: {} as ImageBitmap, canvas: document.createElement('canvas'), pixels: { ...size, data },
+      canvas: document.createElement('canvas'), readPixels: () => ({ ...size, data }),
     })
     vi.mocked(recognizeImage).mockResolvedValueOnce({ size, backend: 'wasm', elapsedMs: 1,
       boxes: [box('きのみ', 130, 200), box('×2', 328, 233, 38), box('食材', 130, 300),
@@ -95,14 +94,14 @@ describe('detail pipeline on synthetic pixels', () => {
     expect(detail.berry).toMatchObject(mode === 'ok'
       ? { type: 'ノーマル', candidate: { variant: 'top80' } }
       : { type: null, reason: 'dictionary' })
-    expect(discardLoadedImage).toHaveBeenCalledOnce()
+    expect(discardCanvas).toHaveBeenCalledOnce()
   })
 
   it.each([true, false])('reads the inventory crop unless overlapping values conflict (%s)', async (conflict) => {
     const size = { width: 600, height: 800 }
     const canvas = document.createElement('canvas')
     vi.mocked(loadImageFile).mockResolvedValueOnce({
-      bitmap: {} as ImageBitmap, canvas, pixels: { ...size, data: new Uint8ClampedArray(600 * 800 * 4) },
+      canvas, readPixels: () => ({ ...size, data: new Uint8ClampedArray(600 * 800 * 4) }),
     })
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 503 })))
     const full = { size, boxes: [box('最大所持数', 150, 300, 180)], backend: 'wasm', elapsedMs: 1 }
@@ -134,7 +133,7 @@ describe('detail pipeline on synthetic pixels', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 503 })))
     const canvas = document.createElement('canvas')
     vi.mocked(loadImageFile).mockResolvedValueOnce({
-      bitmap: {} as ImageBitmap, canvas, pixels: { ...size, data },
+      canvas, readPixels: () => ({ ...size, data }),
     })
     const full = { size, boxes: [box('×2', 325, 225), box('x7', 523, 225)], backend: 'wasm', elapsedMs: 1 }
     vi.mocked(recognizeImage).mockResolvedValueOnce(full).mockImplementationOnce(async () => {
@@ -149,6 +148,7 @@ describe('detail pipeline on synthetic pixels', () => {
     expect(result.detail.ingredients[1].image).toMatchObject({ margin: 0, accepted: false })
     expect(result.detail.ingredients.every((s) => s.name.value == null)).toBe(true)
     expect(result.dictionaryError).toContain('503')
-    expect(discardLoadedImage).toHaveBeenCalledOnce()
+    expect(discardCanvas).toHaveBeenCalledTimes(2)
+    expect(discardCanvas).toHaveBeenLastCalledWith(canvas)
   })
 })

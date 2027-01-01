@@ -25,6 +25,7 @@ import {
 import { reviewIngredient } from '../ocr/ingredientReview.ts'
 import { suggestIngredients } from '../ocr/ingredientDictionary.ts'
 import { rememberIngredientFeature } from '../ocr/featureStore.ts'
+import { resetOcrEngine } from '../ocr/engine.ts'
 import { recognizeScreenshot, type RecognitionOutput } from '../ocr/pipeline.ts'
 import { matchMainSkillAgainstMaster } from '../ocr/matchMainSkill.ts'
 import { reviewIfLowScore } from '../ocr/fields.ts'
@@ -451,6 +452,7 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
 
   useEffect(() => () => {
     abortRef.current?.abort()
+    void resetOcrEngine()
     generationRef.current += 1
     fileRef.current = null
   }, [])
@@ -555,6 +557,7 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
         return
       }
       setState('error')
+      void resetOcrEngine()
       setFeatures([])
       setMessage(
         error instanceof Error
@@ -582,6 +585,7 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
   }
 
   function onCancel() {
+    if (state === 'running') void resetOcrEngine()
     resetImport()
     setMessage('取り込みをキャンセルしました。保存データは変更していません。')
   }
