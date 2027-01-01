@@ -3,9 +3,9 @@ import { reviewIngredient } from './ingredientReview.ts'
 import { selectedSpecies, suggestSpeciesForms, type SpeciesEvidence } from './suggestSpecies.ts'
 import type { IngredientRanking } from './types.ts'
 
-function image(names: string[], state: IngredientRanking['state'] = 'unlocked'): IngredientRanking {
+function image(names: string[], state: IngredientRanking['state'] = 'unlocked', topScore = 0.97): IngredientRanking {
   return {
-    candidates: names.map((name, index) => ({ name, score: 0.97 - index / 100 })),
+    candidates: names.map((name, index) => ({ name, score: topScore - index / 100 })),
     accepted: false, margin: 0.01, clipped: false, visibleRatio: 0.9, state,
   }
 }
@@ -106,13 +106,63 @@ describe('independent ingredient review', () => {
     }
   })
 
-  it('keeps non-clipped unaccepted images and missing or conflicting counts for review', () => {
+  it.each(['locked', 'unknown', 'unlocked'] as const)(
+    'fills later %s slots when the original leader agrees with a unique count match in every form',
+    (state) => {
+      const avocado = 'つやつやアボカド'
+      const input = { ...evidence, ingredients: [
+        evidence.ingredients[0],
+        { name: null, count: 5, image: image([nut, meat], state, 0.89) },
+        { name: null, count: 5, image: image([avocado, nut], state, 0.89) },
+      ] }
+      const leaders = [selected!, selectedSpecies('モンメン', '')!]
+      for (const index of [1, 2]) {
+        const ranking = input.ingredients[index].image!
+        const expected = [ranking.candidates[0].name]
+        expect(reviewIngredient(ranking, index, input, selected, false).automatic).toEqual(expected)
+        expect(reviewIngredient(ranking, index, input, undefined, false, leaders).automatic).toEqual(expected)
+        expect(reviewIngredient(ranking, index, input, undefined, false, [...leaders, selectedSpecies('ウパー', '')!])
+          .automatic).toEqual([])
+        expect(reviewIngredient(ranking, index, input, undefined, true, leaders).automatic).toEqual([])
+        expect(reviewIngredient(ranking, index, input, selectedSpecies('ミュウ', ''), true).automatic).toEqual([])
+      }
+    },
+  )
+
+  it('holds tied, filtered and ambiguous image leaders even with a manually selected species', () => {
+    const ranking = image([nut, meat], 'locked')
+    const tied = { ...ranking, margin: 0, candidates: ranking.candidates.map((item) => ({ ...item, score: 1 })) }
+    expect(reviewIngredient(tied, 1, evidence, selected, true).automatic).toEqual([])
+    expect(reviewIngredient({ ...ranking, firstExcluded: true }, 1, evidence, selected, true).automatic).toEqual([])
+    expect(reviewIngredient(ranking, 2, evidence, selected, true).automatic).toEqual([])
+    expect(reviewIngredient(ranking, 1, evidence, selected, true).automatic).toEqual([nut])
+  })
+
+  it.each([
+    [0.8999, false], [0.90, true], [0.96, true], [0.9849, true],
+  ] as const)('checks a later image at %s against multiple names sharing the count', (score, fills) => {
+    const pikachu = selectedSpecies('ピカチュウ', '')
+    const input = { ...evidence, ingredients: [1, 2, 3].map((count) => ({ name: null, count })) }
+    const names = ['とくせんリンゴ', 'あったかジンジャー', 'とくせんエッグ']
+    for (const index of [1, 2]) {
+      const ranking = image(names.slice(index - 1), 'unlocked', score)
+      const result = reviewIngredient(ranking, index, input, pikachu, true)
+      expect(result.automatic).toEqual(fills ? [names[index - 1]] : [])
+      expect(ranking.accepted).toBe(false)
+      for (const change of [{ clipped: true }, { state: 'locked' }, { state: 'unknown' }, { firstExcluded: true }] as const) {
+        expect(reviewIngredient({ ...ranking, ...change }, index, input, pikachu, true).automatic).toEqual([])
+      }
+    }
+    expect(reviewIngredient(image(names, 'unlocked', score), 0, input, pikachu, true).automatic).toEqual([])
+  })
+
+  it('keeps a weak initial image, reordered and ambiguous candidates, and missing or conflicting counts for review', () => {
     const avocado = 'つやつやアボカド'
     const tomato = 'あんみんトマト'
     const mixed = { ...evidence, ingredients: [
       { name: null, count: 2, image: image([nut, meat]) },
       { name: null, count: 3, image: image([nut, avocado]) },
-      { name: null, count: 7, image: image([tomato, nut]) },
+      { name: null, count: 7, image: image([tomato, nut], 'unlocked', 0.89) },
     ] }
     const reviews = mixed.ingredients.map((slot, i) => reviewIngredient(slot.image!, i, mixed, selected, true))
     expect(reviews.map((r) => r.candidates[0].name)).toEqual([nut, avocado, tomato])

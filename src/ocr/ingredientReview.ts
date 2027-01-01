@@ -4,6 +4,9 @@ import type { IngredientRanking } from './types.ts'
 
 type Species = NonNullable<ReturnType<typeof selectedSpecies>>
 
+// Lv.30・60の入力補助専用。種族推定に使う画像単独の採用条件は変えない。
+const LATER_SLOT_PREFILL_THRESHOLD = 0.90
+
 // 自枠の画像もニックネームも使わずに先頭に残る種族・すがたをすべて比較する。
 // 個数は画像照合の結果から独立した観測。種族から補った値は evidence に含めない。
 function independentSpecies(evidence: SpeciesEvidence, index: number) {
@@ -37,16 +40,19 @@ export function reviewIngredient(
   const matches = species.map(matchingNames)
   const supported = (name: string) => matches.length > 0 && matches.every((names) => names.includes(name))
   const ordered = [...candidates].sort((a, b) => Number(supported(b.name)) - Number(supported(a.name)))
-  const first = candidates[0].name
   const selectedNames = selected && matchingNames(selected)
   const currentMatches = selectedNames ? [selectedNames] : leaders.map(matchingNames)
-  // 見切れ時は種族が同率首位でも、全候補で個数から画像の単独首位に絞れる枠だけ補う。
-  const uniqueMatch = (names: string[]) => names.length === 1 && names[0] === first
-  const compatible = (!!selected || leaders.length > 1) && currentMatches.every((names) => names.includes(first))
+  // 除外や並べ替えで繰り上がった候補、同率首位は使わない。
+  const { name: first, score } = candidates[0]
   const single = !image.firstExcluded && hasSingleIngredientLeader(image.margin)
-  const automatic = single && (image.clipped
-    ? matches.length > 0 && matches.every(uniqueMatch) && (!selectedNames || uniqueMatch(selectedNames))
-    : image.accepted && compatible && supported(first))
+  const canUseImage = !image.clipped && image.state === 'unlocked' &&
+    (index === 0 ? image.accepted : score >= LATER_SLOT_PREFILL_THRESHOLD)
+  // 画像で同じ個数の食材を区別できないときも、見切れ枠とLv.30・60枠は個数で一意に絞れれば補う。
+  const agrees = (names: string[]) => names.includes(first) && (canUseImage || names.length === 1)
+  const compatible = selectedNames ? agrees(selectedNames)
+    : image.clipped || (leaders.length > 1 && currentMatches.every(agrees))
+  const automatic = single && (canUseImage || image.clipped || index > 0) &&
+    compatible && matches.length > 0 && matches.every(agrees)
   // 画像の順位表にない食材も含める。種族が同率なら首位全件で成立し得る名前を重複なく数える。
   const alternatives = automatic && !image.clipped
     ? [...new Set(currentMatches.flat())].filter((name) => name !== first) : []

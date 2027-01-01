@@ -86,11 +86,12 @@ def slot_checks(width):
                 z.PbGe([(row, 1) for row in rows], 2)], z.And(n == 0, c == count))
 
 
-def accepted_image(score, runner, has_count, excluded, clipped, unlocked, support, compatible, narrowed):
+def accepted_image(score, runner, has_count, excluded, clipped, unlocked, support, compatible, narrowed, *, later):
     single = z.Or(runner == 0, score - runner > EPSILON)
     admitted = z.And(has_count, score > 0, z.Not(excluded), single)
-    normal = z.And(unlocked, score >= z.RealVal("0.985"), support, compatible)
-    return z.And(admitted, z.If(clipped, narrowed, normal))
+    threshold = z.If(later, z.RealVal("0.90"), z.RealVal("0.985"))
+    normal = z.And(z.Not(clipped), unlocked, score >= threshold, support, compatible)
+    return z.And(admitted, z.Or(normal, z.And(z.Or(clipped, later), narrowed)))
 
 
 def image_checks():
@@ -100,20 +101,26 @@ def image_checks():
     has_count, excluded, clipped, unlocked = z.Bools("hasCount excluded clipped unlocked")
     explicit, selected, selected_ok, selected_unique = z.Bools("explicit selected selectedOK selectedUnique")
     independent, unanimous, unique, tied, compatible = z.Bools("independent unanimous unique tied compatible")
+    later, tied_unique = z.Bools("laterSlot tiedUnique")
     domain = [score >= 0, score <= 1, runner >= 0, runner <= score,
-              z.Implies(selected_unique, selected_ok), z.Implies(unique, unanimous)]
+              z.Implies(selected_unique, selected_ok), z.Implies(unique, unanimous), z.Implies(tied_unique, compatible)]
     single = z.Or(runner == 0, score - runner > EPSILON)
     admitted = z.And(has_count, score > 0, z.Not(excluded), single)
     support = z.If(explicit, z.And(selected, selected_ok), z.And(independent, unanimous))
     narrowed = z.If(explicit, z.And(selected, selected_unique), z.And(independent, unique))
     current = z.If(selected, selected_ok, z.And(tied, compatible))
-    partial = z.And(narrowed, z.Implies(selected, selected_unique))
-    fill = accepted_image(score, runner, has_count, excluded, clipped, unlocked, support, current, partial)
+    current_unique = z.If(selected, selected_unique, z.And(tied, tied_unique))
+    by_count = z.And(narrowed, z.Or(current_unique, z.And(clipped, z.Not(selected))))
+    fill = accepted_image(score, runner, has_count, excluded, clipped, unlocked, support, current, by_count, later=later)
     yield check("image/original-first", [*domain, fill],
                 z.And(has_count, z.Not(excluded), single, support, z.Implies(explicit, selected)))
     yield check("image/normal", [*domain, fill, z.Not(clipped)],
-                z.And(unlocked, score * 1000 >= 985, z.Or(z.And(selected, selected_ok),
-                      z.And(z.Not(selected), tied, compatible))))
+                z.And(current, z.Or(z.And(unlocked, score * 1000 >= z.If(later, 900, 985)),
+                      z.And(later, current_unique, z.Implies(z.Not(explicit), z.And(independent, unique))))))
+    yield check("image/allow-later-by-score", [*domain, admitted, later, z.Not(clipped), unlocked,
+                score * 1000 >= 900, score * 1000 < 985, support, current, z.Not(current_unique)], fill)
+    yield check("image/allow-later-unanimous", [*domain, admitted, later, z.Not(clipped),
+                z.Not(explicit), independent, unique, current_unique], fill)
     yield check("image/clipped", [*domain, fill, clipped],
                 z.And(z.Implies(selected, selected_unique), z.Implies(z.Not(explicit), z.And(independent, unique))))
     yield check("image/no-self-approval", [*domain, z.Not(explicit), z.Not(independent)], z.Not(fill))
