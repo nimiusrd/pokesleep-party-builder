@@ -11,14 +11,7 @@ import {
   type SeedTarget,
   type Upgrade,
 } from '../domain/subskillSeed.ts'
-
-export function rangeLabel({ start, end }: { start: number; end: number }) {
-  return start === end ? `Lv.${start}` : `Lv.${start}〜${end}`
-}
-
-export function targetLabel(target: Upgrade) {
-  return `Lv.${target.unlockLevel}枠　${target.from} → ${target.to.at(-1)}`
-}
+import { capLabel, ChoiceNote, ItemEffect, rangeLabel, targetLabel } from './ItemEffect.tsx'
 
 function costLabel({ minimum, guaranteed }: SeedTarget) {
   if (guaranteed === minimum) return `${minimum}個で確定`
@@ -31,10 +24,6 @@ export function resultLabel(result: RankResult) {
 
 export function deltaLabel(delta: number) {
   return delta === 0 ? '点数不変' : formatSignedPoints(delta)
-}
-
-function capLabel(result: RankResult) {
-  return result.caps.map(({ limit, reason }) => `上限${limit}　${reason}`).join('、')
 }
 
 function commonCap({ before, mint, outcomes }: SeedPeriod) {
@@ -52,7 +41,8 @@ function PlanSummary({ plan, mode }: { plan: SeedPlan; mode: RankMode }) {
       {certain && (certain.start !== period.start || certain.end !== period.end) && (
         <p>{rangeLabel(certain)}はいつでも1個で強化先が確定します。</p>
       )}
-      {!certain && <p>1個で狙った強化が確定する期間はありません。</p>}
+      {!outcome && <p>この強化には複数のたねが必要です。比較表は1個目を使ったときの評価です。</p>}
+      {outcome && !certain && <p>1個で狙った強化が確定する期間はありません。</p>}
       {outcome && (
         <p>
           {RANK_MODE_LABELS[mode]}{!certain && '（1個で狙いどおりの場合）'}　{resultLabel(period.before[mode])} → {resultLabel(outcome.after[mode])}
@@ -75,27 +65,9 @@ function outcomeLabel(period: SeedPeriod, outcome: SeedOutcome, mode: RankMode, 
   return ''
 }
 
-const choiceLabels = { before: '未使用', seed: 'たねのみ', mint: 'ミントのみ', both: '併用' }
-
-function ChoiceNote({ period, outcome, mode }: {
-  period: SeedPeriod
-  outcome: SeedOutcome | null
-  mode: RankMode
-}) {
-  const { preferred, savesMint, savesSeed } = compareItemChoices(period, outcome, mode)
-  return (
-    <tr>
-      <td colSpan={3} className="item-note">
-        {period.outcomes.length > 1 && 'この強化なら、'}
-        {preferred[0] === 'before'
-          ? '未使用で同等以上です。'
-          : <><strong>{preferred.map((key) => choiceLabels[key]).join('・')}</strong>が{RANK_MODE_LABELS[mode]}で最高評価です。</>}
-        {savesMint && savesSeed ? 'どちらか一方でも併用と同じ評価です。'
-          : savesMint ? 'たねのみと併用は同じ評価で、ミントを節約できます。'
-          : savesSeed ? 'ミントのみと併用は同じ評価で、たねを節約できます。' : null}
-      </td>
-    </tr>
-  )
+function ChoiceRow({ period, outcome, mode }: { period: SeedPeriod; outcome: SeedOutcome | null; mode: RankMode }) {
+  const choices = compareItemChoices(period, outcome, mode)
+  return <tr><td colSpan={3} className="item-note"><ChoiceNote period={period} mode={mode} choices={choices} /></td></tr>
 }
 
 function ResultRow({ label, results, before, mode, sharedCap, draw }: {
@@ -125,7 +97,7 @@ function ResultRow({ label, results, before, mode, sharedCap, draw }: {
   )
 }
 
-export function PeriodResults({ period, target, mode }: { period: SeedPeriod; target?: Upgrade; mode: RankMode }) {
+function PeriodResults({ period, target, mode }: { period: SeedPeriod; target?: Upgrade; mode: RankMode }) {
   const cost = target && period.targets.find((item) => seedTargetKey(item) === seedTargetKey(target))
   const { before, mint, outcomes, sameResult, guaranteedRankUp, combined } = period
   const status = !outcomes.length ? 'たねは使用不可' : outcomes.length === 1 ? '強化先確定' : '強化先は抽選'
@@ -145,7 +117,7 @@ export function PeriodResults({ period, target, mode }: { period: SeedPeriod; ta
         <p>{sameResult ? 'たねのみ' : '併用'}はどの強化先でも同じ評価です。</p>
       )}
       {guaranteedRankUp && <p>たね1個でランク上昇確定</p>}
-      {combined?.guaranteedRankUp && <p>併用でランク上昇確定</p>}
+      {combined?.guaranteedRankUp && <p>タネ＋ミントでランク上昇確定</p>}
       {sharedCap && <p className="rank-cap">全条件共通　{sharedCap}</p>}
       <table className="item-comparison" aria-label={`${rangeLabel(period)}の評価比較`}>
         <thead>
@@ -159,7 +131,7 @@ export function PeriodResults({ period, target, mode }: { period: SeedPeriod; ta
         <tbody>
           <ResultRow label={mint ? '未使用' : 'たね未使用'} results={before} mode={mode} sharedCap={sharedCap} />
           {mint && <ResultRow label="ミントのみ" results={mint} {...comparison} />}
-          {!outcomes.length && <ChoiceNote period={period} outcome={null} mode={mode} />}
+          {!outcomes.length && <ChoiceRow period={period} outcome={null} mode={mode} />}
         </tbody>
         {outcomes.map((outcome) => (
           <tbody key={seedTargetKey(outcome)}>
@@ -170,7 +142,7 @@ export function PeriodResults({ period, target, mode }: { period: SeedPeriod; ta
               <ResultRow label="併用" results={outcome.both} {...comparison}
                 draw={outcomeLabel(period, outcome, mode, 'both')} />
             )}
-            {mint && <ChoiceNote period={period} outcome={outcome} mode={mode} />}
+            {mint && <ChoiceRow period={period} outcome={outcome} mode={mode} />}
           </tbody>
         ))}
       </table>
@@ -178,49 +150,62 @@ export function PeriodResults({ period, target, mode }: { period: SeedPeriod; ta
   )
 }
 
-function SeedResults({ ranked }: { ranked: RankedIndividual }) {
-  const { missing, periods, plans } = useMemo(() => simulateSubskillSeed(ranked), [ranked])
+export function ItemPreview({ ranked, periods, plans = [], target, singleSeed = false }: {
+  ranked: RankedIndividual
+  periods: SeedPeriod[]
+  plans?: SeedPlan[]
+  target?: Upgrade
+  singleSeed?: boolean
+}) {
   const [selected, setSelected] = useState('')
-  if (missing.length) return <p className="rating-missing">評価と差分は判定保留です。不足項目は{missing.join('、')}です。</p>
-  if (!periods.length) return <p>試算範囲はLv.70までです。</p>
   const plan = plans.find((item) => seedTargetKey(item.target) === selected) ?? plans[0]
-  const current = periods[0]
+  const goal = plan?.target ?? target
+  const available = periods.filter((period) => period.mint || period.outcomes.length)
+  const targetKey = selected || (goal ? seedTargetKey(goal) : '')
+  if (!available.length) return <p>まっしろミント使用済みで、Lv.70までにたねで強化できる枠もありません。</p>
   return (
     <div className="seed-preview">
-      {ranked.evaluated.mintUsed ? (
-        <p>まっしろミント使用済みのため、性格補正なしでたねの効果を比べます。</p>
-      ) : (
-        <>
-          <p>ミントを使うと性格の上昇・下降補正がどちらも0点になります。</p>
-          <ul className="rank-list">{ranked.reasons.map((reason) => <li key={reason}>{reason}</li>)}</ul>
-        </>
+      {ranked.evaluated.mintUsed && (
+        <p>まっしろミント使用済みのため、性格補正なしでたねの効果を比べます。
+          {!periods[0].outcomes.length && `たねはLv.${available[0].start}から使えます。`}
+        </p>
       )}
-      <p>たね　現在Lv.{current.start}　{current.outcomes.length ? '使用可能' : '使用不可'}
-        {current.best?.delta[ranked.mode] === 0 && '（点数不変）'}
-      </p>
-      {plans.length > 1 ? (
-        <label className="stack-label">
-          狙う強化
-          <select value={seedTargetKey(plan.target)} onChange={(event) => setSelected(event.target.value)}>
-            {plans.map(({ target }) => (
-              <option key={seedTargetKey(target)} value={seedTargetKey(target)}>{targetLabel(target)}</option>
-            ))}
-          </select>
-        </label>
-      ) : plan ? <strong>{targetLabel(plan.target)}</strong> : <p>Lv.70までに強化できる枠がありません。</p>}
-      {plan && <PlanSummary plan={plan} mode={ranked.mode} />}
-      {(current.mint || plan) && (
-        <>
-          <h4>同じLvでの比較（{ranked.modeLabel}）</h4>
-          <p className="hint">未使用時との点差を示し、確定ランクが同じなら点数で比べます。{current.mint && plan && '併用は各1個です。'}</p>
-          {plan && <p className="hint">必要個数は同じLv帯で続けて使う場合です。抽選確率は仮定していません。</p>}
-        </>
-      )}
-      {periods.filter((period) => period.mint || period.outcomes.length).map((period) => (
-        <PeriodResults key={period.start} period={period} mode={ranked.mode} target={plan?.target} />
-      ))}
+      <ItemEffect ranked={ranked} periods={available}
+        draw={singleSeed ? { targetKey, onTargetChange: setSelected } : undefined} />
+      <details>
+        <summary>{plan ? 'たね1個の実用・完成比較と必要個数' : '実用・完成の詳しい比較'}</summary>
+        {target && <p>候補で狙う強化　{targetLabel(target)}</p>}
+        {available[0].mint && <ul className="rank-list">{ranked.reasons.map((reason) => <li key={reason}>{reason}</li>)}</ul>}
+        {plan && (
+          <>
+            {plans.length > 1 ? (
+              <label className="stack-label">
+                狙う強化
+                <select value={seedTargetKey(plan.target)} onChange={(event) => setSelected(event.target.value)}>
+                  {plans.map(({ target }) => (
+                    <option key={seedTargetKey(target)} value={seedTargetKey(target)}>{targetLabel(target)}</option>
+                  ))}
+                </select>
+              </label>
+            ) : <strong>{targetLabel(plan.target)}</strong>}
+            <PlanSummary plan={plan} mode={ranked.mode} />
+            <p className="hint">必要個数は同じLv帯で続けて使う場合です。抽選確率は仮定していません。</p>
+          </>
+        )}
+        <p className="hint">同じLvの未使用時との点差を示し、確定ランクが同じなら点数で比べます。</p>
+        {available.map((period) => (
+          <PeriodResults key={period.start} period={period} mode={ranked.mode} target={goal} />
+        ))}
+      </details>
     </div>
   )
+}
+
+function SeedResults({ ranked }: { ranked: RankedIndividual }) {
+  const { missing, periods, plans } = useMemo(() => simulateSubskillSeed(ranked), [ranked])
+  if (missing.length) return <p className="rating-missing">評価と差分は判定保留です。不足項目は{missing.join('、')}です。</p>
+  if (!periods.length) return <p>試算範囲はLv.70までです。</p>
+  return <ItemPreview ranked={ranked} periods={periods} plans={plans} />
 }
 
 export function SubskillSeedPreview({ ranked }: { ranked: RankedIndividual }) {
@@ -228,7 +213,7 @@ export function SubskillSeedPreview({ ranked }: { ranked: RankedIndividual }) {
   return (
     <details onToggle={(event) => setOpen(event.currentTarget.open)}>
       <summary>
-        <span>サブスキルのたね</span>{!ranked.evaluated.mintUsed && <>・<span>まっしろミント</span></>}
+        <span>サブスキルのたね</span>{!ranked.evaluated.mintUsed && <>・<span>まっしろミント</span></>}を試す
       </summary>
       {open && <SeedResults ranked={ranked} />}
     </details>

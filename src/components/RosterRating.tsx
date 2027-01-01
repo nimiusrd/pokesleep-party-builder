@@ -7,6 +7,7 @@ import type { Individual } from '../domain/types.ts'
 import { useEvaluation } from '../evaluation/EvaluationContext.tsx'
 import { Icon } from './Icon.tsx'
 import { RankBadges } from './IndividualRating.tsx'
+import { ItemGainBadges, useItemGains } from './ItemEffect.tsx'
 import { RankDetail } from './RankDetail.tsx'
 
 type Props = {
@@ -23,9 +24,10 @@ export function RosterRating({ individual, ranked, focused }: Props) {
   const name = displayName(individual)
   const { evaluated, missing, needsEvolutionChoice } = ranked
   const gapLabel = formatRankGap(ranked)
+  const gains = useItemGains(ranked)
   const description = [
     ranked.modeLabel, ranked.rankLabel, ranked.score == null ? null : formatPoints(ranked.score),
-    gapLabel, ranked.roleLabel, ranked.assumedState,
+    gapLabel, ...gains.map((gain) => gain.label), ranked.roleLabel, ranked.assumedState,
   ].filter(Boolean).join(' ')
 
   useEffect(() => {
@@ -54,6 +56,7 @@ export function RosterRating({ individual, ranked, focused }: Props) {
           <strong>{ranked.roleLabel}</strong>
           <span className="status">{formatAssumedState(evaluated, 'compact')}</span>
           <Icon name="down" size={17} />
+          <ItemGainBadges gains={gains} />
         </button>
         {!expanded && missing.length > 0 && (
           <p className="rating-missing">

@@ -2,7 +2,7 @@ import type { EvaluationSettings } from './evaluationSettings.ts'
 import { compareRanked, rankIndividual, type RankedIndividual, type RankResult } from './rankEvaluation.ts'
 import { compareRanks, type RankMode } from './rankTable.ts'
 import {
-  LAST_USE_LEVEL, sameItemResult, seedTargetKey, simulateSubskillSeed,
+  fullItemPeriods, LAST_USE_LEVEL, sameItemResult, seedTargetKey, simulateSubskillSeed,
   type LevelRange, type SeedPeriod, type Upgrade,
 } from './subskillSeed.ts'
 import type { Individual } from './types.ts'
@@ -64,6 +64,10 @@ function sameDraw(a: ItemPlan, b: ItemPlan) {
     })
 }
 
+function beatsBothSingles(both: RankResult, seed: RankResult, mint: RankResult) {
+  return compareRanked(both, seed) < 0 && compareRanked(both, mint) < 0
+}
+
 // 個体詳細と同じ順序で、併用とたね単独の最良・最悪を別々に取る。
 function itemOutcomes(period: SeedPeriod, item: Item, mode: RankMode): ItemOutcome[] {
   const before = period.before[mode]
@@ -76,7 +80,7 @@ function itemOutcomes(period: SeedPeriod, item: Item, mode: RankMode): ItemOutco
   const { combined, mint, best } = period
   const both = combined?.best?.both?.[mode]
   if (!combined || !both || !best || !mint) return []
-  if (compareRanked(both, best.after[mode]) >= 0 || compareRanked(both, mint[mode]) >= 0) return []
+  if (!beatsBothSingles(both, best.after[mode], mint[mode])) return []
   return combined.outcomes.map((draw) => outcome(draw, draw.both![mode]))
 }
 
@@ -137,6 +141,46 @@ function compareGain(a: ItemPlan, b: ItemPlan) {
   return b.best.rankGain - a.best.rankGain || b.best.delta - a.best.delta ||
     Number(guaranteed(b)) - Number(guaranteed(a)) ||
     (a.start - a.currentLevel) - (b.start - b.currentLevel)
+}
+
+type ItemGain = LevelRange & {
+  before: RankResult
+  after: RankResult
+  count: number
+  rankGain: number
+  delta: number
+}
+
+export function qualifiesForItemBadge(before: RankResult, after: RankResult) {
+  return compareRanks(after.rank, 'SS') <= 0 && compareRanked(after, before) < 0
+}
+
+// 併用の効果は同じLvの単独使用と比較してから、各バッジの表示時期を選ぶ。
+export function bestItemGains(ranked: RankedIndividual) {
+  const periods = fullItemPeriods(ranked)
+  const { mode } = ranked
+  return (['seed', 'mint', 'both'] as const).flatMap((item) => {
+    const gains: ItemGain[] = []
+    for (const { start, end, before, full, mint } of periods) {
+      const base = before[mode]
+      const after = { seed: full?.after, mint, both: full?.both }[item]?.[mode]
+      if (!after || !qualifiesForItemBadge(base, after)) continue
+      if (item === 'both' && (!full || !mint || !beatsBothSingles(after, full.after[mode], mint[mode]))) continue
+      const count = item !== 'mint' && full ? full.steps.length + costs[item].mint : 1
+      const previous = gains.at(-1)
+      if (previous && previous.end + 1 === start && previous.count === count &&
+        sameItemResult(previous.before, base) && sameItemResult(previous.after, after)) {
+        previous.end = end
+      } else {
+        gains.push({
+          start, end, before: base, after, count,
+          rankGain: compareRanks(base.rank, after.rank), delta: after.score! - base.score!,
+        })
+      }
+    }
+    const best = gains.sort((a, b) => b.rankGain - a.rankGain || b.delta - a.delta || a.start - b.start)[0]
+    return best ? [{ item, ...best }] : []
+  })
 }
 
 function compareTiming(a: ItemPlan, b: ItemPlan) {

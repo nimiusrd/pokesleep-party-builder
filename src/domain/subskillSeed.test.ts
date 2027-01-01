@@ -45,6 +45,23 @@ const bagon = sample('タツベイ', 14, [berry, food, speed, exp, energy])
 const chimchar = sample('ヒコザル', 15, [berry, sleep, speed, 'スキル確率アップM', inventoryM], 'なまいき')
 
 describe('まっしろミントとたねの併用', () => {
+  it('解放済みの枠を上限まで強化し、重複が解消するたびに対象を取り直す', () => {
+    const individual = sample('クワッス', 10, [inventory, inventoryM, food, speed, 'おてつだいスピードM'], 'ようき')
+    const { periods } = simulate(individual)
+    expect(periods[0].full).toBeNull()
+    expect(periods[1].full?.steps).toEqual([
+      { unlockLevel: 25, from: inventoryM, to: inventoryL },
+      { unlockLevel: 10, from: inventory, to: inventoryM },
+    ])
+    const full = periods.at(-1)!.full!
+    expect(full.steps).toHaveLength(3)
+    expect(full.after.complete.slots.map((slot) => slot.name))
+      .toEqual([inventoryM, inventoryL, '食材確率アップM', speed, 'おてつだいスピードM'])
+    expect(full.after.complete.chance).toBe(10)
+    expect(full.both?.complete.chance).toBe(40)
+    expect(individual.subskills[0].name).toBe(inventory)
+  })
+
   it('エルフーンの4条件を同じLvで比較し、Lv.70からは速度Sも抽選に含める', () => {
     const individual = sample('エルフーン', 51, [food, bonus, energy, speed, exp], 'ひかえめ', nuts)
     const [now, later] = simulate(individual).periods
@@ -111,7 +128,7 @@ describe('まっしろミントとたねの併用', () => {
     const [neutral] = simulate({ ...tinkatink, level: 25 }).periods
     expect(neutral.mint).toEqual(neutral.before)
     expect(compareItemChoices(neutral, neutral.best, 'practical')).toEqual({
-      preferred: ['seed'], savesMint: true, savesSeed: false,
+      preferred: ['seed'], savesMint: true, savesSeed: false, seedCount: 1,
     })
     const noSeed = sample('ワニノコ', 25, [berry, bonus, sleep, energy, exp], 'ずぶとい')
     const { plans, periods } = simulate(noSeed)

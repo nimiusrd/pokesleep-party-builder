@@ -18,9 +18,11 @@ type Results = RankedIndividual['results']
 type SeedCost = { minimum: number; guaranteed: number | null }
 
 export type SeedTarget = Upgrade & SeedCost
-export type SeedOutcome = Upgrade & {
+type SeedEffect = {
   after: Results
   both: Results | null
+}
+export type SeedOutcome = Upgrade & SeedEffect & {
   delta: Record<RankMode, number>
 }
 
@@ -35,6 +37,7 @@ type DrawSummary = {
 export type SeedPeriod = LevelRange & DrawSummary & {
   before: Results
   mint: Results | null
+  full: (SeedEffect & { steps: Upgrade[] }) | null
   combined: DrawSummary | null
   targets: SeedTarget[]
 }
@@ -75,6 +78,19 @@ export function seedCandidates(subskills: readonly SubskillSlot[], level: number
 function applySeed(slots: Skill[], upgrade: Upgrade) {
   return slots.map((slot) => slot.unlockLevel === upgrade.unlockLevel
     ? { ...slot, name: upgrade.to } : slot)
+}
+
+// 使い切る場合、強化順によらず同じ枠が上限に達する。所持数M→LでS→Mが
+// 可能になる場合や、同じ枠のS→M→Lもあるので、1個ごとに候補を取り直す。
+function applyAllSeeds(slots: Skill[], level: number) {
+  const steps: Upgrade[] = []
+  let next = availableUpgrades(slots, level)[0]
+  while (next) {
+    steps.push(next)
+    slots = applySeed(slots, next)
+    next = availableUpgrades(slots, level)[0]
+  }
+  return { slots, steps }
 }
 
 // 目標は「どの枠が何になるか」。別の枠のM→Lで、重複していたS→Mが可能になる。
@@ -127,7 +143,7 @@ function summarizeDraw(candidates: SeedOutcome[], mode: RankMode, before: Result
   }
 }
 
-function evaluatePeriod(ranked: RankedIndividual, slots: Skill[], range: LevelRange): SeedPeriod {
+function evaluateItems(ranked: RankedIndividual, slots: Skill[], range: LevelRange) {
   const { evaluated, role, mode, targetIngredient } = ranked
   // rankIndividual と共通の採点処理に、進化先・役割・比較時の共通食材を解決済みの入力を渡す。
   const atLevel = { ...evaluated, currentLevel: range.start, assumedLevel: range.start }
@@ -136,38 +152,49 @@ function evaluatePeriod(ranked: RankedIndividual, slots: Skill[], range: LevelRa
   ).results
   const before = score(slots)
   const mint = evaluated.mintUsed ? null : score(slots, true)
+  const effect = (upgraded: Skill[]) => ({
+    after: score(upgraded), both: mint ? score(upgraded, true) : null,
+  })
+  const { slots: finalSlots, steps } = applyAllSeeds(slots, range.start)
+  const full = steps.length ? { steps, ...effect(finalSlots) } : null
+  return { before, mint, full, effect }
+}
+
+function evaluatePeriod(ranked: RankedIndividual, slots: Skill[], range: LevelRange): SeedPeriod {
+  const { mode } = ranked
+  const { before, mint, full, effect } = evaluateItems(ranked, slots, range)
   const outcomes = availableUpgrades(slots, range.start).map((upgrade) => {
-    const upgraded = applySeed(slots, upgrade)
-    const after = score(upgraded)
-    const both = mint ? score(upgraded, true) : null
+    const { after, both } = full?.steps.length === 1 ? full : effect(applySeed(slots, upgrade))
     const difference = (key: RankMode) => after[key].score! - before[key].score!
     return { ...upgrade, after, both, delta: { practical: difference('practical'), complete: difference('complete') } }
   })
   // 確率の上限が変わるので、併用時の最良・最悪はたね単独の順を流用しない。
   const combined = mint && outcomes.length ? summarizeDraw(outcomes, mode, before, 'both') : null
   return {
-    ...range, ...summarizeDraw(outcomes, mode, before, 'after'), before, mint, combined,
+    ...range, ...summarizeDraw(outcomes, mode, before, 'after'), before, mint, full, combined,
     targets: reachableTargets(slots, range.start),
   }
 }
 
-// 同じ抽選結果の中で比較する。同評価なら少ない個数を優先し、単独同士の同点は両方残す。
-export function compareItemChoices(period: SeedPeriod, outcome: SeedOutcome | null, mode: RankMode) {
+// 同じ強化結果で比較し、同評価なら使用個数が少ない案を優先する。
+export function compareItemChoices(period: SeedPeriod, outcome: SeedOutcome | SeedPeriod['full'], mode: RankMode) {
   const before = period.before[mode]
   const mint = period.mint?.[mode]
   const seed = outcome?.after[mode]
   const both = outcome?.both?.[mode]
+  const seedCount = outcome ? ('steps' in outcome ? outcome.steps.length : 1) : 0
   const choices = [
     { key: 'before', result: before, count: 0 },
-    { key: 'seed', result: seed, count: 1 },
+    { key: 'seed', result: seed, count: seedCount },
     { key: 'mint', result: mint, count: 1 },
-    { key: 'both', result: both, count: 2 },
+    { key: 'both', result: both, count: seedCount + 1 },
   ] as const
   const available = choices.flatMap(({ key, result, count }) => result ? [{ key, result, count }] : [])
   const compare = (a: typeof available[number], b: typeof available[number]) =>
     compareRanked(a.result, b.result) || a.count - b.count
   const best = available.reduce((a, b) => compare(a, b) <= 0 ? a : b)
   return {
+    seedCount,
     preferred: available.filter((item) => compare(item, best) === 0).map(({ key }) => key),
     savesMint: !!both && !!seed && compareRanked(seed, both) === 0,
     savesSeed: !!both && !!mint && compareRanked(mint, both) === 0,
@@ -191,6 +218,8 @@ function sameResults(a: Results | null, b: Results | null) {
 
 function samePeriod(a: SeedPeriod, b: SeedPeriod) {
   return sameResults(a.before, b.before) && sameResults(a.mint, b.mint) &&
+    sameResults(a.full?.after ?? null, b.full?.after ?? null) &&
+    sameResults(a.full?.both ?? null, b.full?.both ?? null) &&
     a.targets.length === b.targets.length && a.targets.every((target, i) => {
       const other = b.targets[i]
       return seedTargetKey(target) === seedTargetKey(other) &&
@@ -241,22 +270,34 @@ function seedPlans(periods: SeedPeriod[], mode: RankMode): SeedPlan[] {
   return plans.sort((a, b) => Number(improves(b)) - Number(improves(a)) || comparePlans(a, b, mode))
 }
 
-export function simulateSubskillSeed(ranked: RankedIndividual) {
+function seedInputs(ranked: RankedIndividual) {
   const { currentLevel } = ranked.evaluated
-  // たねの抽選対象には使用時点の解放判定が必要。実用評価の仮定は使わない。
+  // たねの対象には使用時点の解放判定が必要。実用評価の仮定は使わない。
   const { missing, slots } = ranked.results.practical
-  const periods: SeedPeriod[] = []
+  const skills = slots.map(({ unlockLevel, name }) => ({ unlockLevel, name }))
   if (currentLevel == null || !Number.isInteger(currentLevel) || currentLevel < 1) {
-    return { missing: [...missing, '現在Lv'], periods, plans: [] }
+    return { missing: [...missing, '現在Lv'], skills, ranges: [] }
   }
-  if (!missing.length) {
-    const skills = slots.map(({ unlockLevel, name }) => ({ unlockLevel, name }))
-    for (const range of seedLevelRanges(currentLevel)) {
-      const period = evaluatePeriod(ranked, skills, range)
-      const previous = periods.at(-1)
-      if (previous && samePeriod(previous, period)) previous.end = range.end
-      else periods.push(period)
-    }
+  return { missing, skills, ranges: missing.length ? [] : seedLevelRanges(currentLevel) }
+}
+
+// 一覧では1個ごとの抽選結果や目標ごとの必要個数を列挙しない。
+export function fullItemPeriods(ranked: RankedIndividual) {
+  const { skills, ranges } = seedInputs(ranked)
+  return ranges.map((range) => {
+    const { before, mint, full } = evaluateItems(ranked, skills, range)
+    return { ...range, before, mint, full }
+  })
+}
+
+export function simulateSubskillSeed(ranked: RankedIndividual) {
+  const { missing, skills, ranges } = seedInputs(ranked)
+  const periods: SeedPeriod[] = []
+  for (const range of ranges) {
+    const period = evaluatePeriod(ranked, skills, range)
+    const previous = periods.at(-1)
+    if (previous && samePeriod(previous, period)) previous.end = range.end
+    else periods.push(period)
   }
   return { missing, periods, plans: seedPlans(periods, ranked.mode) }
 }

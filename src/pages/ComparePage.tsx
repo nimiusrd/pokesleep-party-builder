@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { IngredientPatternBadge } from '../components/DetailRows.tsx'
 import { EvaluationSettingsPanel, PartySettingsPanel } from '../components/EvaluationSettingsPanel.tsx'
+import { useItemGains } from '../components/ItemEffect.tsx'
 import { PartyMemberLabel } from '../components/PartyMembers.tsx'
 import { RankDetail } from '../components/RankDetail.tsx'
 import {
@@ -52,6 +53,7 @@ function CompareCard({
   headingPrefix: string
   onTrial?: (individualId: string) => void
 }) {
+  const gains = useItemGains(entry.ranked)
   return (
     <section className="summary-block compare-card" aria-label={`${entry.identity.label}の比較`}>
       <h4 className="record-identity">
@@ -64,6 +66,7 @@ function CompareCard({
         ranked={entry.ranked}
         heading={`${entry.identity.label}の役割ランク`}
         gapLabel={formatRankGap(entry.ranked)}
+        gains={gains}
       />
       {entry.mismatchReasons.map((reason) => (
         <p key={reason} className="hint">
