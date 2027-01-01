@@ -255,6 +255,10 @@ export function rankIngredientFeature(
   return [...best].map(([name, score]) => ({ name, score })).sort((a, b) => b.score - a.score).slice(0, 3)
 }
 
+export function hasSingleIngredientLeader(margin: number | null) {
+  return margin === null || margin > 1e-12
+}
+
 export function matchIngredientFeature(
   feature: IngredientFeature,
   dictionary: IngredientFeatureDictionary,
@@ -264,6 +268,6 @@ export function matchIngredientFeature(
   const [first, second] = candidates
   const margin = second ? first.score - second.score : null
   const accepted = state === 'unlocked' && !clipped && !!first &&
-    first.score >= dictionary.threshold && (margin === null || margin > 1e-12)
+    first.score >= dictionary.threshold && hasSingleIngredientLeader(margin)
   return { candidates, margin, visibleRatio, clipped, state, accepted }
 }
