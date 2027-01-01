@@ -2118,6 +2118,53 @@ describe('Import page', () => {
     expect(saved).toMatchObject({ species: 'ウパー', form: 'パルデア', type: null, specialty: 'きのみ' })
   })
 
+  it('explains missing species evidence and refreshes the guidance when a type is entered and cleared', async () => {
+    const user = userEvent.setup()
+    const detail = detailExtraction({
+      nickname: { raw: null, value: null, status: 'unread', score: null },
+      level: { raw: '5', value: 5, status: 'ok', score: 1 },
+    })
+    for (const slot of detail.ingredients) {
+      slot.count = { raw: null, value: null, status: 'unread', score: null }
+    }
+    recognizeScreenshot.mockResolvedValue(detailResult(detail))
+    renderImport()
+    await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), new File(['test'], 'detail.png', { type: 'image/png' }))
+    await user.click(await screen.findByText('基本情報を編集'))
+    await user.click(screen.getByRole('link', { name: '種族の候補を確認' }))
+    const group = within(screen.getByRole('group', { name: '種族・すがたの候補（推定）' }))
+    const species = screen.getByLabelText('種族')
+    const missing = /種族の推定に必要な情報が不足/
+    const guidance = group.getByText(missing)
+    expect(guidance).toBeVisible()
+    expect(guidance).toHaveTextContent(/タイプ.*メインスキル.*食材.*入力/)
+    expect(guidance).toHaveTextContent(/種族.*直接選ぶ.*空欄で保留/)
+    expect(group.queryByText(/該当する候補がありません/)).not.toBeInTheDocument()
+    expect(group.queryByRole('button', { name: /を選択/ })).not.toBeInTheDocument()
+    expect(species).toHaveValue('')
+
+    await user.type(screen.getByLabelText('最大所持数（表示値）'), '10')
+    expect(group.getByText(missing)).toHaveTextContent(/最大所持数.*同順位/)
+    expect(group.queryByRole('button', { name: /を選択/ })).not.toBeInTheDocument()
+    expect(species).toHaveValue('')
+
+    const type = screen.getByLabelText('タイプ')
+    await user.type(type, 'みず{Enter}')
+    expect(group.queryByText(missing)).not.toBeInTheDocument()
+    expect(group.getAllByRole('button', { name: /を選択/ }).length).toBeGreaterThan(0)
+    await user.clear(type)
+    expect(group.getByText(missing)).toBeVisible()
+    expect(group.queryByRole('button', { name: /を選択/ })).not.toBeInTheDocument()
+    expect(species).toHaveValue('')
+
+    const specialty = screen.getByLabelText('得意')
+    await user.type(specialty, 'スキル{Enter}')
+    expect(group.getByText(/選択した得意を優先/)).toBeVisible()
+    await user.clear(specialty)
+    expect(group.queryByText(/選択した得意を優先/)).not.toBeInTheDocument()
+    expect(group.getByText(missing)).toBeVisible()
+  })
+
   it('hides the form field until a species is entered when no species matches', async () => {
     const user = userEvent.setup()
     const extraction = detailExtraction()
@@ -2128,6 +2175,7 @@ describe('Import page', () => {
     expect(await screen.findByLabelText('種族')).toHaveValue('')
     expect(screen.queryByLabelText('フォルム')).not.toBeInTheDocument()
     expect(screen.getByText(/該当する候補がありません/)).toBeInTheDocument()
+    expect(screen.queryByText(/種族の推定に必要な情報が不足/)).not.toBeInTheDocument()
     await user.type(screen.getByLabelText('種族'), '未登録')
     await user.tab()
     expect(screen.getByLabelText('種族')).toHaveValue('')

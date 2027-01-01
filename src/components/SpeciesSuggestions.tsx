@@ -2,8 +2,9 @@ import { useState } from 'react'
 import { evolutionStage, publishedMasterCatalog } from '../data/masterCatalog.ts'
 import { SPECIES } from '../ocr/dictionaries.ts'
 import type { BerryMatch } from '../ocr/berryIcon.ts'
+import { narrowsSpecialty } from '../ocr/specialty.ts'
 import {
-  orderSpeciesSuggestions, type SpeciesEvidence, type SpeciesSuggestion, type SuggestionPurpose,
+  hasSpeciesEvidence, orderSpeciesSuggestions, type SpeciesEvidence, type SpeciesSuggestion, type SuggestionPurpose,
 } from '../ocr/suggestSpecies.ts'
 
 type Props = {
@@ -25,6 +26,15 @@ const holds = {
   dictionary: 'きのみ辞書を読み込めません',
   tie: '複数のタイプが同点です',
   similarity: '類似度が0.90未満です',
+}
+
+function emptySuggestionMessage(evidence: SpeciesEvidence) {
+  if (hasSpeciesEvidence(evidence)) {
+    return '該当する候補がありません。種族を一覧から選ぶか、空欄で保留できます。'
+  }
+  const inventory = evidence.inventory?.observedInventory != null ? '最大所持数で比較できるのは同順位の候補だけです。' : ''
+  return `種族の推定に必要な情報が不足しています。${inventory}` +
+    'タイプやメインスキル、食材を入力すると候補を探せます。種族を一覧から直接選ぶか、空欄で保留できます。'
 }
 
 export function SpeciesSuggestions({
@@ -49,7 +59,7 @@ export function SpeciesSuggestions({
       )}
       {inferred ? (
         <p className="hint">
-          得意の推定　{inferred.candidates.length === 4 ? '保留' : inferred.candidates.join('・')}
+          得意の推定　{narrowsSpecialty(inferred) ? inferred.candidates.join('・') : '保留'}
           <br />
           きのみの数S　{{ active: '解放済み', inactive: '補正なし', unknown: '不明', conflict: '要確認' }[inferred.bonus]}
           {inferred.displayed != null && <>
@@ -60,12 +70,12 @@ export function SpeciesSuggestions({
           {inferred.reasons.length > 0 && <><br />{inferred.reasons.join('。')}</>}
           {inferred.food === 1 && inferred.berryCandidates.includes('オール') && <><br />変更可能・未登録の初期枠ではオールも残します。</>}
         </p>
-      ) : <p className="hint">選択した得意を優先しています。</p>}
-      <p className="hint">
+      ) : evidence.specialty && <p className="hint">選択した得意を優先しています。</p>}
+      <p className="hint" aria-live="polite">
         {autoFilled
           ? `第一候補「${species}（${form || '通常'}）」を自動入力しました。変更や保留ができます。`
           : candidates.length ? '読み取り結果と入力内容に基づく候補です。選択しても表示名は変わりません。'
-            : '該当する候補がありません。種族を一覧から選ぶか、空欄で保留できます。'}
+            : emptySuggestionMessage(evidence)}
       </p>
       {nameOnly && (
         <p className="hint">表示名は辞書の種族名と一致しますが、公開マスターには未登録です。該当する種族がなければ空欄で保留できます。</p>

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import { inferSpecialty } from './specialty.ts'
 import {
-  orderSpeciesSuggestions, selectedSpecies, speciesToPrefill, suggestSpeciesForms, trainingCandidateIds, type SpeciesEvidence,
+  hasSpeciesEvidence, orderSpeciesSuggestions, selectedSpecies, speciesToPrefill, suggestSpeciesForms, trainingCandidateIds,
+  type SpeciesEvidence,
 } from './suggestSpecies.ts'
 
 const empty: SpeciesEvidence = { displayName: '', mainSkill: '', type: '', specialty: '', ingredients: [] }
@@ -10,6 +12,44 @@ const wooper = {
   mainSkill: 'げんきチャージS',
   ingredients: [2, 5, 7].map((count) => ({ count, name: null })),
 }
+
+describe('evidence for species suggestions', () => {
+  it('leaves missing observations and inventory alone without candidates or a prefill', () => {
+    const inventory = { observedInventory: 10, level: 5, subskills: [], ribbonBonus: 0 }
+    for (const input of [empty, { ...empty, inventory }]) {
+      expect(hasSpeciesEvidence(input)).toBe(false)
+      const ranked = suggestSpeciesForms(input)
+      expect(ranked).toEqual([])
+      expect(speciesToPrefill(ranked, false)).toBeUndefined()
+    }
+  })
+
+  it('uses a berry type or a count that narrows the possible specialties', () => {
+    const counts = { subskills: [], displayed: 2, first: null }
+    const input = { ...empty, displayName: '　', inferredSpecialty: inferSpecialty({ ...counts, level: null }) }
+    expect(hasSpeciesEvidence(input)).toBe(false)
+    expect(suggestSpeciesForms(input)).toEqual([])
+    expect(hasSpeciesEvidence({ ...input, berryType: 'みず' })).toBe(true)
+    expect(hasSpeciesEvidence({ ...input, inferredSpecialty: inferSpecialty({ ...counts, level: 5 }) })).toBe(true)
+  })
+
+  it('ignores an unaccepted image without a count and respects a cleared ingredient name', () => {
+    const image = {
+      candidates: [{ name: 'あじわいキノコ', score: 0.99 }],
+      accepted: false, state: 'locked' as const, clipped: false, visibleRatio: 1, margin: null,
+    }
+    expect(hasSpeciesEvidence({ ...empty, ingredients: [{ name: null, count: null, image }] })).toBe(false)
+    const accepted = { ...image, accepted: true, state: 'unlocked' as const }
+    expect(hasSpeciesEvidence({ ...empty, ingredients: [{ name: null, count: null, image: accepted }] })).toBe(true)
+    expect(hasSpeciesEvidence({ ...empty, ingredients: [{ name: '', count: null, image: accepted }] })).toBe(false)
+  })
+
+  it('recognizes a count as evidence even when no candidate fits that slot', () => {
+    const unmatched = { ...empty, ingredients: [{ name: null, count: null }, { name: null, count: 10 }] }
+    expect(hasSpeciesEvidence(unmatched)).toBe(true)
+    expect(suggestSpeciesForms(unmatched)).toEqual([])
+  })
+})
 
 describe('display order of tied species suggestions', () => {
   const grass = { ...empty, type: 'くさ', mainSkill: 'エナジーチャージS' }
