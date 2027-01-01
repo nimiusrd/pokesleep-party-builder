@@ -3,10 +3,10 @@ import { reviewIngredient } from './ingredientReview.ts'
 import { selectedSpecies, suggestSpeciesForms, type SpeciesEvidence } from './suggestSpecies.ts'
 import type { IngredientRanking } from './types.ts'
 
-function image(names: string[], state: IngredientRanking['state'] = 'unlocked', topScore = 0.97): IngredientRanking {
+function image(names: string[], state: IngredientRanking['state'] = 'unlocked', topScore = 0.97, margin = 0.01): IngredientRanking {
   return {
-    candidates: names.map((name, index) => ({ name, score: topScore - index / 100 })),
-    accepted: false, margin: 0.01, clipped: false, visibleRatio: 0.9, state,
+    candidates: names.map((name, index) => ({ name, score: topScore - index * margin })),
+    accepted: false, margin, clipped: false, visibleRatio: 0.9, state,
   }
 }
 
@@ -139,13 +139,14 @@ describe('independent ingredient review', () => {
   })
 
   it.each([
-    [0.8999, false], [0.90, true], [0.96, true], [0.9849, true],
-  ] as const)('checks a later image at %s against multiple names sharing the count', (score, fills) => {
+    [0.90, 0.1, false], [0.9399, 0.1, false], [0.94, 0.015, true],
+    [0.94, 0.0149, false], [0.99, 0.01, false], [0.96, 0.02, true],
+  ] as const)('checks a later image at %s with margin %s against multiple names sharing the count', (score, margin, fills) => {
     const pikachu = selectedSpecies('ピカチュウ', '')
     const input = { ...evidence, ingredients: [1, 2, 3].map((count) => ({ name: null, count })) }
     const names = ['とくせんリンゴ', 'あったかジンジャー', 'とくせんエッグ']
     for (const index of [1, 2]) {
-      const ranking = image(names.slice(index - 1), 'unlocked', score)
+      const ranking = image(names.slice(index - 1), 'unlocked', score, margin)
       const result = reviewIngredient(ranking, index, input, pikachu, true)
       expect(result.automatic).toEqual(fills ? [names[index - 1]] : [])
       expect(ranking.accepted).toBe(false)

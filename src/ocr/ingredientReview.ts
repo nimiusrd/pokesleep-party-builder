@@ -5,7 +5,8 @@ import type { IngredientRanking } from './types.ts'
 type Species = NonNullable<ReturnType<typeof selectedSpecies>>
 
 // Lv.30・60の入力補助専用。種族推定に使う画像単独の採用条件は変えない。
-const LATER_SLOT_PREFILL_THRESHOLD = 0.90
+const LATER_SLOT_PREFILL_THRESHOLD = 0.94
+const LATER_SLOT_MIN_MARGIN = 0.015
 
 // 自枠の画像もニックネームも使わずに先頭に残る種族・すがたをすべて比較する。
 // 個数は画像照合の結果から独立した観測。種族から補った値は evidence に含めない。
@@ -45,8 +46,11 @@ export function reviewIngredient(
   // 除外や並べ替えで繰り上がった候補、同率首位は使わない。
   const { name: first, score } = candidates[0]
   const single = !image.firstExcluded && hasSingleIngredientLeader(image.margin)
+  // 元の画像順位で比較する。次点がなければ競合する画像候補はない。
+  const laterImage = score >= LATER_SLOT_PREFILL_THRESHOLD &&
+    (image.margin === null || image.margin >= LATER_SLOT_MIN_MARGIN)
   const canUseImage = !image.clipped && image.state === 'unlocked' &&
-    (index === 0 ? image.accepted : score >= LATER_SLOT_PREFILL_THRESHOLD)
+    (index === 0 ? image.accepted : laterImage)
   // 画像で同じ個数の食材を区別できないときも、見切れ枠とLv.30・60枠は個数で一意に絞れれば補う。
   const agrees = (names: string[]) => names.includes(first) && (canUseImage || names.length === 1)
   const compatible = selectedNames ? agrees(selectedNames)
