@@ -852,6 +852,20 @@ describe('Import page', () => {
       expect(rememberIngredientFeatureMock).not.toHaveBeenCalled()
     })
 
+    it('offers the other ingredient and a hold at the later-slot threshold', async () => {
+      const user = await review({
+        ...accepted, accepted: false,
+        candidates: [{ name: apple, score: 0.90 }, { name: ginger, score: 0.80 }],
+      })
+      expect(screen.getByLabelText('食材2')).toHaveValue(apple)
+      const options = within(screen.getByRole('group', choices))
+      expect(options.getByRole('button', { name: '「あったかジンジャー」に変更' })).toBeInTheDocument()
+      await user.click(options.getByRole('button', { name: '食材名を保留' }))
+      expect(screen.getByLabelText('食材2')).toHaveValue('')
+      await save(user, null)
+      expect(rememberIngredientFeatureMock).not.toHaveBeenCalled()
+    })
+
     it.each([true, false])('offers the alternative even outside the image ranking (ranked: %s)', async (inRanking) => {
       const user = await review(inRanking ? accepted : ranked(apple))
       await user.click(within(screen.getByRole('group', choices)).getByRole('button', { name: '「あったかジンジャー」に変更' }))
@@ -964,6 +978,40 @@ describe('Import page', () => {
     await user.clear(count)
     await user.type(count, '5{Enter}')
     expect(name).toHaveValue('')
+  })
+
+  it('fills intact locked and unknown slots for review and preserves a manual clear on save', async () => {
+    const user = userEvent.setup()
+    const repository = createIndexedDbRepository()
+    const extraction = regularWooperExtraction()
+    extraction.level = { raw: null, value: null, score: null, status: 'unread' }
+    const [, second, third] = extraction.ingredients
+    second.count = { raw: '×6', value: 6, score: 1, status: 'ok' }
+    second.image = { ...ranked('ほっこりポテト', 'あじわいキノコ'), state: 'unknown', accepted: false }
+    third.count = { raw: '×12', value: 12, score: 1, status: 'ok' }
+    third.image = { ...ranked('マメミート', 'ほっこりポテト'), state: 'locked', accepted: false }
+    recognizeScreenshot.mockResolvedValue(detailResult(extraction))
+    renderImport(repository)
+    await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), new File(['test'], 'detail.png', { type: 'image/png' }))
+    expect(await screen.findByLabelText('種族')).toHaveValue('ウパー')
+    expect(screen.getByLabelText('食材2')).toHaveValue('ほっこりポテト')
+    expect(screen.getByLabelText('食材3')).toHaveValue('マメミート')
+    expect(screen.getByText(/解放状態不明.*画像候補「ほっこりポテト」を自動入力・要確認/)).toBeInTheDocument()
+    expect(screen.getByText(/未解放.*画像候補「マメミート」を自動入力・要確認/)).toBeInTheDocument()
+
+    await user.clear(screen.getByLabelText('食材2'))
+    await user.click(screen.getByRole('button', { name: '種族・すがたを保留' }))
+    expect(screen.getByLabelText('食材3')).toHaveValue('')
+    await user.click(screen.getByRole('button', { name: 'ウパー（通常）を選択' }))
+    expect(screen.getByLabelText('食材2')).toHaveValue('')
+    expect(screen.getByLabelText('食材3')).toHaveValue('マメミート')
+    await user.click(screen.getByRole('button', { name: '保存' }))
+    await screen.findByText('個体を保存しました。')
+    const [saved] = await repository.listIndividuals()
+    expect(saved.ingredients.slice(1)).toEqual([
+      { name: null, count: 6 }, { name: 'マメミート', count: 12 },
+    ])
+    expect(rememberIngredientFeatureMock).not.toHaveBeenCalled()
   })
 
   it.each(['エルフーン', 'リザードン'])('offers three review choices with the original counts and lock for nickname %s', async (nickname) => {

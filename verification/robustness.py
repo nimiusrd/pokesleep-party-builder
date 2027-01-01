@@ -142,7 +142,7 @@ def limits():
     # original leader but cannot resolve the name by quantity alone.
     score, runner = z.Reals("first second")
     clipped = z.Bool("clipped")
-    automatic = accepted_image(score, runner, True, False, clipped, True, True, True, False)
+    automatic = accepted_image(score, runner, True, False, clipped, True, True, True, False, later=True)
     yield check("limit/image-requires-unique-quantity", [runner > 0, runner <= score, score <= 1],
                 z.Not(automatic))
 
