@@ -1,7 +1,8 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { StrictMode } from 'react'
+import { MemoryRouter, useLocation } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../App.tsx'
 import { createDemoRepository } from '../demo.ts'
 import { DEFAULT_EVALUATION_SETTINGS } from '../domain/evaluationSettings.ts'
@@ -124,6 +125,100 @@ describe('Import page', () => {
     rememberIngredientFeatureMock.mockReset()
     const actual = await vi.importActual<typeof import('../ocr/featureStore.ts')>('../ocr/featureStore.ts')
     rememberIngredientFeatureMock.mockImplementation(actual.rememberIngredientFeature)
+  })
+
+  describe('screenshot sources', () => {
+    afterEach(() => {
+      vi.unstubAllGlobals()
+      vi.restoreAllMocks()
+    })
+
+    it('explains both flows and reads only the image on a paste tap, with review before save', async () => {
+      const user = userEvent.setup()
+      const getType = vi.fn().mockResolvedValue(new Blob(['image'], { type: 'image/png' }))
+      const read = vi.spyOn(navigator.clipboard, 'read').mockResolvedValue([
+        { types: ['text/plain', 'image/png'], getType, presentationStyle: 'unspecified' },
+      ])
+      const repository = createIndexedDbRepository()
+      recognizeScreenshot.mockResolvedValue(detailResult())
+      renderImport(repository)
+      const guide = screen.getByText('Android の共有・iPhone の貼り付け方法')
+      await user.click(guide)
+      expect(screen.getByText(/「共有」で「ポケスリパーティービルダー」/)).toBeVisible()
+      expect(screen.getByText(/コピーして削除/)).toBeVisible()
+      expect(screen.getByText(/「写真をコピー」/)).toBeVisible()
+      expect(read).not.toHaveBeenCalled()
+      await user.click(screen.getByRole('button', { name: '貼り付けて読み取る' }))
+      expect(await screen.findByDisplayValue('すず')).toBeInTheDocument()
+      expect(read).toHaveBeenCalledTimes(1)
+      expect(getType).toHaveBeenCalledExactlyOnceWith('image/png')
+      expect(recognizeScreenshot.mock.calls[0][0]).toMatchObject({ type: 'image/png', size: 5 })
+      expect(await repository.listIndividuals()).toHaveLength(0)
+      await user.click(screen.getByRole('button', { name: '保存' }))
+      await screen.findByText('個体を保存しました。')
+      expect(await repository.listIndividuals()).toHaveLength(1)
+    })
+
+    it('keeps manual input and file selection available after denial or a text-only paste', async () => {
+      const user = userEvent.setup()
+      vi.spyOn(navigator.clipboard, 'read')
+        .mockRejectedValueOnce(new DOMException('denied', 'NotAllowedError'))
+        .mockResolvedValueOnce([{ types: ['text/plain'], getType: vi.fn(), presentationStyle: 'unspecified' }])
+      renderImport()
+      await user.type(screen.getByLabelText('ニックネーム'), '手入力中')
+      const paste = screen.getByRole('button', { name: '貼り付けて読み取る' })
+      await user.click(paste)
+      expect(await screen.findByRole('alert')).toHaveTextContent('ペーストを許可')
+      await user.click(paste)
+      expect(await screen.findByRole('alert')).toHaveTextContent('1枚コピー')
+      expect(screen.getByLabelText('ニックネーム')).toHaveValue('手入力中')
+      expect(screen.getByLabelText('PNG / JPEG を選ぶ')).toBeEnabled()
+      expect(recognizeScreenshot).not.toHaveBeenCalled()
+    })
+
+    it('takes the shared image once on startup and removes the one-time key from the URL', async () => {
+      const file = new File(['shared'], 'demo.jpg', { type: 'image/jpeg' })
+      const take = vi.fn()
+      vi.stubGlobal('MessageChannel', class {
+        port1 = { onmessage: (_event: { data: File }) => {}, close: vi.fn() }
+        port2 = { postMessage: (data: File) => this.port1.onmessage({ data }) }
+      })
+      const controller = {
+        postMessage(data: { type: string, id: string }, ports: MessagePort[]) {
+          if (data.type === 'TAKE_SCREENSHOT') {
+            take(data.id)
+            ports[0].postMessage(file)
+          }
+        },
+      }
+      vi.stubGlobal('navigator', { serviceWorker: Object.assign(new EventTarget(), { controller }) })
+      recognizeScreenshot.mockResolvedValue(detailResult())
+      const repository = createIndexedDbRepository()
+      function Location() {
+        const { pathname, hash } = useLocation()
+        return <span>{pathname + hash}</span>
+      }
+      render(
+        <StrictMode>
+          <MemoryRouter initialEntries={['/roster/add#share=one']}>
+            <App repository={repository} />
+            <Location />
+          </MemoryRouter>
+        </StrictMode>,
+      )
+      expect(await screen.findByDisplayValue('すず')).toBeInTheDocument()
+      expect(await screen.findByText('/roster/add')).toBeVisible()
+      expect(take).toHaveBeenCalledExactlyOnceWith('one')
+      expect(recognizeScreenshot).toHaveBeenCalledExactlyOnceWith(file, expect.anything())
+      expect(await repository.listIndividuals()).toHaveLength(0)
+    })
+
+    it('offers file selection when a share is no longer available', async () => {
+      render(<MemoryRouter initialEntries={['/roster/add#share=expired']}><App /></MemoryRouter>)
+      expect(await screen.findByRole('alert')).toHaveTextContent('共有画像を受け取れませんでした')
+      expect(screen.getByLabelText('PNG / JPEG を選ぶ')).toBeEnabled()
+      expect(recognizeScreenshot).not.toHaveBeenCalled()
+    })
   })
 
   it('rates a scan before saving, applies corrections with the selected emphasis and keeps the saved result', async () => {
