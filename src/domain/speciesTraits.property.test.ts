@@ -20,6 +20,29 @@ function resolveSlot(slot: typeof slots[number], count: string | null, ranked: s
   }).ingredientSlots[slot.index]
 }
 
+describe('ingredient patterns', () => {
+  function pattern(species: string, names: SpeciesFields['ingredientNames'], form = '') {
+    return resolveSpeciesTraits({
+      species, form, ingredientNames: names, ingredientCounts: [null, null, null],
+    }).ingredientPattern
+  }
+
+  it('uses the first eligible level in the selected form, even if the middle slot skips B', () => {
+    const names: SpeciesFields['ingredientNames'] = ['あじわいキノコ', 'あじわいキノコ', 'ほっこりポテト']
+    expect(pattern('ウパー', names)).toBe('AAB')
+    expect(pattern('ウパー', names, 'パルデア')).toBe('??C')
+    expect(pattern('ウパー', ['リラックスカカオ', 'リラックスカカオ', 'ほっこりポテト'], 'パルデア')).toBe('AAC')
+    expect(pattern('ニャース', ['モーモーミルク', 'マメミート', 'モーモーミルク'])).toBe('ABA')
+  })
+
+  it('omits the pattern without fixed candidates or any recognized slots', () => {
+    expect(pattern('', ['あまいミツ', 'あまいミツ', 'あまいミツ'])).toBeNull()
+    expect(pattern('ミュウ', ['とくせんエッグ', 'とくせんエッグ', 'おいしいシッポ'])).toBeNull()
+    expect(pattern('ダークライ', [null, null, null])).toBeNull()
+    expect(pattern('ウパー', ['', '', ''])).toBeNull()
+  })
+})
+
 describe('image suggestions by species, form, slot and quantity', () => {
   it('skips every higher-ranked wrong quantity and keeps the first tie in each published slot', () => {
     for (const slot of slots) {

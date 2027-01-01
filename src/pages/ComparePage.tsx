@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
+import { IngredientPatternBadge } from '../components/DetailRows.tsx'
 import { EvaluationSettingsPanel } from '../components/EvaluationSettingsPanel.tsx'
+import { PartyMemberLabel } from '../components/PartyMembers.tsx'
 import { RankDetail } from '../components/RankDetail.tsx'
 import {
   evaluatedAsIndividual,
@@ -15,6 +17,7 @@ import {
   summarizeParty,
 } from '../domain/partySummary.ts'
 import {
+  compareIdentity,
   compareSameSpecies,
   initialSharedEvolutionId,
   sameSpeciesCandidates,
@@ -24,9 +27,19 @@ import {
   type ComparedIndividual,
 } from '../domain/sameSpeciesCompare.ts'
 import { RANK_EMPHASIS_LABELS } from '../domain/rankTable.ts'
+import { savedIngredientPattern } from '../domain/speciesTraits.ts'
 import type { Individual, Party } from '../domain/types.ts'
 import { useEvaluation } from '../evaluation/EvaluationContext.tsx'
 import { useStorage } from '../storage/StorageContext.tsx'
+
+function CompareName({ individual }: { individual: Individual }) {
+  return (
+    <p className="roster-name record-identity">
+      {displayName(individual)}
+      <IngredientPatternBadge pattern={savedIngredientPattern(individual)} />
+    </p>
+  )
+}
 
 function CompareCard({
   entry,
@@ -39,10 +52,11 @@ function CompareCard({
 }) {
   return (
     <section className="summary-block compare-card" aria-label={`${entry.identity.label}の比較`}>
-      <h4>
+      <h4 className="record-identity">
         {headingPrefix}
         {entry.place != null ? `${entry.place}位 / ` : ''}
         {entry.identity.label}
+        <IngredientPatternBadge pattern={entry.identity.ingredientPattern} />
       </h4>
       <RankDetail ranked={entry.ranked} heading={`${entry.identity.label}の役割ランク`} />
       {entry.mismatchReasons.map((reason) => (
@@ -220,7 +234,7 @@ export function ComparePage() {
           <ul className="roster-list">
             {individuals.map((individual) => (
               <li key={individual.id}>
-                <p className="roster-name">{displayName(individual)}</p>
+                <CompareName individual={individual} />
                 <p className="roster-meta">
                   {displaySpecies(individual)}
                   {individual.level != null ? ` / Lv${individual.level}` : ' / Lv未入力'}
@@ -242,7 +256,7 @@ export function ComparePage() {
         <>
           <section className="compare-block" aria-labelledby="compare-origin-detail-title">
             <h3 id="compare-origin-detail-title">個体詳細</h3>
-            <p className="roster-name">{displayName(origin)}</p>
+            <CompareName individual={origin} />
             <p className="roster-meta">
               記録: {displaySpecies(origin)}
               {origin.level != null ? ` / Lv${origin.level}` : ' / Lv未入力'}
@@ -254,17 +268,16 @@ export function ComparePage() {
             <h3 id="compare-candidates-title">同種の候補</h3>
             <p>同じ種族の候補を複数選べます。すがたが違う個体も候補に出し、違いは比較結果で明示します。</p>
             <ul className="check-list">
-              {candidates.map((candidate) => (
-                <li key={candidate.id}>
-                  <label className="checkbox-label">
+              {candidates.map(compareIdentity).map((candidate) => (
+                <li key={candidate.individualId}>
+                  <label className="checkbox-label compare-candidate">
                     <input
                       type="checkbox"
-                      checked={activeSelectedIds.includes(candidate.id)}
-                      onChange={() => toggleCandidate(candidate.id)}
+                      checked={activeSelectedIds.includes(candidate.individualId)}
+                      onChange={() => toggleCandidate(candidate.individualId)}
                     />
-                    {displayName(candidate)} / {displaySpecies(candidate)}
-                    {candidate.level != null ? ` / 記録Lv${candidate.level}` : ' / 記録Lv未入力'} / ID:
-                    {shortId(candidate.id)}
+                    {candidate.label}
+                    <IngredientPatternBadge pattern={candidate.ingredientPattern} />
                   </label>
                 </li>
               ))}
@@ -319,10 +332,11 @@ export function ComparePage() {
               <p className="choice-legend">比較中</p>
               <ul className="compare-chip-list">
                 {selected.map((individual) => (
-                  <li key={individual.id}>
+                  <li key={individual.id} className="record-identity">
                     {displayName(individual)} / {displaySpecies(individual)}
                     {individual.level != null ? ` / Lv${individual.level}` : ''} / ID:
                     {shortId(individual.id)}
+                    <IngredientPatternBadge pattern={savedIngredientPattern(individual)} />
                   </li>
                 ))}
               </ul>
@@ -459,7 +473,9 @@ export function ComparePage() {
                       <p>数量不明の食材: {formatUnknownIngredientEntries(summary.ingredientsUnknown)}</p>
                     ) : null}
                     <p>解放済みおてつだいボーナス: {summary.helpingBonusCount}</p>
-                    <p>{formatMemberLine(view, trialIndividual.id)}</p>
+                    <PartyMemberLabel individual={trialIndividual}>
+                      {formatMemberLine(view, trialIndividual.id)}
+                    </PartyMemberLabel>
                   </>
                 )
               })()}

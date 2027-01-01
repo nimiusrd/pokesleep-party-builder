@@ -409,6 +409,7 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
   const navigate = useNavigate()
   const { hash, pathname, search } = useLocation()
   const heading = useRef<HTMLHeadingElement>(null)
+  const reviewNotes = useRef<HTMLDetailsElement>(null)
   const abortRef = useRef<AbortController | null>(null)
   const generationRef = useRef(0)
   const fileRef = useRef<File | null>(null)
@@ -527,7 +528,7 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
       detailBaselineRef.current = nextForm
       setDetailForm(nextForm)
       setState('review')
-      setMessage('読み取り結果を確認し、必要な項目を直してから保存してください。')
+      setMessage('読み取り結果を確認して保存してください。')
     } catch (error) {
       if (generation !== generationRef.current) {
         return
@@ -718,14 +719,18 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
     [detailForm, individuals],
   )
 
+  function openReviewNotes() {
+    if (reviewNotes.current) reviewNotes.current.open = true
+  }
+
   const review = detailForm && traits ? {
-    displayName: <p className="hint">表示名の読取原文　{detailForm.rawName ?? '未検出'}</p>,
+    compact: !!meta,
     speciesInfo: (
       <div className="suggestion-link">
         {!detailForm.speciesEdited && !detailForm.linkedId && detailForm.species && (
           <span>種族を自動入力しました。すがたも確認してください。</span>
         )}
-        <a href="#review-notes">種族の候補を確認</a>
+        <a href="#review-species" onClick={openReviewNotes}>種族の候補を確認</a>
       </div>
     ),
     berryHint: detailForm.berryCount === null && (
@@ -750,114 +755,123 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
         onChange={(berryCount) => editEvidence({ berryCount })}
       />
     ),
-    berry: (
-      <>
-        {detailForm.rawBerryCount && <p className="hint">きのみの個数の読取原文　{detailForm.rawBerryCount}</p>}
-        {detailForm.berry?.type && detailForm.type === undefined && (
-          <button type="button" className="secondary-button"
-            onClick={() => editEvidence({ ignoreBerryType: !detailForm.ignoreBerryType })}>
-            {detailForm.ignoreBerryType ? 'きのみのタイプ推定を使う' : 'きのみのタイプ推定を解除'}
-          </button>
-        )}
-        {detailForm.type !== undefined && (
-          <button type="button" className="secondary-button"
-            onClick={() => editEvidence({ type: undefined, ignoreBerryType: false })}>タイプの推定に戻す</button>
-        )}
-        {detailForm.specialty !== undefined && (
-          <button type="button" className="secondary-button"
-            onClick={() => editEvidence({ specialty: undefined })}>得意の推定に戻す</button>
-        )}
-      </>
-    ),
-    ingredients: (
-      <div className="ingredient-review">
-        {traits.ingredientSlots.map((ingredient, index) => {
-          const { name, count, imageCandidate: candidate, matching, filledPair } = ingredient
-          const source = detailForm.ingredientSources[index]
-          const image = detailForm.ingredientImages[index]
-          const candidates = reviews?.[index]?.candidates ?? []
-          const proposed = candidates[0]?.name
-          const state = image?.state ?? detailForm.ingredientStates[index]
-          const slot = selected?.slots[index]
-          const options = slot?.known ?? []
-          let hint = candidate || matching.length ? '候補あり・未採用' : '候補なし・要確認'
-          if (source === 'unconfirmed' && candidate) hint = `画像候補「${candidate}」を自動入力・要確認`
-          else if (source === 'unconfirmed' && proposed) hint = `画像候補「${proposed}」・要確認`
-          else if (filledPair) hint = `唯一の候補「${name} ×${count}」を自動入力・要確認`
-          else if (source === 'unconfirmed' && name) hint = `個数から「${name}」を自動入力・要確認`
-          else if (source === 'linked') hint = '既存個体から入力・要確認'
-          else if (name.trim()) hint = '確認済み'
-          const status = (
-            <>
-              <strong>食材{index + 1}</strong>
-              <span className="hint">
-                {state === 'locked' && '未解放　'}
-                {state === 'unknown' && '解放状態不明　'}
-                {image?.clipped && '見切れ　'}
-                {hint}
-                {proposed && source !== 'unconfirmed' && `　画像候補「${proposed}」`}
-                {options.length > 0 && !matching.length && <strong className="status-error"> 個数が不一致</strong>}
-              </span>
-            </>
-          )
-          if (!options.length && !candidates.length) {
-            return <div className="review-row" key={index}>{status}</div>
-          }
-          return (
-            <details className="ingredient-options" key={index}>
-              <summary className="review-row">
-                {status}
-                <span>候補<Icon name="down" size={16} /></span>
-              </summary>
-              {image && candidates.length > 0 && (
-                <>
-                  <p className="hint">
-                    画像の可視率 {Math.round(image.visibleRatio * 100)}%
-                    {image.margin != null && `　画像の上位2件の差 ${image.margin.toFixed(4)}`}
-                    {image.candidates[0]?.name !== proposed && '　種族と個数で並べ替え'}
-                  </p>
-                  {candidates.map((item) => (
-                    <button type="button" className="secondary-button" key={item.name}
-                      aria-label={`候補「${item.name}」を使う`}
-                      disabled={item.name === name && source === 'manual'}
-                      onClick={() => setIngredient(index, item.name, 'manual')}>
-                      {item.name}（類似度 {item.score.toFixed(4)}）
-                    </button>
-                  ))}
-                </>
-              )}
-              {options.length > 0 && (
-                <p className="hint">
-                  {selected?.species}の{index === 0 ? '初期' : `Lv.${index * 30}`}候補{slot?.customizable && '（変更可能）'}　
-                  {options.map((option) => `${option.name} ×${option.count}`).join('、')}
-                  {!matching.length && '（入力した個数と不一致）'}
-                </p>
-              )}
-              {matching.map((option) => option.name !== name && !candidates.some((item) => item.name === option.name) && (
-                <button
-                  type="button"
-                  className="secondary-button"
-                  key={option.name}
-                  onClick={() => setIngredient(index, option.name, 'master')}
-                >
-                  種族候補から「{option.name}」を使う
-                </button>
-              ))}
-            </details>
-          )
-        })}
+    ingredientInfo: (
+      <div className="suggestion-link">
+        <a href="#review-ingredients" onClick={openReviewNotes}>食材の候補を確認</a>
       </div>
     ),
     inventory: (
-      <>
-        <label className="ability-row">
-          <span className="ability-label">最大所持数<span className="visually-hidden">（表示値）</span></span>
-          <input
-            inputMode="numeric"
-            value={detailForm.observedInventory}
-            onChange={(event) => editEvidence({ observedInventory: event.target.value })}
-          />
-        </label>
+      <label className="ability-row">
+        <span className="ability-label">最大所持数<span className="visually-hidden">（表示値）</span></span>
+        <input
+          inputMode="numeric"
+          value={detailForm.observedInventory}
+          onChange={(event) => editEvidence({ observedInventory: event.target.value })}
+        />
+      </label>
+    ),
+    mainSkill: suggestedSkill && suggestedSkill !== traits.mainSkill && (
+      <button
+        type="button"
+        className="secondary-button"
+        onClick={() => editEvidence({ mainSkill: undefined, acceptedSkillFor: selected?.id })}
+      >
+        候補「{suggestedSkill}」を使う
+      </button>
+    ),
+  } : undefined
+
+  const readingDetails = detailForm && traits && evidence && (
+    <details className="review-notes" id="review-notes" ref={reviewNotes}>
+      <summary>読み取りの詳細</summary>
+      <div className="stack-form">
+        <div>
+          {detailForm.notes.map((note) => <p className="hint" key={note}>{note}</p>)}
+          <p className="hint">表示名の読取原文　{detailForm.rawName ?? '未検出'}</p>
+          {detailForm.rawBerryCount && <p className="hint">きのみの個数の読取原文　{detailForm.rawBerryCount}</p>}
+          {skillMatch?.notes.map((note) => <p className="hint" key={note}>{note}</p>)}
+          {detailForm.ocrMainSkillValue && detailForm.ocrMainSkillValue !== detailForm.ocrMainSkillRaw && (
+            <p className="hint">メインスキルの識別名　{detailForm.ocrMainSkillValue}</p>
+          )}
+        </div>
+        <fieldset id="review-ingredients">
+          <legend>食材の候補</legend>
+          {traits.ingredientSlots.map((ingredient, index) => {
+            const { name, count, imageCandidate: candidate, matching, filledPair } = ingredient
+            const source = detailForm.ingredientSources[index]
+            const image = detailForm.ingredientImages[index]
+            const candidates = reviews?.[index]?.candidates ?? []
+            const proposed = candidates[0]?.name
+            const state = image?.state ?? detailForm.ingredientStates[index]
+            const slot = selected?.slots[index]
+            const options = slot?.known ?? []
+            let hint = candidate || matching.length ? '候補あり・未採用' : '候補なし・要確認'
+            if (source === 'unconfirmed' && candidate) hint = `画像候補「${candidate}」を自動入力・要確認`
+            else if (source === 'unconfirmed' && proposed) hint = `画像候補「${proposed}」・要確認`
+            else if (filledPair) hint = `唯一の候補「${name} ×${count}」を自動入力・要確認`
+            else if (source === 'unconfirmed' && name) hint = `個数から「${name}」を自動入力・要確認`
+            else if (source === 'linked') hint = '既存個体から入力・要確認'
+            else if (name.trim()) hint = '確認済み'
+            const status = (
+              <>
+                <strong>食材{index + 1}</strong>
+                <span className="hint">
+                  {state === 'locked' && '未解放　'}
+                  {state === 'unknown' && '解放状態不明　'}
+                  {image?.clipped && '見切れ　'}
+                  {hint}
+                  {proposed && source !== 'unconfirmed' && `　画像候補「${proposed}」`}
+                  {options.length > 0 && !matching.length && <strong className="status-error"> 個数が不一致</strong>}
+                </span>
+              </>
+            )
+            if (!options.length && !candidates.length) {
+              return <div className="review-row" key={index}>{status}</div>
+            }
+            return (
+              <details className="ingredient-options" key={index}>
+                <summary className="review-row">
+                  {status}
+                  <span>候補<Icon name="down" size={16} /></span>
+                </summary>
+                {image && candidates.length > 0 && (
+                  <>
+                    <p className="hint">
+                      画像の可視率 {Math.round(image.visibleRatio * 100)}%
+                      {image.margin != null && `　画像の上位2件の差 ${image.margin.toFixed(4)}`}
+                      {image.candidates[0]?.name !== proposed && '　種族と個数で並べ替え'}
+                    </p>
+                    {candidates.map((item) => (
+                      <button type="button" className="secondary-button" key={item.name}
+                        aria-label={`候補「${item.name}」を使う`}
+                        disabled={item.name === name && source === 'manual'}
+                        onClick={() => setIngredient(index, item.name, 'manual')}>
+                        {item.name}（類似度 {item.score.toFixed(4)}）
+                      </button>
+                    ))}
+                  </>
+                )}
+                {options.length > 0 && (
+                  <p className="hint">
+                    {selected?.species}の{index === 0 ? '初期' : `Lv.${index * 30}`}候補{slot?.customizable && '（変更可能）'}　
+                    {options.map((option) => `${option.name} ×${option.count}`).join('、')}
+                    {!matching.length && '（入力した個数と不一致）'}
+                  </p>
+                )}
+                {matching.map((option) => option.name !== name && !candidates.some((item) => item.name === option.name) && (
+                  <button
+                    type="button"
+                    className="secondary-button"
+                    key={option.name}
+                    onClick={() => setIngredient(index, option.name, 'master')}
+                  >
+                    種族候補から「{option.name}」を使う
+                  </button>
+                ))}
+              </details>
+            )
+          })}
+        </fieldset>
         <fieldset className="inventory-review">
           <legend>最大所持数の照合（種族の推定用）</legend>
           <label>
@@ -879,51 +893,63 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
               : `所持数アップ分を除くと${adjusted}個（リボン補正前）。同順位の候補だけを比較します。`}
           </p>
         </fieldset>
-      </>
-    ),
-    mainSkill: (
-      <>
-        {skillMatch?.notes.map((note) => <p className="hint" key={note}>{note}</p>)}
-        {detailForm.ocrMainSkillValue && detailForm.ocrMainSkillValue !== detailForm.ocrMainSkillRaw && (
-          <p className="hint">メインスキルの識別名　{detailForm.ocrMainSkillValue}</p>
+        <div id="review-species" className="stack-form">
+          {detailForm.berry?.type && detailForm.type === undefined && (
+            <button type="button" className="secondary-button"
+              onClick={() => editEvidence({ ignoreBerryType: !detailForm.ignoreBerryType })}>
+              {detailForm.ignoreBerryType ? 'きのみのタイプ推定を使う' : 'きのみのタイプ推定を解除'}
+            </button>
+          )}
+          {detailForm.type !== undefined && (
+            <button type="button" className="secondary-button"
+              onClick={() => editEvidence({ type: undefined, ignoreBerryType: false })}>タイプの推定に戻す</button>
+          )}
+          {detailForm.specialty !== undefined && (
+            <button type="button" className="secondary-button"
+              onClick={() => editEvidence({ specialty: undefined })}>得意の推定に戻す</button>
+          )}
+          <SpeciesSuggestions
+            berry={detailForm.berry}
+            evidence={evidence}
+            species={detailForm.species}
+            form={detailForm.form}
+            autoFilled={!detailForm.speciesEdited && !detailForm.linkedId && !!detailForm.species}
+            onSelect={(species, form) => setDetailForm({ ...detailForm, species, form, speciesEdited: true })}
+          />
+        </div>
+        {meta && (
+          <div className="hint">
+            <p className="hint">選択中: {fileName}</p>
+            {meta.width}×{meta.height} / {meta.backend} / {Math.round(meta.elapsedMs)} ms
+          </div>
         )}
-        {suggestedSkill && suggestedSkill !== traits.mainSkill && (
-          <button
-            type="button"
-            className="secondary-button"
-            onClick={() => editEvidence({ mainSkill: undefined, acceptedSkillFor: selected?.id })}
-          >
-            候補「{suggestedSkill}」を使う
-          </button>
-        )}
-      </>
-    ),
-  } : undefined
+        <a className="suggestion-link" href="#review-fields">入力欄に戻る</a>
+      </div>
+    </details>
+  )
 
   return (
     <section className="import-panel">
-      <div className="roster-heading">
-        <h2><Link to="/roster" aria-label="手持ち一覧に戻る">手持ち</Link></h2>
-        <h3 tabIndex={-1} ref={heading}>個体を追加</h3>
+      <div className={meta ? 'review-heading' : undefined}>
+        <div className="roster-heading">
+          <h2><Link to="/roster" aria-label="手持ち一覧に戻る">手持ち</Link></h2>
+          <h3 tabIndex={-1} ref={heading}>個体を追加</h3>
+        </div>
+        <ScreenshotInput
+          compact={!!meta}
+          disabled={receiving || state === 'running' || saving}
+          onFile={processFile}
+          onPaste={() => void receiveScreenshot(readClipboardScreenshot())}
+        />
       </div>
-      <ScreenshotInput
-        disabled={receiving || state === 'running' || saving}
-        onFile={processFile}
-        onPaste={() => void receiveScreenshot(readClipboardScreenshot())}
-      />
-      <p className="hint" id="import-description">個体詳細のスクリーンショット（PNG / JPEG）を1枚ずつ端末内で読み取ります。画像は処理後に破棄します。</p>
-      <ScreenshotGuide />
+      <p className={meta ? 'visually-hidden' : 'hint'} id="import-description">個体詳細のスクリーンショット（PNG / JPEG）を1枚ずつ端末内で読み取ります。画像は処理後に破棄します。</p>
+      {!meta && <ScreenshotGuide />}
       {sourceError && <p role="alert" className="status status-error">{sourceError}</p>}
-      {fileName ? <p className="hint">選択中: {fileName}</p> : null}
+      {fileName && !detailForm && <p className="hint">選択中: {fileName}</p>}
 
       <p className={`status status-${state === 'error' ? 'error' : state === 'review' || saved ? 'ok' : 'idle'}`} role="status">
         {receiving ? '画像を受け取っています…' : message}
       </p>
-      {meta ? (
-        <p className="hint">
-          {meta.width}×{meta.height} / {meta.backend} / {Math.round(meta.elapsedMs)} ms
-        </p>
-      ) : null}
 
       {saved && (
         <div className="saved-review">
@@ -975,7 +1001,6 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
 
       {detailForm && traits ? (
         <div className="stack-form review-layout" id="review-fields">
-          {preview && <IndividualRating individual={preview} />}
           {awaitingLink && <p className="hint">更新する個体を選ぶと、登録済みの情報を合わせて評価します。</p>}
           {dictionaryError && (
             <div className="error-banner" role="alert">
@@ -1010,23 +1035,7 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
               editEvidence({ subskills: next, trustedSubskills })
             }}
           />
-          <aside id="review-notes" className="review-notes">
-            <h3>読み取りの確認</h3>
-            {detailForm.notes.map((note) => (
-              <p className="hint" key={note}>
-                {note}
-              </p>
-            ))}
-            <SpeciesSuggestions
-              berry={detailForm.berry}
-              evidence={speciesEvidence(detailForm)}
-              species={detailForm.species}
-              form={detailForm.form}
-              autoFilled={!detailForm.speciesEdited && !detailForm.linkedId && !!detailForm.species}
-              onSelect={(species, form) => setDetailForm({ ...detailForm, species, form, speciesEdited: true })}
-            />
-            <a className="suggestion-link" href="#review-fields">入力欄に戻る</a>
-          </aside>
+          {preview && <IndividualRating individual={preview} compact={review?.compact} />}
           <div className="review-save">
             <label>
               保存方法
@@ -1092,6 +1101,7 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
           </button>
         </div>
       ) : null}
+      {readingDetails}
     </section>
   )
 }

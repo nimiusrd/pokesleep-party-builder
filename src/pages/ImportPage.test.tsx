@@ -258,6 +258,10 @@ describe('Import page', () => {
     expect(within(preview).getByText('SS 11点')).toBeVisible()
     await user.type(screen.getByLabelText('性格'), 'ゆうかん{Enter}')
     expect(within(preview).getByText('SSS 13点')).toBeVisible()
+    const breakdown = within(preview).getByRole('region', { name: '役割別の評価' })
+    expect(breakdown).not.toBeVisible()
+    await user.click(within(preview).getByText('保存前の評価'))
+    expect(breakdown).toBeVisible()
     expect(await repository.listIndividuals()).toHaveLength(0)
     await user.click(screen.getByRole('button', { name: '保存' }))
     const saved = await screen.findByRole('region', { name: '保存した個体の評価' })
@@ -275,6 +279,7 @@ describe('Import page', () => {
     await user.type(screen.getByLabelText('ニックネーム'), '手入力中')
     await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), new File(['test'], 'test.png', { type: 'image/png' }))
     await screen.findByLabelText('表示名')
+    await user.click(screen.getByText('基本情報を編集'))
     await user.type(screen.getByLabelText('SP'), 'x')
     expect(screen.getByText('数値として読めない入力があります。')).toBeVisible()
     expect(screen.queryByRole('region', { name: '保存前の評価' })).not.toBeInTheDocument()
@@ -282,24 +287,114 @@ describe('Import page', () => {
     expect(screen.getByLabelText('ニックネーム')).toHaveValue('手入力中')
   })
 
-  it('keeps berry and inventory observations in screen order and groups alternatives by slot', async () => {
+  it('prioritizes subskills, ingredients and nature while keeping other scan fields editable', async () => {
+    const user = userEvent.setup()
+    recognizeScreenshot.mockResolvedValue(detailResult(wooperExtraction()))
+    renderImport()
+    expect(screen.getByLabelText('SP')).toBeVisible()
+    await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), new File(['test'], 'detail.png', { type: 'image/png' }))
+    const edit = await screen.findByText('基本情報を編集')
+    const profile = edit.closest('summary')!
+    expect(profile).toHaveTextContent('ウパー')
+    expect(profile).toHaveTextContent('Lv.32')
+    expect(profile).toHaveTextContent('みず / 食材')
+    expect(profile).toHaveTextContent('げんきチャージS')
+    const otherFields = [
+      'SP', 'タイプ', '得意', 'Lv', '表示名', '種族', 'フォルム', 'きのみの表示個数',
+      '最大所持数（表示値）', 'メインスキル', 'メインスキルLv',
+    ].map((label) => screen.getByLabelText(label))
+    for (const item of otherFields) expect(item).not.toBeVisible()
+    const primaryFields = [
+      'Lv.10', 'Lv.25', 'Lv.50', 'Lv.70', 'Lv.80',
+      '食材1', '食材1の個数', '食材2', '食材2の個数', '食材3', '食材3の個数', '性格',
+    ].map((label) => screen.getByLabelText(label))
+    for (const item of primaryFields) expect(item).toBeVisible()
+    const order = [...primaryFields, screen.getByRole('region', { name: '保存前の評価' }), screen.getByLabelText('保存方法')]
+    for (let i = 1; i < order.length; i++) expect(order[i - 1]).toAppearBefore(order[i])
+
+    await user.click(edit)
+    for (const item of otherFields) expect(item).toBeVisible()
+    await user.type(screen.getByLabelText('表示名'), 'さん')
+    await user.clear(screen.getByLabelText('種族'))
+    await user.type(screen.getByLabelText('種族'), 'ウパー{Enter}')
+    await user.click(edit)
+    expect(profile).toHaveTextContent('ウパーさん / ウパー')
+    expect(screen.getByLabelText('表示名')).not.toBeVisible()
+    await user.click(screen.getByRole('button', { name: '保存' }))
+    await screen.findByText('個体を保存しました。')
+    const [saved] = await createIndexedDbRepository().listIndividuals()
+    expect(saved).toMatchObject({ nickname: 'ウパーさん', species: 'ウパー', level: 32, mainSkill: 'げんきチャージS' })
+  })
+
+  it('updates the ingredient pattern in the heading as the user corrects a scan', async () => {
     const user = userEvent.setup()
     recognizeScreenshot.mockResolvedValue(detailResult(wooperExtraction()))
     renderImport()
     await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), new File(['test'], 'detail.png', { type: 'image/png' }))
-    await screen.findByLabelText('表示名')
-    const fields = [
-      'SP', 'タイプ', '得意', 'Lv', '表示名', '種族', 'きのみの表示個数',
-      '食材1', '食材1の個数', '食材2', '食材2の個数', '食材3', '食材3の個数',
-      '最大所持数（表示値）', 'おやすみリボンの累計加算', 'メインスキル', 'メインスキルLv',
-      'Lv.10', 'Lv.25', 'Lv.50', 'Lv.70', 'Lv.80', '性格', '保存方法',
-    ].map((label) => screen.getByLabelText(label))
-    for (let i = 1; i < fields.length; i++) expect(fields[i - 1]).toAppearBefore(fields[i])
+    const heading = await screen.findByRole('heading', { name: /食材の構成/ })
+    expect(within(heading).getByText('AAA')).toBeVisible()
+    await user.click(screen.getByText('基本情報を編集'))
+    await user.click(screen.getByRole('link', { name: '種族の候補を確認' }))
+    await user.click(screen.getByRole('button', { name: 'ウパー（通常）を選択中' }))
 
+    const third = screen.getByLabelText('食材3')
+    await user.clear(third)
+    expect(heading).toHaveTextContent('AA?')
+    await user.type(third, 'ほっこりポテト{Enter}')
+    expect(heading).toHaveTextContent('AAB')
+    await user.clear(screen.getByLabelText('食材2の個数'))
+    await user.type(screen.getByLabelText('食材2の個数'), '6{Enter}')
+    expect(screen.getByLabelText('食材2')).toHaveValue('ほっこりポテト')
+    expect(heading).toHaveTextContent('ABB')
+    await user.clear(third)
+    await user.type(third, 'マメミート{Enter}')
+    expect(heading).toHaveTextContent('ABC')
+    expect(recognizeScreenshot).toHaveBeenCalledOnce()
+  })
+
+  it('puts collapsed recognition details below the actions', async () => {
+    const user = userEvent.setup()
+    const detail = wooperExtraction()
+    detail.berryCount = { raw: '×1', value: 1, status: 'ok', score: 1 }
+    recognizeScreenshot.mockResolvedValue(detailResult(detail))
+    renderImport()
+    expect(screen.queryByText('読み取りの詳細')).not.toBeInTheDocument()
+    await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), new File(['test'], 'detail.png', { type: 'image/png' }))
+    await screen.findByLabelText('表示名')
+    const save = screen.getByRole('button', { name: '保存' })
+    const summary = screen.getByText('読み取りの詳細')
+    expect(screen.getByLabelText('保存方法')).toAppearBefore(save)
+    expect(save).toAppearBefore(summary)
+    expect(screen.getByRole('button', { name: 'キャンセル' })).toAppearBefore(summary)
+    const diagnostics = [
+      screen.getByText('選択中: detail.png'),
+      screen.getByText(/1206×2622 .*wasm.*10 ms/),
+      screen.getByText(/表示名の読取原文/),
+      screen.getByText(/きのみの個数の読取原文/),
+      screen.getByText(/メインスキルの読取原文/),
+      screen.getByText(/読み取り時に要確認の項目/),
+      screen.getByLabelText('おやすみリボンの累計加算'),
+      screen.getByText('種族・すがたの候補（推定）'),
+      screen.getByText('食材3', { selector: 'strong' }),
+    ]
+    for (const item of diagnostics) {
+      expect(summary).toAppearBefore(item)
+      expect(item).not.toBeVisible()
+    }
+    await user.click(summary)
+    for (const item of diagnostics) expect(item).toBeVisible()
+    await user.click(summary)
+    await user.click(screen.getByRole('link', { name: '食材の候補を確認' }))
     const candidates = screen.getByText(/ウパーのLv.60候補/)
     expect(candidates).not.toBeVisible()
     await user.click(screen.getByText('食材3', { selector: 'strong' }))
     expect(candidates).toBeVisible()
+    await user.click(summary)
+    await user.click(screen.getByText('基本情報を編集'))
+    await user.click(screen.getByRole('link', { name: '種族の候補を確認' }))
+    expect(screen.getByRole('button', { name: 'ウパー（パルデア）を選択' })).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'キャンセル' }))
+    expect(summary).not.toBeInTheDocument()
   })
 
   it('keeps unknown OCR readings for review and saves only the selected corrections', async () => {
@@ -344,6 +439,8 @@ describe('Import page', () => {
     await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), new File(['test'], 'detail.png', { type: 'image/png' }))
     const count = await screen.findByLabelText('きのみの表示個数')
     expect(count).toHaveValue('1')
+    expect(screen.getByText(/きのみを1個と推定/)).not.toBeVisible()
+    await user.click(screen.getByText('基本情報を編集'))
     expect(screen.getByText(/きのみを1個と推定/)).toBeVisible()
     expect(screen.queryByText(/得意ときのみ個数が一致/)).not.toBeInTheDocument()
     await user.clear(screen.getByLabelText('種族'))
@@ -381,14 +478,16 @@ describe('Import page', () => {
       ...detail, berryCount: { raw: '×2', value: 2, status: 'needs-review', score: 0.4 },
     }))
     renderImport()
-    const upload = () => user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'),
+    const upload = (label: string) => user.upload(screen.getByLabelText(label),
       new File(['test'], 'detail.png', { type: 'image/png' }))
-    await upload()
-    await user.type(await screen.findByLabelText('得意'), '食材{Enter}')
+    await upload('PNG / JPEG を選ぶ')
+    await user.click(await screen.findByText('基本情報を編集'))
+    await user.type(screen.getByLabelText('得意'), '食材{Enter}')
     expect(screen.getByLabelText('きのみの表示個数')).toHaveValue('2')
     expect(screen.queryByText('推定 ×')).not.toBeInTheDocument()
-    await upload()
-    expect(await screen.findByLabelText('きのみの表示個数')).toHaveValue('1')
+    await upload('画像を変更')
+    await user.click(await screen.findByText('基本情報を編集'))
+    expect(screen.getByLabelText('きのみの表示個数')).toHaveValue('1')
     expect(screen.getByText('推定 ×')).toBeVisible()
     expect(screen.getByText(/きのみの個数の読取原文.*×2/)).toBeInTheDocument()
   })
@@ -820,6 +919,8 @@ describe('Import page', () => {
 
     expect(await screen.findByRole('button', { name: '再試行' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: '手入力で続ける' }))
+    expect(screen.getByLabelText('表示名')).toBeVisible()
+    expect(screen.getByLabelText('メインスキル')).toBeVisible()
     await user.type(screen.getByLabelText('表示名'), 'て入力')
     await user.click(screen.getByRole('button', { name: '保存' }))
 
@@ -860,7 +961,7 @@ describe('Import page', () => {
     expect(await screen.findByDisplayValue('すず')).toBeInTheDocument()
 
     await user.upload(
-      screen.getByLabelText('PNG / JPEG を選ぶ'),
+      screen.getByLabelText('画像を変更'),
       new File(['second'], 'detail-fail.png', { type: 'image/png' }),
     )
     expect(await screen.findByRole('button', { name: '手入力で続ける' })).toBeInTheDocument()
@@ -1151,7 +1252,7 @@ describe('Import page', () => {
     expect(await screen.findByDisplayValue('すず')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: '保存' }))
     expect(await screen.findByRole('button', { name: '保存しています…' })).toBeInTheDocument()
-    expect(screen.getByLabelText('PNG / JPEG を選ぶ')).toBeDisabled()
+    expect(screen.getByLabelText('画像を変更')).toBeDisabled()
 
     releaseSave?.()
     expect(await screen.findByText('個体を保存しました。')).toBeInTheDocument()

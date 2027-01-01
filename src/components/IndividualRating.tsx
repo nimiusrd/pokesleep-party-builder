@@ -1,3 +1,4 @@
+import { formatAssumedState } from '../domain/evaluation.ts'
 import { rankIndividual, type RankedIndividual } from '../domain/rankEvaluation.ts'
 import type { Individual } from '../domain/types.ts'
 import { useEvaluation } from '../evaluation/EvaluationContext.tsx'
@@ -13,11 +14,35 @@ export function RankBadge({ ranked }: { ranked: RankedIndividual }) {
   )
 }
 
-export function IndividualRating({ individual, saved = false }: { individual: Individual; saved?: boolean }) {
+type RatingProps = {
+  individual: Individual
+  saved?: boolean
+  compact?: boolean
+}
+
+export function IndividualRating({ individual, saved = false, compact = false }: RatingProps) {
   const { settings } = useEvaluation()
   const ranked = rankIndividual(individual, settings)
   const pending = ranked.rank === 'pending'
   const heading = saved ? '保存した個体の評価' : '保存前の評価'
+  const missing = pending && <p className="rating-missing">不足項目　{ranked.missing.join('、')}</p>
+
+  if (compact) {
+    return (
+      <section className="individual-rating compact-rating" aria-label={heading} aria-live="polite">
+        <details>
+          <summary>
+            <strong><Icon name="evaluate" size={18} />{heading}</strong>
+            <RankBadge ranked={ranked} />
+            <span>{formatAssumedState(ranked.evaluated, 'compact')} ・ {ranked.roleLabel}</span>
+            <Icon name="down" size={18} />
+          </summary>
+          <RankDetail ranked={ranked} heading="役割別の評価" />
+        </details>
+        {missing}
+      </section>
+    )
+  }
 
   return (
     <section className="individual-rating" aria-label={heading}>
@@ -29,7 +54,7 @@ export function IndividualRating({ individual, saved = false }: { individual: In
         </div>
         <p>{ranked.assumedState}</p>
         <p>{ranked.roleLabel} ・ {ranked.emphasisLabel}</p>
-        {pending && <p className="rating-missing">不足項目　{ranked.missing.join('、')}</p>}
+        {missing}
       </div>
       <details>
         <summary>評価の詳細</summary>

@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
@@ -17,6 +17,44 @@ function renderApp(repository?: AppRepository) {
 }
 
 describe('Roster page', () => {
+  it('shows saved ingredient patterns in collapsed records and updates them after editing', async () => {
+    const user = userEvent.setup()
+    const repository = createIndexedDbRepository()
+    const draft = {
+      ...createEmptyDraft(), species: 'ウパー', nickname: 'みず', level: 10,
+    }
+    draft.ingredients = [
+      { name: 'あじわいキノコ', count: 2 },
+      { name: 'あじわいキノコ', count: 5 },
+      { name: 'ほっこりポテト', count: 10 },
+    ]
+    await repository.createIndividual(draft)
+    await repository.createIndividual({
+      ...draft, nickname: 'どく', form: 'パルデア',
+      ingredients: [
+        { name: 'リラックスカカオ', count: 2 },
+        { name: null, count: 4 },
+        { name: 'ほっこりポテト', count: 9 },
+      ],
+    })
+    renderApp(repository)
+
+    const regular = (await screen.findByText('みず')).closest('summary')!
+    const paldea = screen.getByText('どく').closest('summary')!
+    expect(within(regular).getByText('AAB')).toBeVisible()
+    expect(within(paldea).getByText('A?C')).toBeVisible()
+    expect(screen.queryByRole('button', { name: '編集' })).not.toBeInTheDocument()
+
+    await user.click(regular)
+    await user.click(await screen.findByRole('button', { name: '編集' }))
+    await user.clear(screen.getByLabelText('食材3'))
+    await user.type(screen.getByLabelText('食材3'), 'あじわいキノコ{Enter}')
+    await user.click(screen.getByRole('button', { name: '変更を保存' }))
+    expect(await screen.findByText('AAA')).toBeVisible()
+    expect(screen.queryByText('AAB')).not.toBeInTheDocument()
+    expect(screen.getByText('A?C')).toBeVisible()
+  })
+
   it('follows the detail screen through empty slots in the editor and the saved record', async () => {
     const user = userEvent.setup()
     renderApp()

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { EvaluationSettingsPanel } from '../components/EvaluationSettingsPanel.tsx'
 import { FieldConditionsPanel } from '../components/FieldConditionsPanel.tsx'
+import { PartyMemberLabel, PartyMemberList } from '../components/PartyMembers.tsx'
 import { SearchSelect } from '../components/SearchSelect.tsx'
 import { SPECIALTY_OPTIONS, TYPE_OPTIONS } from '../domain/individualOptions.ts'
 import { FieldMatchSummary } from '../components/FieldMatchSummary.tsx'
@@ -103,13 +104,15 @@ function partyFromEditor(editor: EditorState, name = editor.name.trim() || '編�
 function SummaryBlock({
   title,
   party,
-  individualsById,
+  recordedById,
+  viewsById,
 }: {
   title: string
   party: Party
-  individualsById: Map<string, Individual>
+  recordedById: Map<string, Individual>
+  viewsById: Map<string, Individual>
 }) {
-  const summary = summarizeParty(party, individualsById)
+  const summary = summarizeParty(party, viewsById)
 
   return (
     <section className="summary-block" aria-label={title}>
@@ -126,15 +129,8 @@ function SummaryBlock({
       {summary.helpingBonusUnknownCount > 0 ? (
         <p>解放不明のおてつだいボーナス: {summary.helpingBonusUnknownCount}</p>
       ) : null}
-      <FieldMatchSummary party={party} individualsById={individualsById} title={`${title}のフィールド照合`} />
-      <ol className="slot-list compact-slots">
-        {party.slots.map((slot, index) => (
-          <li key={`${party.id}-summary-${index}`}>
-            <span>{index + 1}枠</span>
-            <span>{formatMemberLine(slot ? individualsById.get(slot) : undefined, slot)}</span>
-          </li>
-        ))}
-      </ol>
+      <FieldMatchSummary party={party} individualsById={viewsById} title={`${title}のフィールド照合`} />
+      <PartyMemberList slots={party.slots} recordedById={recordedById} viewsById={viewsById} />
     </section>
   )
 }
@@ -421,15 +417,16 @@ export function PartyPage() {
                     return (
                       <li key={`${party.id}-${index}`}>
                         <span>{index + 1}枠</span>
-                        <span>
-                          {individual
-                            ? `${displayName(individual)} / ${displaySpecies(individual)} / ${
-                                evaluated ? formatAssumedState(evaluated) : shortId(individual.id)
-                              }`
-                            : slot
-                              ? `参照切れ（${shortId(slot)}）`
-                              : '空き'}
-                        </span>
+                        <PartyMemberLabel individual={individual}>
+                          {individual ? (
+                            <span className="party-member-info">
+                              {formatMemberLine(individual, slot)}
+                              <span className="roster-meta">
+                                {evaluated ? formatAssumedState(evaluated, 'compact') : shortId(individual.id)}
+                              </span>
+                            </span>
+                          ) : slot ? `参照切れ（${shortId(slot)}）` : '空き'}
+                        </PartyMemberLabel>
                       </li>
                     )
                   })}
@@ -504,14 +501,9 @@ export function PartyPage() {
               return (
                 <li key={`editor-slot-${index}`}>
                   <div>
-                    <p className="roster-name">
-                      {index + 1}枠:{' '}
-                      {individual
-                        ? `${displayName(individual)} / ${displaySpecies(individual)}`
-                        : slot
-                          ? '参照切れ'
-                          : '空き'}
-                    </p>
+                    <PartyMemberLabel individual={individual}>
+                      {index + 1}枠: {formatMemberLine(individual, slot)}
+                    </PartyMemberLabel>
                     {individual ? (
                       <>
                         <p className="roster-meta">
@@ -607,9 +599,9 @@ export function PartyPage() {
                     return (
                       <li key={individual.id}>
                         <div>
-                          <p className="roster-name">
+                          <PartyMemberLabel individual={individual}>
                             {displayName(individual)} / {displaySpecies(individual)}
-                          </p>
+                          </PartyMemberLabel>
                           <p className="roster-meta">
                             {(evaluatedViewsById.get(individual.id)?.type ?? individual.type) ?? 'タイプ未入力'} /{' '}
                             {(evaluatedViewsById.get(individual.id)?.specialty ?? individual.specialty) ??
@@ -670,7 +662,12 @@ export function PartyPage() {
             }}
           />
 
-          <SummaryBlock title="編集中の編成の確認" party={editorParty ?? createParty('')} individualsById={evaluatedViewsById} />
+          <SummaryBlock
+            title="編集中の編成の確認"
+            party={editorParty ?? createParty('')}
+            recordedById={individualsById}
+            viewsById={evaluatedViewsById}
+          />
 
           {saveError ? (
             <div className="error-banner" role="alert">
@@ -768,21 +765,24 @@ export function PartyPage() {
               <SummaryBlock
                 title={`編集中: ${editorParty.name}`}
                 party={editorParty}
-                individualsById={evaluatedViewsById}
+                recordedById={individualsById}
+                viewsById={evaluatedViewsById}
               />
             ) : null}
             {compareLeft ? (
               <SummaryBlock
                 title={displayPartyName(compareLeft)}
                 party={compareLeft}
-                individualsById={evaluatedViewsById}
+                recordedById={individualsById}
+                viewsById={evaluatedViewsById}
               />
             ) : null}
             {compareRight && compareRight.id !== compareLeft?.id ? (
               <SummaryBlock
                 title={displayPartyName(compareRight)}
                 party={compareRight}
-                individualsById={evaluatedViewsById}
+                recordedById={individualsById}
+                viewsById={evaluatedViewsById}
               />
             ) : null}
           </div>

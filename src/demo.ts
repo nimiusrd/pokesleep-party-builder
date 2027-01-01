@@ -36,7 +36,7 @@ export async function createDemoRepository() {
       ingredients: [
         ingredients[0].candidates[0],
         ingredients[1].candidates[0],
-        ingredients[2].candidates[species === 'フシギダネ' ? 0 : 1],
+        ingredients[2].candidates[species === 'フシギダネ' || nickname === 'こむぎ' ? 0 : 1],
       ],
       subskills: SUBSKILL_UNLOCK_LEVELS.map((unlockLevel, i) => ({ unlockLevel, name: names[i] })),
     }, `demo-0${index + 1}`)

@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { INGREDIENT_UNLOCK_LEVELS } from '../domain/evaluation.ts'
 import { displayName, displaySpecies, shortId } from '../domain/individual.ts'
+import { savedIngredientPattern } from '../domain/speciesTraits.ts'
 import { SUBSKILL_UNLOCK_LEVELS, type Individual } from '../domain/types.ts'
-import { BerryRow, IngredientRow, NatureRow, SlotLevel } from './DetailRows.tsx'
+import { BerryRow, IngredientPatternBadge, IngredientRow, NatureRow, SlotLevel } from './DetailRows.tsx'
 import { Icon } from './Icon.tsx'
 
 type Props = {
@@ -23,9 +24,12 @@ export function IndividualRecord(props: Props) {
           <span>タイプ <strong>{type ?? '—'}</strong></span>
           <span>得意 <strong>{specialty ?? '—'}</strong></span>
           <strong className="record-level">Lv.{level ?? '—'}</strong>
-          <span className="record-name">
-            <strong>{displayName(individual)}</strong>
-            {(individual.nickname || individual.form) && <span>{displaySpecies(individual)}</span>}
+          <span className="record-identity">
+            <span className="record-name">
+              <strong>{displayName(individual)}</strong>
+              {(individual.nickname || individual.form) && <span>{displaySpecies(individual)}</span>}
+            </span>
+            <IngredientPatternBadge pattern={savedIngredientPattern(individual)} />
           </span>
         </span>
         <span className="record-toggle">
