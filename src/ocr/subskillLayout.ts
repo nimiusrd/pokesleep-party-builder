@@ -1,38 +1,96 @@
 import { SUBSKILL_UNLOCK_LEVELS } from '../domain/types.ts'
 import { correctAgainstDictionary } from './correct.ts'
 import { SUBSKILLS } from './dictionaries.ts'
-import { boxCenter, clusterBoxesBySharedY, median } from './geometry.ts'
+import { boxCenter, clusterBoxesBySharedY, dedupeOverlappingBoxes, median } from './geometry.ts'
 import { normalizeOcrText } from './normalize.ts'
-import type { ImageSize, OcrBox } from './types.ts'
+import type { ImageSize, OcrBox, PixelBuffer } from './types.ts'
 
 const unlock = /^Lv[.]?(10|25|50|70|80)$/i
 export const subskillCorrection = { allowExtraChar: true, ignoreCase: true }
 
-// 解放Lvに明記された状態だけを採用。ロックの文字が読めないことは解放の根拠にしない。
-export function readSubskillLocks(boxes: OcrBox[]) {
-  return SUBSKILL_UNLOCK_LEVELS.map((level) => {
+// 鍵が文字として読めない場合も、解放Lvの茶色の帯と左側の白い鍵を照合する。
+function hasLockBadge(box: OcrBox, index: number, pixels: PixelBuffer) {
+  const { width, height, data } = pixels
+  const center = boxCenter(box)
+  const h = box.height
+  const right = Math.round(box.x + box.width)
+  if (h < 6 || box.width < 2 * h || box.width > 5 * h ||
+      (center.x > width / 2) !== (index % 2 === 1)) return false
+  // OCRの枠に鍵まで含まれることがあるので、数字の右端を基準にする。
+  const left = Math.round(right - 4 * h)
+  const split = Math.round(right - 2.9 * h)
+  const top = Math.round(center.y - 0.45 * h)
+  const bottom = Math.round(center.y + 0.45 * h)
+  if (left < 0 || right > width || top < 0 || bottom > height) return false
+  function onBrown(start: number, end: number) {
+    let brown = 0, white = 0
+    for (let y = top; y < bottom; y++) for (let x = start; x < end; x++) {
+      const i = (y * width + x) * 4
+      if (!data[i + 3]) continue
+      const r = data[i], g = data[i + 1], b = data[i + 2]
+      if (r > 100 && r < 190 && r - g > 20 && g - b > 12) brown++
+      if (Math.min(r, g, b) > 220) white++
+    }
+    const area = (end - start) * (bottom - top)
+    return brown > area * 0.4 && white > area * 0.05
+  }
+  return onBrown(left, split) && onBrown(split, right)
+}
+
+// 鍵の見落としだけで解放済みとしない。未解放枠より前で、濃いスキル名が見える枠に限る。
+function hasActiveText(box: OcrBox, pixels: PixelBuffer) {
+  const { width, height, data } = pixels
+  if (!Number.isFinite(box.score) || box.score < 0.7 || box.x < 0 || box.y < 0 ||
+      box.x + box.width > width || box.y + box.height > height) return false
+  let dark = 0
+  for (let y = Math.ceil(box.y); y < box.y + box.height; y++) {
+    for (let x = Math.ceil(box.x); x < box.x + box.width; x++) {
+      const i = (y * width + x) * 4
+      if (data[i + 3] && Math.max(data[i], data[i + 1], data[i + 2]) < 150) dark++
+    }
+  }
+  return dark > box.width * box.height * 0.08
+}
+
+export function readSubskillLocks(boxes: OcrBox[], pixels?: PixelBuffer, slots: (OcrBox | null)[] = []) {
+  const locks: (boolean | null)[] = []
+  const trusted = boxes.filter((box) => box.score >= 0.7)
+  for (const [index, level] of SUBSKILL_UNLOCK_LEVELS.entries()) {
     const states = new Set<boolean>()
-    for (const box of boxes) {
-      if (box.score < 0.7) continue
-      const match = normalizeOcrText(box.text).match(/^Lv[.]?(\d+)(ロック|未解放|解放済み?)?$/i)
-      if (!match || Number(match[1]) !== level) continue
-      if (match[2]) states.add(!match[2].startsWith('解放'))
-      else for (const neighbor of boxes) {
+    for (const box of trusted) {
+      const match = normalizeOcrText(box.text).match(/^(🔒)?Lv[.]?(\d+)(ロック|未解放|解放済み?)?$/i)
+      if (!match || Number(match[2]) !== level) continue
+      if (match[1] || (pixels && hasLockBadge(box, index, pixels))) states.add(true)
+      if (match[3]) states.add(!match[3].startsWith('解放'))
+      for (const neighbor of trusted) {
+        if (Math.abs(boxCenter(neighbor).y - boxCenter(box).y) >= box.height * 0.7) continue
         const text = normalizeOcrText(neighbor.text)
-        if (neighbor.score >= 0.7 && /^(ロック|未解放|解放済み?)$/.test(text) &&
-            Math.abs(boxCenter(neighbor).y - boxCenter(box).y) < box.height * 0.7 &&
+        if (text === '🔒' && Math.abs(box.x - neighbor.x - neighbor.width) < box.height) states.add(true)
+        if (/^(ロック|未解放|解放済み?)$/.test(text) &&
             Math.abs(neighbor.x - box.x - box.width) < box.height) states.add(!text.startsWith('解放'))
       }
     }
-    return states.size === 1 ? [...states][0] : null
-  })
+    // 同じ枠に相反する表示があれば、他の枠から解放状態を補わない。
+    if (states.size > 1) return SUBSKILL_UNLOCK_LEVELS.map(() => null)
+    locks.push([...states][0] ?? null)
+  }
+  const firstLocked = locks.indexOf(true)
+  if (pixels && firstLocked > 0) {
+    for (let i = 0; i < firstLocked; i++) {
+      const slot = slots[i]
+      if (slot && locks[i] == null && hasActiveText(slot, pixels)) locks[i] = false
+    }
+  }
+  return locks
 }
 
 export function subskillBoxes(boxes: OcrBox[], main: OcrBox | null, status?: OcrBox) {
   const area = boxes.filter((box) =>
     (!main || boxCenter(box).y > boxCenter(main).y + main.height) && (!status || box.y < status.y))
-  const labels = area.filter((box) => unlock.test(normalizeOcrText(box.text)))
-  const parts = area.map((box) => {
+  // 再読み取りとの矛盾を検出するため、ロック判定には重複を除く前の枠を渡す。
+  const unique = dedupeOverlappingBoxes(area)
+  const labels = unique.filter((box) => unlock.test(normalizeOcrText(box.text)))
+  const parts = unique.map((box) => {
     const match = normalizeOcrText(box.text).match(/^Lv[.]?(10|25|50|70|80)(.+)$/i)
     if (!match) return box
     labels.push({ ...box, text: 'Lv.' + match[1] })
@@ -47,7 +105,7 @@ export function subskillBoxes(boxes: OcrBox[], main: OcrBox | null, status?: Ocr
     return SUBSKILLS.some((entry) => entry.length === raw.length &&
       [...entry].filter((c, i) => c !== raw[i]).length === 1)
   })
-  return { candidates, labels }
+  return { area, candidates, labels }
 }
 
 export function assignSubskillBoxesToSlots(

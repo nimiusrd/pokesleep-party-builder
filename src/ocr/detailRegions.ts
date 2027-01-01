@@ -73,5 +73,6 @@ export function fillMissingFields(full: DetailExtraction, supplemented: DetailEx
     item.count.value == null ? supplemented.ingredients[i] : item) as DetailExtraction['ingredients']
   result.subskills = full.subskills.map((item, i) =>
     item.value == null ? supplemented.subskills[i] : item) as DetailExtraction['subskills']
+  result.subskillLocks = supplemented.subskillLocks ?? full.subskillLocks
   return result
 }

@@ -1,6 +1,6 @@
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
-import { matchInventory, prioritizeInventoryMatches, type InventoryObservation, type InventoryVerdict } from './inventory.ts'
+import { inventoryAfterSkills, matchInventory, prioritizeInventoryMatches, type InventoryObservation, type InventoryVerdict } from './inventory.ts'
 import { suggestSpeciesForms, type SpeciesEvidence } from './suggestSpecies.ts'
 
 // 生成側は観測値を足し算で作る。製品側の補正表・解放判定には依存しない。
@@ -44,6 +44,39 @@ describe('maximum inventory correction', () => {
       { level: null }, { level: 0 }, { observedInventory: null }, { observedInventory: -1 },
       { level: 25, subskills: [names[0], null] }, { level: 10, subskills: ['未確認'] }, { ribbonBonus: 7 },
     ]) expect(matchInventory(19, { ...observation, ...partial })).toBe('unknown')
+  })
+
+  it('uses lock bounds only when the level is missing and the bonus is unambiguous', () => {
+    const input = {
+      observedInventory: 36, level: null, ribbonBonus: null,
+      subskills: [names[0], names[0], names[0], null, names[3]],
+      locks: [null, null, null, true, null],
+    }
+    // Lv.70 が未解放なら、未読の4枠目も5枠目の所持数アップも加算されない。
+    expect([10, 19, 28].map((base) => matchInventory(base, input))).toEqual(['mismatch', 'mismatch', 'match'])
+    expect(matchInventory(28, { ...input, ribbonBonus: 6 })).toBe('mismatch')
+    expect(inventoryAfterSkills({ ...input, locks: [null, null, null, true, false] })).toBeNull()
+    expect(inventoryAfterSkills({ ...input, locks: [null, null, null, null, true] })).toBeNull()
+    expect(inventoryAfterSkills({ ...input, locks: [], subskills: levels.map(() => names[0]) })).toBeNull()
+    const active = { ...input, subskills: [names[1], names[0], names[2]] }
+    expect(inventoryAfterSkills(active)).toBeNull()
+    expect(inventoryAfterSkills({ ...active, locks: [null, null, false, true] })).toBe(18)
+    expect(inventoryAfterSkills({ ...active, level: 25 })).toBe(30)
+    expect(inventoryAfterSkills({ ...active, level: 0 })).toBeNull()
+  })
+
+  it('agrees with every possible unlock boundary when only some locks are known', () => {
+    fc.assert(fc.property(fc.tuple(grade, grade, grade, grade, grade),
+      fc.array(fc.constantFrom(true, false, null), { minLength: 5, maxLength: 5 }),
+      fc.integer({ min: 0, max: 31 }), (grades, locks, unread) => {
+        const subskills = grades.map((g, i) => unread & (1 << i) ? null : names[g])
+        const possible = [1, ...levels].filter((lv) => locks.every((locked, i) =>
+          locked == null || locked === (lv < levels[i])))
+        const missing = possible.some((lv) => levels.some((unlock, i) => unlock <= lv && subskills[i] === null))
+        const bonuses = new Set(possible.map((lv) => displayed(0, lv, grades, 0)))
+        const expected = locks.some((v) => v != null) && !missing && bonuses.size === 1 ? 50 - [...bonuses][0] : null
+        expect(inventoryAfterSkills({ ...observation, observedInventory: 50, level: null, locks, subskills })).toBe(expected)
+      }), { numRuns: 500 })
   })
 
   it('agrees with forward generation for unknown and known ribbons, including wrong bases', () => {
