@@ -23,19 +23,21 @@ const EvaluationContext = createContext<EvaluationContextValue | null>(null)
 
 export function EvaluationProvider({
   initialSettings,
+  temporary = false,
   children,
 }: {
   initialSettings?: EvaluationSettings
+  temporary?: boolean
   children: ReactNode
 }) {
   const [settings, setSettings] = useState<EvaluationSettings>(
-    () => initialSettings ?? loadEvaluationSettings(),
+    () => initialSettings ?? (temporary ? DEFAULT_EVALUATION_SETTINGS : loadEvaluationSettings()),
   )
 
   const value = useMemo<EvaluationContextValue>(() => {
     function persist(next: EvaluationSettings) {
       setSettings(next)
-      saveEvaluationSettings(next)
+      if (!temporary) saveEvaluationSettings(next)
     }
 
     return {
@@ -76,7 +78,7 @@ export function EvaluationProvider({
         persist({ ...settings, targetIngredient })
       },
     }
-  }, [settings])
+  }, [settings, temporary])
 
   return <EvaluationContext.Provider value={value}>{children}</EvaluationContext.Provider>
 }

@@ -13,6 +13,7 @@ export function SpeciesSelect({ fields, traits, onChange }: Props) {
     <>
       <SearchSelect
         label="種族"
+        wrapValue
         value={fields.species}
         options={SPECIES_OPTIONS}
         onChange={(species) => onChange(changeSpecies(fields, species))}
@@ -20,6 +21,7 @@ export function SpeciesSelect({ fields, traits, onChange }: Props) {
       {(traits.formOptions.length > 0 || fields.form) && (
         <SearchSelect
           label="フォルム"
+          wrapValue
           value={fields.form}
           options={traits.formOptions}
           emptyLabel={traits.hasRegularForm ? '通常' : undefined}

@@ -199,9 +199,7 @@ export function ComparePage() {
         選択や並べ替えでは、保存済みの個体と編成を書き換えません。ランクと理由は単体評価と同じ計算です。
       </p>
       <p>
-        <Link to="/evaluate">評価へ戻る</Link>
-        {' / '}
-        <Link to="/roster">手持ちへ戻る</Link>
+        <Link to={origin ? `/roster?individual=${encodeURIComponent(origin.id)}` : '/roster'}>手持ちへ戻る</Link>
       </p>
 
       {error ? (

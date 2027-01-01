@@ -15,7 +15,14 @@ export function IngredientSelects({ index, slot, onNameChange, onCountChange }: 
   const names = new Set([...slot.matching.map((item) => item.name), ...INGREDIENTS])
   return (
     <>
-      <SearchSelect label={`食材${index + 1}`} options={[...names]} value={slot.name} onChange={onNameChange} />
+      <SearchSelect
+        label={`食材${index + 1}`}
+        placeholder="選択"
+        wrapValue
+        options={[...names]}
+        value={slot.name}
+        onChange={onNameChange}
+      />
       <SearchSelect
         label="個数"
         ariaLabel={`食材${index + 1}の個数`}

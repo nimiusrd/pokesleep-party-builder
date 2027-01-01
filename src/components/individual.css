@@ -1,0 +1,924 @@
+.roster-heading,
+.record-actions,
+.record-toggle,
+.record-main-skill,
+.berry-value,
+.ability-label,
+.slot-level,
+.detail-section h4,
+.record-body h4 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.roster-heading {
+  flex-wrap: wrap;
+  margin: 0 2px 8px;
+}
+
+.roster-heading h2,
+.roster-heading h3 {
+  margin: 0;
+}
+
+.roster-heading h3 {
+  color: var(--muted);
+  font-size: 1.12rem;
+  outline: none;
+}
+
+.roster-heading h3::before {
+  content: "›";
+  margin-right: 10px;
+  color: #7491a3;
+}
+
+.roster-count {
+  padding: 2px 12px;
+  border-radius: 20px;
+  background: #ccece8;
+  color: #0b6c68;
+  font-size: .85rem;
+  font-weight: 700;
+}
+
+.roster-heading .add-individual {
+  width: auto;
+  min-height: 38px;
+  padding: 6px 12px;
+  border-radius: 11px;
+  font-size: .9rem;
+  margin: 0 0 0 auto;
+}
+
+.roster-welcome {
+  padding: 0;
+  overflow: hidden;
+  text-align: center;
+}
+
+.campsite {
+  height: clamp(144px, 24vw, 208px);
+  display: block;
+  width: 100%;
+  object-fit: cover;
+}
+
+.welcome-body {
+  padding: 20px;
+}
+
+.welcome-body h3 {
+  margin: 0;
+  font-size: 1.26rem;
+}
+
+.welcome-body p {
+  margin: 9px 0 24px;
+  color: var(--muted);
+  font-size: .93rem;
+  text-wrap: balance;
+}
+
+.welcome-body .add-individual {
+  width: min(100%, 18rem);
+  margin: 0 auto;
+  min-height: 50px;
+}
+
+.roster-tool-buttons,
+.rating-options,
+.rating-options label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.roster-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin-bottom: 8px;
+}
+
+.roster-tools .panel,
+.roster-tool-buttons:has(> :only-child) {
+  width: 100%;
+}
+
+.roster-tool-buttons button {
+  font-size: .84rem;
+  min-height: 36px;
+  border-radius: 10px;
+  padding: 5px 10px;
+}
+
+.roster-tool-buttons button[aria-expanded="true"] {
+  background: var(--mint);
+  border-color: var(--accent);
+  color: #096c64;
+}
+
+.roster-tool-buttons button:only-child {
+  margin-inline: auto;
+}
+
+.roster-tools .panel {
+  order: 1;
+  margin: 4px 0;
+}
+
+.roster-tools .evaluation-settings {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.rating-options {
+  justify-content: space-between;
+  gap: 12px;
+  font-size: .82rem;
+  color: var(--muted);
+}
+
+.rating-options label {
+  flex-shrink: 0;
+  min-height: 36px;
+  cursor: pointer;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.rating-options input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+}
+
+.record-list {
+  margin: 0;
+  padding: 0 14px;
+  list-style: none;
+}
+
+.record-list > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-auto-flow: dense;
+  align-items: center;
+  column-gap: 10px;
+  padding-block: 4px;
+  line-height: 1.3;
+}
+
+.record-list > li + li {
+  border-top: 1px solid var(--line);
+}
+
+.record {
+  grid-column: 1/-1;
+}
+
+.record summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 0;
+  min-height: 44px;
+  font-size: .82rem;
+  border-radius: 8px;
+}
+
+.record .profile-grid {
+  align-items: center;
+  grid-template-columns: minmax(0, .94fr) minmax(0, 1.16fr) minmax(0, .9fr);
+  gap: 1px 6px;
+}
+
+.record .profile-grid > span {
+  color: var(--muted);
+  font-size: .93em;
+}
+
+.record .profile-grid > span strong {
+  color: var(--ink);
+}
+
+.record-sp,
+.record-level {
+  justify-self: start;
+  color: var(--accent);
+  font-size: .91rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.record-sp {
+  padding: 1px 7px;
+  background: var(--mint);
+  border-radius: 7px;
+}
+
+.record-name {
+  display: flex;
+  align-items: baseline;
+  gap: 1px 8px;
+  flex-wrap: wrap;
+}
+
+.record-name strong {
+  font-size: .99rem;
+}
+
+.record-toggle {
+  color: var(--accent);
+}
+
+.record summary:hover,
+.rating-overview:hover,
+.rating-overview[aria-expanded="true"] {
+  background: #eef9f8;
+}
+
+.record-body {
+  display: grid;
+  gap: 8px;
+  padding: 6px 0 12px;
+  line-height: 1.45;
+  font-size: .95rem;
+  text-wrap: balance;
+}
+
+.record-body h4 {
+  margin: 6px 0 0;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--line);
+  color: var(--accent);
+}
+
+.record-body :is(.ingredient-grid, .subskill-grid) > div {
+  display: grid;
+  gap: 5px;
+  align-content: start;
+  padding: 10px;
+  border-radius: 12px;
+  background: #f4f8fb;
+}
+
+.record-main-skill {
+  justify-content: space-between;
+}
+
+.roster-rating {
+  font-size: .82rem;
+}
+
+.rating-overview {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 8px;
+  width: 100%;
+  min-height: 38px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 10px;
+  background: #f3f7fa;
+  text-align: left;
+  font-family: inherit;
+}
+
+.rating-details {
+  grid-column: 1/-1;
+  margin: 6px 0 4px;
+  padding: 10px 14px 14px;
+  border-radius: 12px;
+  background: #f3f7fa;
+  font-size: .88rem;
+  line-height: 1.55;
+}
+
+.rating-overview .status {
+  text-align: right;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+  font-size: .92em;
+}
+
+.rating-overview svg {
+  color: var(--accent);
+}
+
+.rating-overview[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+.roster-rating p {
+  margin: 5px 0;
+}
+
+.roster-rating .rank-detail {
+  margin-top: 6px;
+}
+
+.roster-rating h4 {
+  margin: 12px 0 6px;
+}
+
+.roster-rating .stack-label {
+  padding: 6px 0;
+}
+
+.roster-rating .rating-missing {
+  margin: 3px 6px 0;
+  font-size: .77rem;
+}
+
+.record-actions {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.record-actions .roster-id {
+  margin-right: auto;
+  font-size: .77rem;
+}
+
+.record-actions button {
+  min-height: 38px;
+  padding: 5px 10px;
+  gap: 5px;
+  font-size: .84rem;
+  border-radius: 10px;
+}
+
+.record-compare {
+  grid-column: -2/-1;
+  min-width: 38px;
+  min-height: 38px;
+  padding: 5px;
+  gap: 5px;
+  font-size: .8rem;
+  border: 0;
+  border-radius: 9px;
+  box-shadow: none;
+  background: transparent;
+}
+
+.roster-editor {
+  margin-bottom: 24px;
+}
+
+.roster-editor > p {
+  margin: 0 4px 12px;
+  text-wrap: pretty;
+}
+
+.detail-sheet {
+  --gutter: 18px;
+  --gap: 9px;
+  min-width: 0;
+  padding: 0;
+}
+
+.identity-fields,
+.detail-body {
+  display: grid;
+  gap: var(--gap);
+  padding: 12px var(--gutter) 14px;
+}
+
+.detail-sheet :is(label, legend) {
+  padding: 0;
+  color: var(--muted);
+  font-size: .86rem;
+  font-weight: 700;
+}
+
+.detail-sheet :is(input, select) {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.detail-sheet .hint {
+  margin: 0;
+}
+
+.profile-grid,
+.species-row,
+.main-skill-row,
+.ingredient-grid,
+.subskill-grid,
+.review-save {
+  display: grid;
+  align-items: start;
+  gap: var(--gap, 12px);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.profile-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.profile-grid > :last-child {
+  grid-column: 2/-1;
+}
+
+.profile-grid > :first-child input {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.species-row > :only-child {
+  grid-column: 1/-1;
+}
+
+.detail-section h4 {
+  margin: 0;
+  padding: 9px var(--gutter);
+  background: var(--mint);
+  color: #096c64;
+  font-size: 1rem;
+}
+
+.skills-section h4 {
+  color: #40599e;
+  background: #ebefff;
+}
+
+.nature-section h4 {
+  color: #984663;
+  background: #fcecf2;
+}
+
+:is(.record, .detail-sheet) .ability-row {
+  display: grid;
+  grid-template-columns: clamp(4.6rem, 22%, 10rem) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--gap, 12px);
+}
+
+.ability-label {
+  justify-content: center;
+  gap: 5px;
+  padding: 4px 0;
+  border-radius: 20px;
+  background: var(--mint);
+  color: #096c64;
+  font-size: .86rem;
+  font-weight: 700;
+}
+
+.ability-label svg {
+  color: #ce6374;
+}
+
+.berry-value {
+  font-size: .93rem;
+}
+
+.berry-value .search-select {
+  grid-template-columns: auto minmax(4.2rem, 5rem);
+  align-items: center;
+}
+
+.ability-row > input {
+  max-width: 8rem;
+}
+
+.inventory-review label {
+  grid-template-columns: 1fr 5rem;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.main-skill-row {
+  grid-template-columns: minmax(0, 1fr) 8rem;
+}
+
+.stack-form .slot-group {
+  border: none;
+  padding: 0;
+}
+
+.slot-group legend {
+  margin-bottom: 6px;
+}
+
+.slot-level {
+  width: fit-content;
+  gap: 3px;
+  font-weight: 700;
+  font-size: .78rem;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.subskill-grid .slot-level {
+  color: #415ca7;
+}
+
+.slot-level.is-locked {
+  color: var(--muted);
+}
+
+.ingredient-grid {
+  align-items: stretch;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.ingredient-slot,
+.subskill-grid > div {
+  display: grid;
+  gap: 5px;
+  align-items: start;
+  min-width: 0;
+}
+
+.ingredient-slot {
+  grid-template-rows: auto 1fr auto;
+  align-items: stretch;
+}
+
+.ingredient-slot .search-select:has(input[inputmode="text"]) {
+  align-content: stretch;
+}
+
+.ingredient-slot > .search-select:last-child {
+  display: flex;
+  align-items: center;
+  justify-self: end;
+  width: min(100%, 7rem);
+  gap: 6px;
+  color: var(--muted);
+}
+
+.ingredient-slot > .search-select:last-child::before {
+  content: "×";
+}
+
+.ingredient-slot > .search-select:last-child .search-control {
+  flex: 1;
+}
+
+.slot-group label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.slot-group .search-options,
+.species-row .search-options {
+  min-width: 12rem;
+}
+
+.ingredient-slot:last-child .search-options,
+.subskill-grid > :nth-child(2n) .search-options,
+.species-row > :nth-child(2) .search-options {
+  left: auto;
+  min-width: max(100%, 12rem);
+}
+
+.ingredient-slot:nth-child(2) .search-options {
+  left: 50%;
+  right: auto;
+  width: max(100%, 12rem);
+  transform: translateX(-50%);
+}
+
+.nature-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--gap, 12px);
+}
+
+.nature-effects {
+  display: grid;
+  justify-self: start;
+  gap: 3px;
+  font-size: .9rem;
+  text-wrap: balance;
+}
+
+.nature-effects > span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.stat-up {
+  color: #c34432;
+}
+
+.stat-down {
+  color: #3569ba;
+}
+
+.form-actions {
+  grid-template-columns: minmax(0, 2fr) minmax(8rem, 1fr);
+  gap: 12px;
+}
+
+.form-actions button {
+  min-height: 48px;
+}
+
+.roster-heading h2 a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.roster-heading h2 a:hover {
+  text-decoration: underline;
+}
+
+.import-panel > .hint,
+.import-panel > .status:not(:empty) {
+  margin: 5px 4px 10px;
+  text-wrap: pretty;
+}
+
+.manual-heading {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: .98rem;
+  margin: 12px 4px 6px;
+}
+
+.file-field:has(#import-file) .file-button {
+  gap: 14px;
+  min-height: 64px;
+  border: 2px dashed #88c8be;
+  background: #f2fcfa;
+  color: var(--accent);
+}
+
+.import-panel .file-button span {
+  font-size: .78rem;
+  font-weight: 400;
+}
+
+.import-panel .file-button strong {
+  display: block;
+  font-size: 1rem;
+  margin-bottom: 2px;
+}
+
+.saved-review {
+  display: grid;
+  gap: 16px;
+}
+
+.individual-rating {
+  min-width: 0;
+  padding: 14px 18px 6px;
+  border-radius: 18px;
+  background: white;
+  box-shadow: var(--shadow);
+  font-size: .9rem;
+}
+
+.rating-heading {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--accent);
+  font-size: 1rem;
+}
+
+.rating-heading > span {
+  margin-left: auto;
+}
+
+.rating-score,
+.rating-pending {
+  white-space: nowrap;
+  padding: 3px 9px;
+  word-spacing: .2em;
+  border-radius: 8px;
+  font-weight: 700;
+  color: #096c64;
+  background: var(--mint);
+}
+
+.rating-pending {
+  background: #fff3d7;
+  color: #875112;
+  font-size: .86rem;
+}
+
+.rating-overview :is(.rating-score, .rating-pending) {
+  padding: 2px 7px;
+  text-align: center;
+  font-size: .86rem;
+  background: #d6f3e9;
+  font-variant-numeric: tabular-nums;
+}
+
+.rating-overview :is([data-rank="SSS"], [data-rank="SS"], [data-rank="S"]) {
+  background: #087770;
+  color: white;
+}
+
+.rating-overview :is([data-rank="B"], [data-rank="C"]) {
+  background: #e1eaf3;
+  color: #385771;
+}
+
+.rating-overview .rating-pending {
+  background: #ffedc5;
+  font-size: .8rem;
+}
+
+.individual-rating p {
+  margin: 4px 0;
+}
+
+.rating-missing {
+  font-size: .84rem;
+  color: #815014;
+}
+
+.individual-rating > details > summary {
+  padding: 8px 0;
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.individual-rating .rank-detail {
+  margin-top: 2px;
+  padding-bottom: 6px;
+}
+
+.review-layout {
+  margin: 18px 0;
+}
+
+.review-notes {
+  align-self: start;
+  min-width: 0;
+}
+
+.review-notes h3 {
+  margin-bottom: 10px;
+}
+
+.review-notes .stack-form {
+  background: #f6f9fb;
+}
+
+.review-notes .stack-form .hint {
+  margin: 0;
+}
+
+.review-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  min-height: 44px;
+  font-size: .9rem;
+  padding: 8px 0;
+  border-top: 1px dashed var(--edge);
+}
+
+.review-row > span:last-child:not(.hint) {
+  display: flex;
+  align-items: center;
+  color: var(--accent);
+  font-size: .85rem;
+}
+
+.ingredient-options[open] svg {
+  transform: rotate(180deg);
+}
+
+.ingredient-options > button {
+  font-size: .85rem;
+  padding: 8px;
+  margin: 4px 5px 8px 0;
+}
+
+.suggestion-link {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: .86rem;
+  color: var(--muted);
+}
+
+.suggestion-link a {
+  margin-left: auto;
+}
+
+.review-notes .suggestion-link {
+  margin-top: 12px;
+  color: var(--accent);
+}
+
+.review-save,
+.review-layout > .individual-rating,
+.review-layout > .hint,
+.review-layout > .error-banner {
+  grid-column: 1/-1;
+}
+
+@media (min-width: 1000px) {
+  .app-shell:has(.review-layout) { width: min(1176px, 100%); }
+  .suggestion-link a, .review-notes .suggestion-link { display: none; }
+  .suggestion-link:not(:has(span)) { display: none; }
+  .review-layout { grid-template-columns: minmax(0, 1fr) 21rem; gap: 20px; }
+}
+
+@media (min-width: 700px) {
+  .record-list > li {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) auto;
+  }
+  .record:not([open]) { grid-column: 1; }
+  .record[open] + .roster-rating { grid-column: 1/3; }
+}
+
+@media (max-width: 419px), (min-width: 700px) and (max-width: 789px) {
+  .record-compare span { display: none; }
+}
+
+@media (max-width: 699px) {
+  .roster-tools { gap: 0; margin-bottom: 2px; }
+  .roster-tool-buttons, .rating-options { width: 100%; }
+  .record-list > li { row-gap: 2px; }
+}
+
+@media (max-width: 680px) {
+  .detail-sheet { --gutter: 14px; --gap: 9px; }
+  .identity-fields, .detail-body { padding-block: 12px 15px; }
+  .main-skill-row { grid-template-columns: minmax(0, 1fr) 6rem; }
+  .detail-sheet .search-control::after { right: 10px; width: 7px; height: 7px; }
+  .detail-sheet .search-control input, .detail-sheet .search-value { padding-inline: 7px 23px; }
+  .slot-group .search-value { font-size: .85rem; }
+  .detail-section h4 { font-size: .93rem; }
+  .review-save { grid-template-columns: minmax(0, 1fr); }
+  .review-notes { padding: 14px; }
+  .record-list { padding: 0 10px; }
+  .record { --gap: 9px; }
+  .roster-tool-buttons { gap: 6px; }
+  .roster-tool-buttons button { flex: 1; gap: 5px; padding: 6px 2px; font-size: .83rem; }
+  .roster-tool-buttons button:only-child { flex: none; padding-inline: 15px; }
+  .rating-options { font-size: .8rem; }
+  .rating-overview { padding: 4px 6px; gap: 2px 6px; }
+  .rating-details { padding: 8px 10px; font-size: .82rem; }
+  .record summary { font-size: .8rem; }
+  .record-sp { padding-inline: 6px; }
+  .record-body .ingredient-grid > div { padding: 8px 5px; }
+  .nature-row { grid-template-columns: 42% minmax(0, 1fr); }
+  .nature-effects { font-size: .83rem; }
+  .ingredient-slot > .search-select:last-child { gap: 2px; }
+  .record-body { font-size: .85rem; }
+  .welcome-body { padding: 18px 14px; }
+  .welcome-body p { font-size: .88rem; }
+  .welcome-body h3 { font-size: 1.1rem; }
+}
+
+@media (max-width: 480px) {
+  :is(.record, .detail-sheet) .ability-row { grid-template-columns: 4.25rem minmax(0, 1fr); }
+  .ability-label { font-size: .78rem; gap: 2px; }
+  .ingredient-grid .search-control input, .ingredient-grid .search-value { padding-inline: 4px 15px; }
+  .ingredient-grid .search-value { font-size: .8rem; }
+  .ingredient-grid .search-control::after { width: 6px; height: 6px; right: 6px; }
+  .profile-grid .search-value { font-size: .88rem; }
+}
+
+@media (max-width: 400px) {
+  .record, .detail-sheet { --gap: 7px; --gutter: 10px; }
+  .record-list > li { column-gap: 4px; }
+  .main-skill-row { grid-template-columns: minmax(0, 1fr) 5rem; }
+  .detail-sheet :is(label, legend) { font-size: .8rem; }
+}
+
+@media (max-width: 360px) {
+  .record, .detail-sheet { --gap: 5px; }
+  .record .profile-grid { column-gap: 2px; }
+  .record-sp { font-size: .85rem; padding-inline: 4px; }
+  :is(.record, .detail-sheet) .ability-row { grid-template-columns: 4rem minmax(0, 1fr); }
+  .ability-label { font-size: .75rem; }
+  .ability-label svg { display: none; }
+  .record summary, .nature-effects, .ingredient-grid .search-value { font-size: .78rem; }
+  .ingredient-grid input::placeholder { font-size: .75rem; }
+  .ingredient-grid .slot-level { font-size: .72rem; gap: 1px; }
+  .roster-tool-buttons button { font-size: .78rem; }
+  .roster-rating { font-size: .78rem; }
+  .rating-overview .rating-score { font-size: .8rem; padding-inline: 4px; }
+  .rating-overview { column-gap: 4px; padding-inline: 4px; }
+  .rating-overview .status { letter-spacing: -.02em; }
+  .record-actions { gap: 5px; }
+  .record-actions button { padding-inline: 8px; }
+}

@@ -326,19 +326,19 @@ export function compareFields(ranked: RankedIndividual): CompareField[] {
   return [
     { key: 'assumed', label: '仮定した姿とLv', value: formatAssumedState(evaluated) },
     { key: 'ingredients', label: '食材配列と個数', value: formatIngredientSequence(evaluated) },
-    { key: 'nature', label: '性格', value: evaluated.nature ?? '未確認' },
+    {
+      key: 'mainSkill',
+      label: 'メインスキル',
+      value: ranked.mainSkill.display ?? '未確認',
+    },
     { key: 'unlockedSubskills', label: '解放済みサブスキル', value: formatUnlockedSubskills(evaluated) },
     { key: 'futureSubskills', label: '将来のサブスキル', value: formatFutureSubskills(evaluated) },
+    { key: 'nature', label: '性格', value: evaluated.nature ?? '未確認' },
     { key: 'team', label: 'チームへの貢献', value: ranked.helpingBonusNote },
     {
       key: 'unconfirmed',
       label: '未確認',
       value: ranked.unconfirmed.length > 0 ? ranked.unconfirmed.join('、') : 'なし',
-    },
-    {
-      key: 'mainSkill',
-      label: 'メインスキル',
-      value: ranked.mainSkill.display ?? '未確認',
     },
   ]
 }

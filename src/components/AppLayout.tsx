@@ -1,16 +1,32 @@
-import { NavLink, Outlet } from 'react-router-dom'
+import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { NAV_ITEMS } from '../routes.ts'
-import { OfflineStatus } from './OfflineStatus.tsx'
+import { Icon } from './Icon.tsx'
+import { OfflineStatus, StorageMenu } from './OfflineStatus.tsx'
 
-export function AppLayout() {
+const navIcons = {
+  '/roster': 'roster',
+  '/party': 'party',
+} as const
+
+export function AppLayout({ demo = false }: { demo?: boolean }) {
+  const { pathname } = useLocation()
   return (
     <div className="app-shell">
       <header className="app-header">
-        <h1>パーティビルダー</h1>
-        <p className="lede">
-          手持ちと編成をこの端末のブラウザ内だけで扱います。
-        </p>
-        <OfflineStatus />
+        <h1>
+          <img src={`${import.meta.env.BASE_URL}favicon.svg`} width="38" height="38" alt="" />
+          パーティビルダー
+        </h1>
+        {demo ? (
+          <StorageMenu summary={
+            <span className="demo-notice">
+              <strong>サンプル</strong>
+              <span>再読み込みでリセット</span>
+            </span>
+          }>
+            <p>サンプルの手持ちと編成だけを書き出し・復元できます。</p>
+          </StorageMenu>
+        ) : <OfflineStatus />}
       </header>
 
       <nav className="app-nav" aria-label="主要画面">
@@ -18,8 +34,10 @@ export function AppLayout() {
           <NavLink
             key={item.to}
             to={item.to}
-            className={({ isActive }) => (isActive ? 'nav-link is-active' : 'nav-link')}
+            className={({ isActive }) =>
+              isActive || (item.to === '/roster' && pathname === '/compare') ? 'nav-link is-active' : 'nav-link'}
           >
+            <Icon name={navIcons[item.to]} />
             {item.label}
           </NavLink>
         ))}
@@ -28,6 +46,11 @@ export function AppLayout() {
       <main className="app-main">
         <Outlet />
       </main>
+      <footer className="app-footer">
+        <Icon name="lock" size={15} />
+        {demo ? <p>サンプルでの変更は実際の手持ちや編成には反映されません。</p>
+          : <p>手持ちと編成をこの端末のブラウザ内だけで扱います。</p>}
+      </footer>
     </div>
   )
 }

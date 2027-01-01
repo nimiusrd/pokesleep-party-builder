@@ -82,11 +82,11 @@ function assertPartySlotsUnique(party: Party): void {
   }
 }
 
-export function createIndexedDbRepository(): AppRepository {
+export function createIndexedDbRepository(getDatabase = openAppDatabase): AppRepository {
   return {
     async getSchemaVersion() {
       try {
-        return await readSchemaVersion()
+        return await readSchemaVersion(await getDatabase())
       } catch (error) {
         throw toStorageError(error, 'スキーマバージョンを読めませんでした。')
       }
@@ -94,7 +94,7 @@ export function createIndexedDbRepository(): AppRepository {
 
     async listIndividuals() {
       try {
-        const db = await openAppDatabase()
+        const db = await getDatabase()
         const individuals = await readAllIndividuals(db)
         return individuals.sort((left, right) => left.id.localeCompare(right.id))
       } catch (error) {
@@ -104,7 +104,7 @@ export function createIndexedDbRepository(): AppRepository {
 
     async getIndividual(id) {
       try {
-        const db = await openAppDatabase()
+        const db = await getDatabase()
         const transaction = db.transaction(INDIVIDUAL_STORE, 'readonly')
         const record = (await requestToPromise(
           transaction.objectStore(INDIVIDUAL_STORE).get(id),
@@ -119,7 +119,7 @@ export function createIndexedDbRepository(): AppRepository {
     async saveIndividual(individual) {
       const normalized = normalizeIndividual(individual)
       try {
-        const db = await openAppDatabase()
+        const db = await getDatabase()
         const transaction = db.transaction(INDIVIDUAL_STORE, 'readwrite')
         const store = transaction.objectStore(INDIVIDUAL_STORE)
         const existing = (await requestToPromise(store.get(normalized.id))) as Individual | undefined
@@ -140,7 +140,7 @@ export function createIndexedDbRepository(): AppRepository {
     async createIndividual(draft) {
       const created = createIndividual(draft)
       try {
-        const db = await openAppDatabase()
+        const db = await getDatabase()
         const transaction = db.transaction(INDIVIDUAL_STORE, 'readwrite')
         transaction.objectStore(INDIVIDUAL_STORE).add(created)
         await transactionDone(transaction)
@@ -152,7 +152,7 @@ export function createIndexedDbRepository(): AppRepository {
 
     async findIndividualReferences(id) {
       try {
-        const db = await openAppDatabase()
+        const db = await getDatabase()
         const parties = await readAllParties(db)
         return findPartyReferences(parties, id)
       } catch (error) {
@@ -162,7 +162,7 @@ export function createIndexedDbRepository(): AppRepository {
 
     async deleteIndividual(id) {
       try {
-        const db = await openAppDatabase()
+        const db = await getDatabase()
         const transaction = db.transaction([INDIVIDUAL_STORE, PARTY_STORE], 'readwrite')
         const individualStore = transaction.objectStore(INDIVIDUAL_STORE)
         const partyStore = transaction.objectStore(PARTY_STORE)
@@ -190,7 +190,7 @@ export function createIndexedDbRepository(): AppRepository {
 
     async listParties() {
       try {
-        const db = await openAppDatabase()
+        const db = await getDatabase()
         const parties = await readAllParties(db)
         return parties.sort((left, right) => left.id.localeCompare(right.id))
       } catch (error) {
@@ -200,7 +200,7 @@ export function createIndexedDbRepository(): AppRepository {
 
     async getParty(id) {
       try {
-        const db = await openAppDatabase()
+        const db = await getDatabase()
         const transaction = db.transaction(PARTY_STORE, 'readonly')
         const record = (await requestToPromise(transaction.objectStore(PARTY_STORE).get(id))) as
           | Party
@@ -215,7 +215,7 @@ export function createIndexedDbRepository(): AppRepository {
     async saveParty(party) {
       const normalized = normalizeParty(party)
       try {
-        const db = await openAppDatabase()
+        const db = await getDatabase()
         const transaction = db.transaction([INDIVIDUAL_STORE, PARTY_STORE], 'readwrite')
         const individuals = (
           (await requestToPromise(
@@ -239,7 +239,7 @@ export function createIndexedDbRepository(): AppRepository {
 
     async deleteParty(id) {
       try {
-        const db = await openAppDatabase()
+        const db = await getDatabase()
         const transaction = db.transaction(PARTY_STORE, 'readwrite')
         transaction.objectStore(PARTY_STORE).delete(id)
         await transactionDone(transaction)
@@ -250,7 +250,7 @@ export function createIndexedDbRepository(): AppRepository {
 
     async exportBackup() {
       try {
-        const db = await openAppDatabase()
+        const db = await getDatabase()
         const { individuals, parties } = await readBackupSnapshot(db)
         return createBackupDocument(
           individuals.sort((left, right) => left.id.localeCompare(right.id)),
@@ -276,7 +276,7 @@ export function createIndexedDbRepository(): AppRepository {
       }
 
       try {
-        const db = await openAppDatabase()
+        const db = await getDatabase()
         const transaction = db.transaction([INDIVIDUAL_STORE, PARTY_STORE], 'readwrite')
         const individualStore = transaction.objectStore(INDIVIDUAL_STORE)
         const partyStore = transaction.objectStore(PARTY_STORE)

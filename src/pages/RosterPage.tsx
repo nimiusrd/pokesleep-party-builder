@@ -1,13 +1,19 @@
-import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import campsite from '../campsite.svg'
 import { IndividualForm } from '../components/IndividualForm.tsx'
-import { displayName, displaySpecies, shortId } from '../domain/individual.ts'
+import { IndividualRecord } from '../components/IndividualRecord.tsx'
+import { Icon } from '../components/Icon.tsx'
+import { RosterRating } from '../components/RosterRating.tsx'
+import { RosterTools } from '../components/RosterTools.tsx'
+import { displayName, shortId } from '../domain/individual.ts'
+import { compareRanked, rankRoster } from '../domain/rankEvaluation.ts'
 import type { Individual, IndividualDraft, PartyReference } from '../domain/types.ts'
+import { useEvaluation } from '../evaluation/EvaluationContext.tsx'
 import { useStorage } from '../storage/StorageContext.tsx'
 
 type EditorState =
   | { mode: 'closed' }
-  | { mode: 'create' }
   | { mode: 'edit'; individual: Individual }
 
 type DeleteState = {
@@ -17,6 +23,11 @@ type DeleteState = {
 
 export function RosterPage() {
   const storage = useStorage()
+  const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const focusId = searchParams.get('individual')
+  const { settings } = useEvaluation()
+  const [sortByRank, setSortByRank] = useState(false)
   const [individuals, setIndividuals] = useState<Individual[]>([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -26,6 +37,17 @@ export function RosterPage() {
   const [deleteState, setDeleteState] = useState<DeleteState | null>(null)
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const [deleting, setDeleting] = useState(false)
+
+  const editorHeading = useRef<HTMLHeadingElement>(null)
+  const rankedById = useMemo(() => rankRoster(individuals, settings), [individuals, settings])
+  const ordered = useMemo(() => sortByRank
+    ? [...individuals].sort((a, b) => compareRanked(rankedById.get(a.id)!, rankedById.get(b.id)!))
+    : individuals, [individuals, rankedById, sortByRank])
+
+  useEffect(() => {
+    editorHeading.current?.focus({ preventScroll: true })
+    editorHeading.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [editor])
 
   async function reload() {
     setLoading(true)
@@ -44,15 +66,12 @@ export function RosterPage() {
   }, [storage])
 
   async function persist(draft: IndividualDraft) {
+    if (editor.mode !== 'edit') return
     setSaving(true)
     setSaveError(null)
 
     try {
-      if (editor.mode === 'edit') {
-        await storage.saveIndividual({ ...draft, id: editor.individual.id })
-      } else {
-        await storage.createIndividual(draft)
-      }
+      await storage.saveIndividual({ ...draft, id: editor.individual.id })
       setEditor({ mode: 'closed' })
       await reload()
     } catch (error) {
@@ -97,32 +116,45 @@ export function RosterPage() {
     }
   }
 
-  return (
-    <section className="panel">
-      <h2>手持ち</h2>
-      <p>個体はこのブラウザ内に保存します。不明な項目は空欄にできます。</p>
+  const empty = !loading && !loadError && individuals.length === 0
+  const addButton = (
+    <button type="button" className="primary-button add-individual" onClick={() => navigate('/roster/add')}>
+      <Icon name="add" />個体を追加
+    </button>
+  )
 
+  return (
+    <section className="roster-page">
+      <div className="roster-heading">
+        <h2>手持ち</h2>
+        {editor.mode === 'closed' ? (
+          <>
+            {!loading && !loadError && <span className="roster-count">{individuals.length}匹</span>}
+            {!empty && !loading && addButton}
+          </>
+        ) : (
+          <h3 tabIndex={-1} ref={editorHeading}>個体を編集</h3>
+        )}
+      </div>
       {editor.mode === 'closed' ? (
-        <button
-          type="button"
-          className="primary-button"
-          onClick={() => {
-            setSaveError(null)
-            setEditor({ mode: 'create' })
-          }}
-        >
-          個体を追加
-        </button>
+        empty && (
+          <div className="roster-welcome">
+            <img className="campsite" src={campsite} alt="" />
+            <div className="welcome-body">
+              <h3>最初の1匹を登録しましょう</h3>
+              <p>個体詳細を見ながら入力するか、スクリーンショットから取り込めます。</p>
+              {addButton}
+            </div>
+          </div>
+        )
       ) : (
-        <>
-          <h3>{editor.mode === 'edit' ? '個体を編集' : '個体を追加'}</h3>
-          {editor.mode === 'edit' ? (
-            <p className="hint">個体ID: {editor.individual.id}</p>
-          ) : null}
+        <div className="roster-editor">
+          <p className="roster-id">個体ID: {editor.individual.id}</p>
+          <p className="hint">名前の一部で検索し、タップか Enter で確定できます。</p>
           <IndividualForm
-            key={editor.mode === 'edit' ? editor.individual.id : 'create'}
-            initial={editor.mode === 'edit' ? editor.individual : undefined}
-            submitLabel={editor.mode === 'edit' ? '変更を保存' : '保存'}
+            key={editor.individual.id}
+            initial={editor.individual}
+            submitLabel="変更を保存"
             busy={saving}
             error={saveError}
             onSubmit={persist}
@@ -131,7 +163,7 @@ export function RosterPage() {
               setSaveError(null)
             }}
           />
-        </>
+        </div>
       )}
 
       {loadError ? (
@@ -151,47 +183,30 @@ export function RosterPage() {
 
       {loading ? <p>手持ちを読み込んでいます…</p> : null}
 
-      {!loading && individuals.length === 0 ? (
-        <p className="empty-state">まだ個体は登録されていません。</p>
-      ) : null}
+      {!loading && !loadError && (
+        <RosterTools individuals={individuals} rankedById={rankedById}
+          sortByRank={sortByRank} onSortChange={setSortByRank} />
+      )}
 
       {!loading && individuals.length > 0 ? (
-        <ul className="roster-list">
-          {individuals.map((individual) => (
-            <li key={individual.id}>
-              <div>
-                <p className="roster-name">{displayName(individual)}</p>
-                <p className="roster-meta">
-                  {displaySpecies(individual)}
-                  {individual.level != null ? ` / Lv${individual.level}` : ''}
-                </p>
-                <p className="roster-id">ID: {shortId(individual.id)}</p>
-              </div>
-              <div className="button-row">
-                <Link className="secondary-button roster-link" to={`/evaluate?individual=${individual.id}`}>
-                  {displayName(individual)}の詳細
-                </Link>
-                <Link className="secondary-button roster-link" to={`/compare?from=${individual.id}`}>
-                  {displayName(individual)}の同種を比較
-                </Link>
-                <button
-                  type="button"
-                  className="secondary-button"
-                  onClick={() => {
-                    setSaveError(null)
-                    setEditor({ mode: 'edit', individual })
-                  }}
-                >
-                  編集
-                </button>
-                <button
-                  type="button"
-                  className="danger-button"
-                  onClick={() => void startDelete(individual)}
-                >
-                  削除
-                </button>
-              </div>
+        <ul className="record-list" aria-label="個体の評価一覧">
+          {ordered.map((individual) => (
+            <li key={individual.id} id={`individual-${individual.id}`}>
+              <IndividualRecord
+                individual={individual}
+                onEdit={() => {
+                  setSaveError(null)
+                  setEditor({ mode: 'edit', individual })
+                }}
+                onDelete={() => void startDelete(individual)}
+              />
+              <RosterRating individual={individual} ranked={rankedById.get(individual.id)!}
+                focused={focusId === individual.id} />
+              <Link className="secondary-button record-compare" title="同種を比較"
+                to={`/compare?from=${encodeURIComponent(individual.id)}`}
+                aria-label={`${displayName(individual)}の同種を比較`}>
+                <Icon name="compare" size={18} /><span>比較</span>
+              </Link>
             </li>
           ))}
         </ul>

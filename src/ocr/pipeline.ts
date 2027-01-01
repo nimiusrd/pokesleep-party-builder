@@ -38,7 +38,7 @@ async function suggestBerry(feature: number[] | null, foundRegion: boolean, sign
 
 export async function recognizeScreenshot(
   file: Blob,
-  options: { backend?: 'auto' | 'wasm'; signal?: AbortSignal } = {},
+  options: { backend?: 'auto' | 'wasm'; signal?: AbortSignal; allowLocalFeatures?: boolean } = {},
 ): Promise<RecognitionOutput> {
   const started = performance.now()
   let loaded: LoadedImage | null = null
@@ -84,7 +84,8 @@ export async function recognizeScreenshot(
       return vector.some(Boolean) ? vector : null
     })
     const [{ matches, error }, berry] = await Promise.all([
-      suggestIngredients(features), suggestBerry(berryFeature, !!region, options.signal),
+      suggestIngredients(features, { allowLocalFeatures: options.allowLocalFeatures }),
+      suggestBerry(berryFeature, !!region, options.signal),
     ])
     detail.berry = berry
     options.signal?.throwIfAborted()
