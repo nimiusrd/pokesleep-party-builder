@@ -30,6 +30,7 @@ type Props = {
     ingredients: ReactNode
     inventory: ReactNode
     mainSkill: ReactNode
+    berryHint: ReactNode
   }
 }
 
@@ -70,6 +71,7 @@ export function IndividualFields({
         <h4><Icon name="leaf" />おてつだい能力</h4>
         <div className="detail-body">
           <BerryRow type={traits.type} count={review?.berryCount} />
+          {review?.berryHint}
           <IngredientRow>
             {traits.ingredientSlots.map((slot, index) => (
               <div className="ingredient-slot" key={index}>

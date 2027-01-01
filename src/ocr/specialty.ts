@@ -18,19 +18,35 @@ const production = [
 ] as const
 const knownSkills = new Set<string>(SUBSKILLS)
 
-function berryBonus({ level, subskills, locks }: Observation) {
-  if (level == null || !Number.isInteger(level) || level < 1 || level > 100) return 'unknown'
-  let missing = false
-  let active = false
+type SkillObservation = Pick<Observation, 'level' | 'subskills' | 'locks'>
+
+function berryBonus({ level, subskills, locks }: SkillObservation) {
+  if (level != null && (!Number.isInteger(level) || level < 1 || level > 100)) return 'unknown'
+  // 撮影時のLvが見切れたときは、明記された解放状態で取り得るLvを絞る。
+  let minLevel = level ?? 1
+  let maxLevel = level ?? 100
   for (const [index, unlock] of SUBSKILL_UNLOCK_LEVELS.entries()) {
-    const locked = level < unlock
-    if (locks?.[index] != null && locks[index] !== locked) return 'conflict'
-    if (locked) continue
-    const skill = normalizeOcrText(subskills[index] ?? '')
-    if (!knownSkills.has(skill)) missing = true
-    if (skill === 'きのみの数S') active = true
+    if (locks?.[index] === true) maxLevel = Math.min(maxLevel, unlock - 1)
+    if (locks?.[index] === false) minLevel = Math.max(minLevel, unlock)
   }
-  return active ? 'active' : missing ? 'unknown' : 'inactive'
+  if (minLevel > maxLevel) return 'conflict'
+
+  let uncertain = false
+  for (const [index, unlock] of SUBSKILL_UNLOCK_LEVELS.entries()) {
+    if (unlock > maxLevel) break
+    const skill = normalizeOcrText(subskills[index] ?? '')
+    if (skill === 'きのみの数S' && unlock <= minLevel) return 'active'
+    if (!knownSkills.has(skill) || skill === 'きのみの数S') uncertain = true
+  }
+  return uncertain ? 'unknown' : 'inactive'
+}
+
+export function estimateBerryCount(specialty: string, skills: SkillObservation) {
+  const base = production.find((item) => item.name === specialty)?.berry
+  if (!base) return null
+  const bonus = berryBonus(skills)
+  if (bonus === 'conflict' || bonus === 'unknown') return null
+  return { base, count: base + (bonus === 'active' ? 1 : 0) }
 }
 
 export function inferSpecialty(input: Observation) {
@@ -41,7 +57,7 @@ export function inferSpecialty(input: Observation) {
   const corrected = displayed == null ? [] : offsets.map((n) => displayed - n).filter((n) => n === 1 || n === 2)
   const reasons: string[] = []
   if (bonus === 'conflict') reasons.push('撮影時のLvとロック表示が矛盾しています')
-  else if (displayed == null) reasons.push('きのみの個数が不明です')
+  else if (displayed == null) reasons.push('きのみの個数は得意の推定に使っていません')
   else if (!corrected.length) reasons.push('きのみの個数と補正が合いません')
   else if (corrected.length > 1) reasons.push('きのみの数Sの解放状態が不明です')
   if (food == null) reasons.push(first == null ? '初期食材の個数が不明です' : '初期食材の個数が範囲外です')

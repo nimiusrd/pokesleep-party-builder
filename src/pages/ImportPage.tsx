@@ -20,7 +20,7 @@ import { rememberIngredientFeature } from '../ocr/featureStore.ts'
 import { recognizeScreenshot, type RecognitionOutput } from '../ocr/pipeline.ts'
 import { matchMainSkillAgainstMaster } from '../ocr/matchMainSkill.ts'
 import { reviewIfLowScore } from '../ocr/fields.ts'
-import { inferSpecialty } from '../ocr/specialty.ts'
+import { estimateBerryCount, inferSpecialty } from '../ocr/specialty.ts'
 import { inventoryAfterSkills, RIBBON_BONUSES, type InventoryObservation } from '../ocr/inventory.ts'
 import type { DetailExtraction, FieldStatus, IngredientRanking, IngredientState } from '../ocr/types.ts'
 import { useStorage } from '../storage/StorageContext.tsx'
@@ -35,7 +35,8 @@ type DetailForm = IndividualInput & {
   trustedSubskills: boolean[]
   berry?: DetailExtraction['berry']
   ignoreBerryType: boolean
-  berryCount: string
+  // null は未読、空文字は手動での解除。推定個数は観測値に戻さない。
+  berryCount: string | null
   rawBerryCount?: string | null
   trustedCounts: boolean[]
   subskillLocks?: DetailExtraction['subskillLocks']
@@ -95,7 +96,7 @@ function detailFormFromExtraction(extraction: DetailExtraction): DetailForm {
     berry: extraction.berry,
     ignoreBerryType: false,
     rawBerryCount: extraction.berryCount?.raw,
-    berryCount: extraction.berryCount?.status === 'ok' ? numberToInput(extraction.berryCount.value) : '',
+    berryCount: extraction.berryCount?.status === 'ok' ? extraction.berryCount.value?.toString() ?? null : null,
     trustedCounts: extraction.ingredients.map((slot) => slot.count.status === 'ok'),
     subskillLocks: extraction.subskillLocks,
     ingredientSources: ['unconfirmed', 'unconfirmed', 'unconfirmed'],
@@ -130,7 +131,7 @@ function emptyDetailForm(): DetailForm {
     nickname: '',
     rawName: null,
     ignoreBerryType: false,
-    berryCount: '',
+    berryCount: null,
     trustedCounts: [false, false, false],
     ingredientSources: ['unconfirmed', 'unconfirmed', 'unconfirmed'],
     level: '',
@@ -661,6 +662,9 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
     mainSkill: editedSkill ?? matchedSkill ?? undefined,
   }, linked)
   const suggestedSkill = skillMatch?.reason === 'changeable' ? null : selected?.mainSkill
+  const berryEstimate = detailForm?.berryCount === null && traits
+    ? estimateBerryCount(traits.specialty, { ...observedSkills(detailForm), locks: detailForm.subskillLocks })
+    : null
   const input = detailForm && traits && parseIndividualInput({ ...detailForm, ...traits })
   const awaitingLink = detailForm?.action === 'link' && !linked
   const preview = input?.draft && detailForm && !awaitingLink && {
@@ -683,13 +687,25 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
         <a href="#review-notes">種族の候補を確認</a>
       </div>
     ),
+    berryHint: detailForm.berryCount === null && (
+      <p className="hint">
+        {berryEstimate ? (
+          <>
+            きのみを{berryEstimate.count}個と推定しました（得意「{traits.specialty}」で{berryEstimate.base}個
+            {berryEstimate.count > berryEstimate.base && '＋「きのみの数S」で1個'}）。
+          </>
+        ) : traits.specialty
+          ? '「きのみの数S」の解放状況が不明です。Lvとサブスキルを確認してください。'
+          : 'きのみの個数を推定するには、種族か得意を選んでください。'}
+      </p>
+    ),
     berryCount: (
       <SearchSelect
-        label="×"
+        label={berryEstimate ? '推定 ×' : '×'}
         ariaLabel="きのみの表示個数"
         numeric
         options={['1', '2', '3']}
-        value={detailForm.berryCount}
+        value={detailForm.berryCount ?? numberToInput(berryEstimate?.count ?? null)}
         onChange={(berryCount) => editEvidence({ berryCount })}
       />
     ),

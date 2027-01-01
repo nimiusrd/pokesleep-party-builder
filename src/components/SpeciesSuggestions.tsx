@@ -42,8 +42,11 @@ export function SpeciesSuggestions({ evidence, berry, onSelect, species, form, a
         <p className="hint">
           得意の推定　{inferred.candidates.length === 4 ? '保留' : inferred.candidates.join('・')}
           <br />
-          きのみの数S　{{ active: '解放済み（−1個）', inactive: '補正なし', unknown: '不明', conflict: '要確認' }[inferred.bonus]}
-          {'　'}補正後 {inferred.corrected.length ? inferred.corrected.join(' または ') + '個' : '不明'}
+          きのみの数S　{{ active: '解放済み', inactive: '補正なし', unknown: '不明', conflict: '要確認' }[inferred.bonus]}
+          {inferred.displayed != null && <>
+            {inferred.bonus === 'active' && '（−1個）'}
+            {'　'}補正後 {inferred.corrected.length ? inferred.corrected.join(' または ') + '個' : '不明'}
+          </>}
           {'　'}初期食材 {inferred.food ? inferred.food + '個' : '不明'}
           {inferred.reasons.length > 0 && <><br />{inferred.reasons.join('。')}</>}
           {inferred.food === 1 && inferred.berryCandidates.includes('オール') && <><br />変更可能・未登録の初期枠ではオールも残します。</>}

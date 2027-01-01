@@ -1,7 +1,7 @@
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { extractDetail } from './extractDetail.ts'
-import { inferSpecialty, specialtyAgreement } from './specialty.ts'
+import { estimateBerryCount, inferSpecialty, specialtyAgreement } from './specialty.ts'
 import { selectedSpecies, suggestSpeciesForms, type SpeciesEvidence } from './suggestSpecies.ts'
 
 const base = { level: 9, subskills: [], displayed: 2, first: 1 }
@@ -9,6 +9,43 @@ const levels = [10, 25, 50, 70, 80]
 const skill = 'きのみの数S'
 const other = '最大所持数アップS'
 const empty: SpeciesEvidence = { type: '', specialty: '', mainSkill: '', displayName: '', ingredients: [] }
+
+describe('estimated berry count', () => {
+  it.each([['きのみ', 2], ['食材', 1], ['スキル', 1], ['オール', 2]] as const)(
+    'uses the base count for %s and adds one only at the unlock level', (specialty, count) => {
+      for (const unlock of levels) {
+        const subskills = levels.map((lv) => lv === unlock ? skill : other)
+        expect(estimateBerryCount(specialty, { level: unlock - 1, subskills })?.count).toBe(count)
+        expect(estimateBerryCount(specialty, { level: unlock, subskills })?.count).toBe(count + 1)
+      }
+    },
+  )
+
+  it('can rule out the bonus without a level or confirm it from explicit unlocks', () => {
+    const cropped = { level: null, subskills: levels.map(() => other) }
+    expect(estimateBerryCount('食材', cropped)?.count).toBe(1)
+    const partial = { level: null, subskills: [other, skill] }
+    expect(estimateBerryCount('食材', partial)).toBeNull()
+    expect(estimateBerryCount('食材', { ...partial, locks: [null, true] })?.count).toBe(1)
+    expect(estimateBerryCount('食材', { ...partial, locks: [null, false] })?.count).toBe(2)
+    expect(estimateBerryCount('食材', { ...partial, locks: [true, false] })).toBeNull()
+  })
+
+  it('holds an unknown specialty, a possibly active unread slot or contradictory unlocks', () => {
+    expect(estimateBerryCount('', { level: 9, subskills: [] })).toBeNull()
+    expect(estimateBerryCount('きのみ', { level: 10, subskills: [null] })).toBeNull()
+    expect(estimateBerryCount('きのみ', { level: 25, subskills: [skill], locks: [false, true] })).toBeNull()
+    expect(estimateBerryCount('きのみ', { level: 25, subskills: [null, skill] })?.count).toBe(3)
+  })
+
+  it('normalizes lower-case skill grades while retaining the original reading', () => {
+    const boxes = ['きのみの数s', 'おてつだいスピードs'].map((text, i) =>
+      ({ text, x: 60 + i * 500, y: 200, width: 300, height: 30, score: 0.96 }))
+    const result = extractDetail(boxes, { width: 1000, height: 600 })
+    expect(result.subskills[0]).toMatchObject({ raw: boxes[0].text, value: skill, status: 'corrected' })
+    expect(result.subskills[1]).toMatchObject({ raw: boxes[1].text, value: 'おてつだいスピードS', status: 'corrected' })
+  })
+})
 
 describe('specialty evidence from observed counts', () => {
   it.each([

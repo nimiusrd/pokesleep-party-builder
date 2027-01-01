@@ -6,6 +6,8 @@ export type CorrectionResult = {
   corrected: boolean
 }
 
+export type CorrectionOptions = { ignoreDakuten?: boolean; allowExtraChar?: boolean; ignoreCase?: boolean }
+
 function uniqueMatch(candidates: string[]): string | null {
   const unique = [...new Set(candidates)]
   return unique.length === 1 ? unique[0] : null
@@ -14,7 +16,7 @@ function uniqueMatch(candidates: string[]): string | null {
 export function correctAgainstDictionary(
   raw: string,
   dictionary: readonly string[],
-  options: { ignoreDakuten?: boolean; allowExtraChar?: boolean } = {},
+  options: CorrectionOptions = {},
 ): CorrectionResult {
   const normalized = normalizeOcrText(raw)
   if (normalized === '') {
@@ -24,6 +26,12 @@ export function correctAgainstDictionary(
   const exact = dictionary.find((entry) => normalizeOcrText(entry) === normalized)
   if (exact) {
     return { raw, value: exact, corrected: exact !== raw }
+  }
+
+  if (options.ignoreCase) {
+    const upper = normalized.toUpperCase()
+    const unique = uniqueMatch(dictionary.filter((entry) => normalizeOcrText(entry).toUpperCase() === upper))
+    if (unique) return { raw, value: unique, corrected: true }
   }
 
   if (options.ignoreDakuten) {
