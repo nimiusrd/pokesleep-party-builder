@@ -160,7 +160,7 @@ export function isShellPrecachePath(relativePath: string): boolean {
     return false
   }
 
-  if (cleaned.endsWith('.map') || isOcrRuntimePath(cleaned) || isNeverCachePath(cleaned)) {
+  if (cleaned.endsWith('.map') || cleaned.endsWith('-partial-features.json') || isOcrRuntimePath(cleaned) || isNeverCachePath(cleaned)) {
     return false
   }
 

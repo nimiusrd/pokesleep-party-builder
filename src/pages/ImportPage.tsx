@@ -26,7 +26,7 @@ import {
   leadingSpecies, selectedSpecies, speciesToPrefill, suggestSpeciesForms, trainingCandidateIds,
   type SpeciesEvidence, type SuggestionPurpose,
 } from '../ocr/suggestSpecies.ts'
-import { reviewIngredient } from '../ocr/ingredientReview.ts'
+import { inferClippedFirstIngredient, reviewIngredient, topClipRatio } from '../ocr/ingredientReview.ts'
 import { suggestIngredients } from '../ocr/ingredientDictionary.ts'
 import { rememberIngredientFeature } from '../ocr/featureStore.ts'
 import { OcrModuleLoadError, resetOcrEngine } from '../ocr/engine.ts'
@@ -35,7 +35,7 @@ import { matchMainSkillAgainstMaster } from '../ocr/matchMainSkill.ts'
 import { reviewIfLowScore } from '../ocr/fields.ts'
 import { estimateBerryCount, inferSpecialty } from '../ocr/specialty.ts'
 import { inventoryAfterSkills, RIBBON_BONUSES, type InventoryObservation } from '../ocr/inventory.ts'
-import type { DetailExtraction, FieldStatus, IngredientRanking, IngredientState } from '../ocr/types.ts'
+import type { DetailExtraction, FieldStatus, IngredientDraft, IngredientRanking } from '../ocr/types.ts'
 import { useStorage } from '../storage/StorageContext.tsx'
 import { checkForAppUpdate } from '../pwa/register.ts'
 import { readClipboardScreenshot, takeSharedScreenshot } from '../pwa/screenshots.ts'
@@ -65,7 +65,7 @@ type DetailForm = IndividualInput & {
   trustedCounts: boolean[]
   subskillLocks?: DetailExtraction['subskillLocks']
   ingredientImages: (IngredientRanking | null)[]
-  ingredientStates: (IngredientState | undefined)[]
+  ingredientObservations: Pick<IngredientDraft, 'state' | 'clipped'>[]
   ingredientSources: Array<'unconfirmed' | 'manual' | 'suggestion' | 'master' | 'linked'>
   rawName: string | null
   acceptedSkillFor?: string
@@ -87,9 +87,11 @@ function ingredientSlotLabel(index: number) {
 
 function knownImage(image?: IngredientRanking | null): IngredientRanking | null {
   if (!image) return null
-  const candidates = image.candidates.filter(({ name }) => INGREDIENTS.some((item) => item === name))
-  const firstExcluded = candidates[0] !== image.candidates[0]
-  return { ...image, candidates, firstExcluded, accepted: image.accepted && !firstExcluded }
+  const known = ({ name }: { name: string }) => INGREDIENTS.some((item) => item === name)
+  const candidates = image.candidates.filter(known)
+  const baseline = image.baseline && { ...image.baseline, candidates: image.baseline.candidates.filter(known) }
+  const firstExcluded = !!image.firstExcluded || candidates[0] !== image.candidates[0]
+  return { ...image, candidates, baseline, firstExcluded, accepted: image.accepted && !firstExcluded }
 }
 
 function detailFormFromExtraction(extraction: DetailExtraction): DetailForm {
@@ -146,7 +148,7 @@ function detailFormFromExtraction(extraction: DetailExtraction): DetailForm {
     ingredientNames: [null, null, null],
     ingredientCounts: [counts[0], counts[1], counts[2]],
     ingredientImages: extraction.ingredients.map((slot) => knownImage(slot.image)),
-    ingredientStates: extraction.ingredients.map((slot) => slot.state),
+    ingredientObservations: extraction.ingredients.map(({ state, clipped }) => ({ state, clipped })),
     mainSkillLevel: extraction.mainSkillLevel.value == null ? '' : String(extraction.mainSkillLevel.value),
     ocrMainSkillRaw: extraction.mainSkill.raw,
     ocrMainSkillValue: knownValue('メインスキル', extraction.mainSkill.value, [...MAIN_SKILL_OPTIONS, ...MEW_OPTIONS]),
@@ -179,7 +181,7 @@ function emptyDetailForm(): DetailForm {
     ingredientNames: [null, null, null],
     ingredientCounts: [null, null, null],
     ingredientImages: [null, null, null],
-    ingredientStates: [],
+    ingredientObservations: [],
     mainSkillLevel: '',
     ocrMainSkillRaw: null,
     ocrMainSkillValue: null,
@@ -239,7 +241,7 @@ function speciesEvidence(form: DetailForm): SpeciesEvidence {
 }
 
 function prefillSpecies(form: DetailForm): DetailForm {
-  const uncertain = form.ingredientImages.some((image) => image?.candidates.length && !image.accepted)
+  const uncertain = form.ingredientImages.some((image) => image && (image.baseline ?? image).candidates.length && !image.accepted)
   const first = speciesToPrefill(suggestSpeciesForms(speciesEvidence(form)), uncertain)
   return { ...form, species: first?.species ?? '', form: first?.form ?? '' }
 }
@@ -775,14 +777,24 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
   const conflict = detailForm && !detailForm.speciesChoice && !detailForm.linkedId &&
     leaders.every((item) => item.typeFoodConflict) && leaders[0]?.typeFoodConflict
   const candidates = saved?.candidates ?? trainingCandidateIds(leaders)
+  const explicitSpecies = !!detailForm?.speciesChoice || !!linked
   const reviews = detailForm?.ingredientImages.map((image, index) => image && evidence &&
-    reviewIngredient(image, index, evidence, selected || undefined, !!detailForm.speciesChoice || !!linked,
+    reviewIngredient(image, index, evidence, selected || undefined, explicitSpecies,
       leaders.map(({ entry }) => entry)))
+  const clippedFirst = detailForm?.ingredientImages[0]?.clipped || detailForm?.ingredientObservations[0]?.clipped
+  // 個数が未読なら組ごと補える。低信頼の読取値や明示的な削除はそのまま残す。
+  const firstIngredientFromSpecies = detailForm && evidence && clippedFirst &&
+    detailForm.ingredientSources[0] === 'unconfirmed' &&
+    (detailForm.ingredientCounts[0] === null || evidence.ingredients[0].count != null)
+    ? inferClippedFirstIngredient(evidence, selected || undefined, explicitSpecies) : null
   const traits = detailForm && resolveSpeciesTraits({
     ...detailForm,
+    firstIngredientFromSpecies,
     ingredientCandidates: reviews?.map((review) => review?.automatic ?? []),
-    holdIngredients: detailForm.ingredientImages.map((image, i) => !!image ||
-      (detailForm.ingredientStates[i] != null && detailForm.ingredientStates[i] !== 'unlocked')),
+    holdIngredients: detailForm.ingredientImages.map((image, i) => {
+      const slot = detailForm.ingredientObservations[i]
+      return !!image || !!slot?.clipped || (slot?.state != null && slot.state !== 'unlocked')
+    }),
     mainSkill: editedSkill ?? matchedSkill ?? undefined,
   }, linked)
   const suggestedSkill = skillMatch?.reason === 'changeable' ? null : selected?.mainSkill
@@ -981,11 +993,16 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
             const candidates = reviews?.[index]?.candidates ?? []
             const leaderCount = reviews?.[index]?.leaderCount ?? 0
             const proposed = candidates[0]?.name
-            const state = image?.state ?? detailForm.ingredientStates[index]
+            const observation = detailForm.ingredientObservations[index]
+            const state = image?.state ?? observation?.state
+            const clipped = image?.clipped || observation?.clipped
+            const loss = image && topClipRatio(image)
             const slot = selected?.slots[index]
             const options = slot?.known ?? []
             let hint = candidate || matching.length ? '候補あり・未採用' : '候補なし・要確認'
-            if (source === 'unconfirmed' && candidate) {
+            if (ingredient.fromSpecies) {
+              hint = `種族候補に共通する「${name} ×${count}」を自動入力・要確認`
+            } else if (source === 'unconfirmed' && candidate) {
               const others = reviews?.[index]?.alternatives.length
               hint = `画像候補「${candidate}」を自動入力・要確認`
               if (others) hint += `（同じ個数の候補は${others + 1}種類）`
@@ -1002,9 +1019,10 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
                 <span className="hint">
                   {state === 'locked' && '未解放　'}
                   {state === 'unknown' && '解放状態不明　'}
-                  {image?.clipped && '見切れ　'}
+                  {clipped && '見切れ　'}
                   {hint}
-                  {proposed && source !== 'unconfirmed' && `　画像候補「${proposed}」`}
+                  {proposed && (source !== 'unconfirmed' || (ingredient.fromSpecies && proposed !== name)) &&
+                    `　画像候補「${proposed}」`}
                   {options.length > 0 && !matching.length && <strong className="status-error"> 個数が不一致</strong>}
                 </span>
               </>
@@ -1022,6 +1040,7 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
                   <>
                     <p className="hint">
                       画像の可視率 {Math.round(image.visibleRatio * 100)}%
+                      {clipped && (loss == null ? '　上端の欠損率不明' : `　上端の欠損率 ${Number((loss * 100).toFixed(1))}%`)}
                       {image.margin != null && `　画像の上位2件の差 ${image.margin.toFixed(4)}`}
                       {image.candidates[0]?.name !== proposed && '　種族と個数で並べ替え'}
                     </p>
@@ -1031,6 +1050,7 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
                         disabled={item.name === name && confirmedIngredient(source)}
                         onClick={() => setIngredient(index, item.name, !name && source === 'unconfirmed' ? 'suggestion' : 'manual')}>
                         {leaderCount > 1 && rank < leaderCount && '同率1位　'}{item.name}（類似度 {item.score.toFixed(4)}）
+                        {item.matchedBands && `　部分一致（4区画中${item.matchedBands}区画）`}
                       </button>
                     ))}
                   </>
@@ -1070,7 +1090,14 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
               {RIBBON_BONUSES.map((bonus) => <option key={bonus} value={bonus}>+{bonus}個</option>)}
             </select>
           </label>
-          {detailForm.ribbon && (
+          {detailForm.ribbon?.reason === 'partial' ? (
+            <p className="hint">
+              {detailForm.ribbon.candidate.edge === 'top' ? '上側' : '下側'}{detailForm.ribbon.candidate.fraction * 100}%が部分一致。
+              候補は{detailForm.ribbon.candidate.hours.toLocaleString('ja-JP')}時間（+{detailForm.ribbon.candidate.bonus}個）です。
+              距離 {detailForm.ribbon.candidate.distance.toFixed(4)}、次点との差 {detailForm.ribbon.candidate.gap.toFixed(4)}。
+              照合には選択欄の値だけを使います。
+            </p>
+          ) : detailForm.ribbon && (
             <p className="hint">
               {detailForm.ribbon.reason === 'matched'
                 ? `画像からの推定は+${detailForm.ribbon.bonus}個です。照合には選択欄の値を使います。`

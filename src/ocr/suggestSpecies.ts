@@ -109,9 +109,11 @@ export function suggestSpeciesForms(input: SpeciesEvidence, bases: ReadonlyMap<s
       const same = options.some((option) => !food || option.name === food)
       // 同じ枠は一度だけ採点する。要確認の画像は読めた個数に合うときだけ弱い手掛かりにする。
       if (image && count != null && (!food || !same)) {
-        const match = image.candidates.find(({ name }) => options.some((option) => option.name === name))
+        // 部分辞書で変わった表示順位や類似度は種族の根拠にしない。
+        const candidates = image.baseline?.candidates ?? image.candidates
+        const match = candidates.find(({ name }) => options.some((option) => option.name === name))
         if (match) {
-          const rank = image.candidates.findIndex(({ score }) => Math.abs(score - match.score) <= 1e-12) + 1
+          const rank = candidates.findIndex(({ score }) => Math.abs(score - match.score) <= 1e-12) + 1
           compare(`${slot}の画像候補と個数`, true, 1 + 2 * match.score / rank)
           return
         }

@@ -1189,7 +1189,7 @@ describe('Import page', () => {
     })
   })
 
-  it('fills clipped ingredients shared by tied species without picking a species or learning the images', async () => {
+  it('saves the common first ingredient for tied species, holds later clipped names and does not learn images', async () => {
     const user = userEvent.setup()
     const repository = createIndexedDbRepository()
     const extraction = detailExtraction({
@@ -1214,13 +1214,16 @@ describe('Import page', () => {
     await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), new File(['test'], 'detail.png', { type: 'image/png' }))
     expect(await screen.findByLabelText('種族')).toHaveValue('')
     ingredients.forEach(({ name, count }, index) => {
-      expect(screen.getByLabelText(`食材${index + 1}`)).toHaveValue(name)
+      expect(screen.getByLabelText(`食材${index + 1}`)).toHaveValue(index === 0 ? name : '')
       expect(screen.getByLabelText(`食材${index + 1}の個数`)).toHaveValue(String(count))
-      expect(screen.getByText(new RegExp(`見切れ.*画像候補「${name}」を自動入力・要確認`))).toBeInTheDocument()
+      expect(screen.getByText(index === 0 ? /見切れ.*種族候補に共通する「ほっこりポテト ×2」を自動入力・要確認/
+        : new RegExp(`見切れ.*画像候補「${name}」・要確認`))).toBeInTheDocument()
     })
     await user.click(screen.getByRole('button', { name: '手持ちに追加' }))
     await screen.findByText('個体を保存しました。')
-    expect((await repository.listIndividuals())[0]).toMatchObject({ species: null, ingredients })
+    expect((await repository.listIndividuals())[0]).toMatchObject({
+      species: null, ingredients: ingredients.map(({ name, count }, i) => ({ name: i === 0 ? name : null, count })),
+    })
     expect(rememberIngredientFeatureMock).not.toHaveBeenCalled()
   })
 
@@ -1242,11 +1245,95 @@ describe('Import page', () => {
     expect(name).toHaveValue('')
     await user.clear(count)
     await user.type(count, '5{Enter}')
+    expect(name).toHaveValue('')
+    await user.type(name, mushroom + '{Enter}')
     expect(name).toHaveValue(mushroom)
     await user.clear(name)
     await user.clear(count)
     await user.type(count, '5{Enter}')
     expect(name).toHaveValue('')
+  })
+
+  it('fills a clipped first slot with no image features and respects clearing the count or the name', async () => {
+    const user = userEvent.setup()
+    const extraction = regularWooperExtraction()
+    const [first] = extraction.ingredients
+    first.state = 'unlocked'
+    first.clipped = true
+    recognizeScreenshot.mockResolvedValueOnce(detailResult(extraction))
+    renderImport()
+    await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), new File(['test'], 'detail.png', { type: 'image/png' }))
+    expect(await screen.findByLabelText('種族')).toHaveValue('ウパー')
+    const name = screen.getByLabelText('食材1')
+    const count = screen.getByLabelText('食材1の個数')
+    expect(count).toHaveValue('2')
+    expect(name).toHaveValue('あじわいキノコ')
+    expect(screen.getByLabelText('食材2')).toHaveValue('あじわいキノコ')
+    await user.clear(count)
+    expect(count).toHaveValue('')
+    expect(name).toHaveValue('')
+    await user.type(count, '2{Enter}')
+    expect(name).toHaveValue('あじわいキノコ')
+    await user.clear(name)
+    await user.click(screen.getByRole('button', { name: 'ウパー（通常）を選択中' }))
+    expect(name).toHaveValue('')
+    expect(count).toHaveValue('2')
+  })
+
+  it('fills an unread first pair without choosing a species or feeding the pair back into inference', async () => {
+    const user = userEvent.setup()
+    const extraction = regularWooperExtraction()
+    extraction.nickname = { raw: null, value: null, status: 'unread', score: null }
+    const [first] = extraction.ingredients
+    first.clipped = true
+    first.count = { raw: null, value: null, status: 'unread', score: null }
+    recognizeScreenshot.mockResolvedValueOnce(detailResult(extraction))
+    renderImport()
+    await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), new File(['test'], 'detail.png', { type: 'image/png' }))
+    expect(await screen.findByLabelText('種族')).toHaveValue('')
+    expect(screen.getByLabelText('食材1')).toHaveValue('あじわいキノコ')
+    expect(screen.getByLabelText('食材1の個数')).toHaveValue('2')
+    await user.clear(screen.getByLabelText('メインスキル'))
+    await user.type(screen.getByLabelText('メインスキル'), '料理パワーアップS{Enter}')
+    expect(screen.getByLabelText('食材1')).toHaveValue('')
+    expect(screen.getByLabelText('食材1の個数')).toHaveValue('')
+  })
+
+  it('keeps an untrusted first count for review without replacing it with the consensus', async () => {
+    const user = userEvent.setup()
+    const extraction = regularWooperExtraction()
+    extraction.ingredients[0].clipped = true
+    extraction.ingredients[0].count.status = 'needs-review'
+    recognizeScreenshot.mockResolvedValueOnce(detailResult(extraction))
+    renderImport()
+    await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), new File(['test'], 'detail.png', { type: 'image/png' }))
+    expect(await screen.findByLabelText('食材1')).toHaveValue('')
+    expect(screen.getByLabelText('食材1の個数')).toHaveValue('2')
+  })
+
+  it('fills from species despite a different clipped image winner and respects the manual choice', async () => {
+    const user = userEvent.setup()
+    const extraction = regularWooperExtraction()
+    const mushroom = 'あじわいキノコ', egg = 'とくせんエッグ'
+    extraction.ingredients[0].image = {
+      ...ranked(egg, mushroom), clipped: true, accepted: false, visibleRatio: 0.21, margin: 0.06,
+      topClip: { height: 100, hiddenRows: 75 },
+      candidates: [{ name: egg, score: 0.99, matchedBands: 1 }, { name: mushroom, score: 0.93 }],
+      baseline: { candidates: [{ name: egg, score: 0.93 }], margin: null },
+    }
+    recognizeScreenshot.mockResolvedValueOnce(detailResult(extraction))
+    renderImport()
+    await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), new File(['test'], 'detail.png', { type: 'image/png' }))
+    const field = await screen.findByLabelText('食材1')
+    expect(field).toHaveValue(mushroom)
+    expect(screen.getByText(/種族候補に共通する「あじわいキノコ ×2」を自動入力・要確認.*画像候補「とくせんエッグ」/)).toBeInTheDocument()
+    expect(screen.getByText(/画像の可視率 21%.*上端の欠損率 75%.*上位2件の差 0.0600/)).toBeInTheDocument()
+    const candidate = screen.getByText(/とくせんエッグ.*部分一致（4区画中1区画）/)
+    await user.click(candidate.closest('details')!.querySelector('summary')!)
+    await user.click(candidate)
+    expect(field).toHaveValue(egg)
+    await user.clear(screen.getByLabelText('表示名'))
+    expect(field).toHaveValue(egg)
   })
 
   it('fills intact locked and unknown slots for review and preserves a manual clear on save', async () => {
@@ -1300,7 +1387,7 @@ describe('Import page', () => {
     const rows = ['食材1', '食材2', '食材3'].map((label, i) => {
       expect(screen.getByLabelText(label)).toHaveValue(i === 0 ? nut : '')
       const row = screen.getByText(label, { selector: 'strong' }).closest('summary')!
-      expect(row).toHaveTextContent(i === 0 ? '画像候補「ひとくちナッツ」を自動入力・要確認' : '画像候補「ひとくちナッツ」・要確認')
+      expect(row).toHaveTextContent(i === 0 ? '種族候補に共通する「ひとくちナッツ ×2」を自動入力・要確認' : '画像候補「ひとくちナッツ」・要確認')
       return row
     })
     expect(rows[0]).toHaveTextContent('見切れ')
@@ -2543,6 +2630,10 @@ describe('Import page', () => {
     })
     recognizeScreenshot.mockResolvedValueOnce(detailResult(extraction))
       .mockResolvedValueOnce(detailResult({ ...extraction, ribbon: { bonus: null, reason: 'header' } }))
+      .mockResolvedValueOnce(detailResult({ ...extraction, ribbon: {
+        bonus: null, reason: 'partial',
+        candidate: { edge: 'bottom', fraction: 0.5, hours: 2000, bonus: 8, distance: 0.05, gap: 0.13 },
+      } }))
     renderImport()
     const input = screen.getByLabelText('PNG / JPEG を選ぶ')
     await user.upload(input, new File(['test'], 'first.png', { type: 'image/png' }))
@@ -2569,6 +2660,14 @@ describe('Import page', () => {
     expect(await screen.findByText(/リボン欄を確認できませんでした/)).toBeInTheDocument()
     expect(screen.getByLabelText(label)).toHaveValue('')
     expect(screen.getByLabelText('種族')).toHaveValue('')
+    await user.upload(input, new File(['test'], 'third.png', { type: 'image/png' }))
+    const hint = await screen.findByText(/下側50%が部分一致/)
+    expect(hint).toHaveTextContent('候補は2,000時間（+8個）')
+    expect(hint).toHaveTextContent('距離 0.0500、次点との差 0.1300')
+    expect(screen.getByLabelText(label)).toHaveValue('')
+    expect(screen.getByLabelText('種族')).toHaveValue('')
+    await user.selectOptions(screen.getByLabelText(label), '1')
+    expect(screen.getByLabelText('種族')).toHaveValue('チルタリス')
   })
 
   it('breaks an inventory tie using locked slots without filling or saving a guessed level', async () => {

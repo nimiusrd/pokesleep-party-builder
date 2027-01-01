@@ -1,12 +1,14 @@
-import { ingredientDictionaryUrl } from './assets.ts'
+import { ingredientDictionaryUrl, ingredientPartialDictionaryUrl } from './assets.ts'
+import { INGREDIENTS } from './dictionaries.ts'
 import { loadLocalIngredientFeatures } from './featureStore.ts'
 import {
   DEFAULT_BACKGROUND,
   INGREDIENT_FEATURE_SIZE,
   INGREDIENT_MATCH_THRESHOLD,
+  canMatchPartialIngredient,
   matchIngredientFeature,
 } from './ingredientIcon.ts'
-import type { IngredientFeature, IngredientFeatureDictionary, IngredientSample } from './types.ts'
+import type { IngredientFeature, IngredientFeatureDictionary, IngredientPartialDictionary, IngredientSample } from './types.ts'
 
 const format: Omit<IngredientFeatureDictionary, 'ingredients'> = {
   version: 1,
@@ -22,10 +24,37 @@ function validVector(value: unknown, quantized: boolean) {
     value.some((v) => v > 0)
 }
 
+function validBands(bands: unknown, quantized: boolean) {
+  return Array.isArray(bands) && bands.length === 4 &&
+    bands.every((band) => band === null || validVector(band, quantized))
+}
+
 function validSample(sample: IngredientSample, quantized: boolean) {
   return ['locked', 'unlocked', 'unknown'].includes(sample?.state) && typeof sample.clipped === 'boolean' &&
-    validVector(sample.vector, quantized) && Array.isArray(sample.bands) && sample.bands.length === 4 &&
-    sample.bands.every((band) => band === null || validVector(band, quantized))
+    validVector(sample.vector, quantized) && validBands(sample.bands, quantized)
+}
+
+export function parseIngredientPartialDictionary(value: unknown): IngredientPartialDictionary {
+  const data = value as Record<string, unknown> | null
+  const samples = data?.samples as IngredientPartialDictionary | undefined
+  if (data?.version !== format.version || data.feature !== format.feature || data.binsPerChannel !== format.binsPerChannel ||
+      !Array.isArray(data.background) || data.background.length !== 3 ||
+      data.background.some((v, i) => v !== format.background[i]) || typeof data.source !== 'string' ||
+      data.bandOrder !== 'top to bottom, four equal horizontal strips' ||
+      data.encoding !== 'quantizeFeature: round(255 * L2-normalized component), null for unavailable band' ||
+      data.metric !== 'mean cosine over common non-null bands of matching state' || Object.keys(data).length !== 9 ||
+      !samples || typeof samples !== 'object' || Array.isArray(samples) || Object.keys(samples).length !== INGREDIENTS.length) {
+    throw new Error('食材の部分辞書の形式が不正です。')
+  }
+  for (const name of INGREDIENTS) {
+    const rows = samples[name]
+    if (!Array.isArray(rows) || rows.some((row) => !row || Object.keys(row).length !== 2 ||
+      (row.state !== 'locked' && row.state !== 'unlocked') || !validBands(row.bands, true) || !row.bands.some(Boolean)) ||
+      !['locked', 'unlocked'].every((state) => rows.some((row) => row.state === state && row.bands.every(Boolean)))) {
+      throw new Error('食材の部分辞書の見本が不正です。')
+    }
+  }
+  return samples
 }
 
 export function parseIngredientDictionary(value: unknown): IngredientFeatureDictionary {
@@ -84,15 +113,24 @@ export async function loadShippedDictionary(retry = false) {
   return parseIngredientDictionary(await response.json())
 }
 
+async function loadPartialDictionary(retry: boolean, signal?: AbortSignal) {
+  const response = await fetch(ingredientPartialDictionaryUrl(), { cache: retry ? 'reload' : 'default', signal })
+  if (!response.ok) throw new Error('食材の部分辞書を取得できませんでした。')
+  return parseIngredientPartialDictionary(await response.json())
+}
+
 // 再試行にも画像は不要。取得できた辞書だけでも照合を続ける。
 export async function suggestIngredients(
   features: Array<IngredientFeature | null>,
-  { retry = false, allowLocalFeatures = true }: { retry?: boolean; allowLocalFeatures?: boolean } = {},
+  { retry = false, allowLocalFeatures = true, signal }: { retry?: boolean; allowLocalFeatures?: boolean; signal?: AbortSignal } = {},
 ) {
-  const [shipped, local] = await Promise.allSettled([
+  const needsBands = features.some((feature) => feature && canMatchPartialIngredient(feature))
+  const [shipped, local, partial] = await Promise.allSettled([
     loadShippedDictionary(retry),
     allowLocalFeatures ? loadLocalIngredientFeatures() : {},
+    needsBands ? loadPartialDictionary(retry, signal) : undefined,
   ])
+  signal?.throwIfAborted()
   const errors: string[] = []
   if (shipped.status === 'rejected') {
     const error = shipped.reason
@@ -100,12 +138,14 @@ export async function suggestIngredients(
       : error instanceof Error ? `配信辞書の読み込み失敗（${error.message}）` : '配信辞書を取得できませんでした。')
   }
   if (local.status === 'rejected') errors.push('端末に保存した食材辞書を開けませんでした。')
+  if (partial.status === 'rejected') errors.push('見切れた食材の部分辞書を読み込めませんでした。')
   const dictionary = mergeIngredientDictionaries(
     shipped.status === 'fulfilled' ? shipped.value : { ...format, ingredients: {} },
     local.status === 'fulfilled' ? local.value : {},
   )
   return {
-    matches: features.map((feature) => feature && matchIngredientFeature(feature, dictionary)),
+    matches: features.map((feature) => feature && matchIngredientFeature(feature, dictionary,
+      partial.status === 'fulfilled' ? partial.value : undefined)),
     error: errors.join(' ') || null,
   }
 }

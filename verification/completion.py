@@ -84,6 +84,27 @@ def slot_checks(width):
                     z.If(unique, pair, z.And(n == name, c == count)))
     yield check("slot/no-ambiguous-fill", [*base, name == 0, count >= 0,
                 z.PbGe([(row, 1) for row in rows], 2)], z.And(n == 0, c == count))
+    yield from clipped_first_checks()
+
+
+def clipped_first_checks():
+    # With no usable image, compare a representative fixed pair to every other
+    # leader via the two agreement flags. A missing or variable slot blocks both.
+    name, count, food, amount = z.Ints("inputName inputCount firstFood firstCount")
+    first, fixed, same_food, same_count = z.Bools("initial allLeadersFixed sameFood sameCount")
+    compatible, trusted = z.Bools("compatibleSelection trustedCount")
+    domain = [name >= -1, count >= -1, food > 0, amount > 0]
+    consensus = z.And(first, fixed, same_food, same_count, compatible)
+    apply = z.And(consensus, name == 0, z.Or(count == 0, z.And(trusted, count == amount)))
+    filled = z.If(apply, food, name)
+    quantity = z.If(z.And(apply, count == 0), amount, count)
+    yield check("slot/clipped-common-pair", [*domain, consensus, name == 0,
+                z.Or(count == 0, z.And(trusted, count == amount))], z.And(filled == food, quantity == amount))
+    yield check("slot/clipped-no-consensus", [*domain, z.Not(consensus)],
+                z.And(filled == name, quantity == count))
+    yield check("slot/clipped-preserve", domain, z.And(z.Implies(name != 0, filled == name),
+                z.Implies(count != 0, quantity == count),
+                z.Implies(z.And(count != 0, z.Or(z.Not(trusted), count != amount)), filled == name)))
 
 
 def accepted_image(score, runner, has_count, excluded, clipped, unlocked, support, compatible, narrowed, *, later):
@@ -91,8 +112,8 @@ def accepted_image(score, runner, has_count, excluded, clipped, unlocked, suppor
     admitted = z.And(has_count, score > 0, z.Not(excluded), single)
     strong = z.If(later, z.And(score >= z.RealVal("0.94"), score - runner >= z.RealVal("0.015")),
                   score >= z.RealVal("0.985"))
-    normal = z.And(z.Not(clipped), unlocked, strong, support, compatible)
-    return z.And(admitted, z.Or(normal, z.And(z.Or(clipped, later), narrowed)))
+    normal = z.And(unlocked, strong, support, compatible)
+    return z.And(z.Not(clipped), admitted, z.Or(normal, z.And(later, narrowed)))
 
 
 def image_checks():
@@ -111,7 +132,7 @@ def image_checks():
     narrowed = z.If(explicit, z.And(selected, selected_unique), z.And(independent, unique))
     current = z.If(selected, selected_ok, z.And(tied, compatible))
     current_unique = z.If(selected, selected_unique, z.And(tied, tied_unique))
-    by_count = z.And(narrowed, z.Or(current_unique, z.And(clipped, z.Not(selected))))
+    by_count = z.And(narrowed, current_unique)
     fill = accepted_image(score, runner, has_count, excluded, clipped, unlocked, support, current, by_count, later=later)
     yield check("image/original-first", [*domain, fill],
                 z.And(has_count, z.Not(excluded), single, support, z.Implies(explicit, selected)))
@@ -123,8 +144,7 @@ def image_checks():
                 strong_later, support, current, z.Not(current_unique)], fill)
     yield check("image/allow-later-unanimous", [*domain, admitted, later, z.Not(clipped),
                 z.Not(explicit), independent, unique, current_unique], fill)
-    yield check("image/clipped", [*domain, fill, clipped],
-                z.And(z.Implies(selected, selected_unique), z.Implies(z.Not(explicit), z.And(independent, unique))))
+    yield check("image/hold-clipped", [*domain, clipped], z.Not(fill))
     yield check("image/no-self-approval", [*domain, z.Not(explicit), z.Not(independent)], z.Not(fill))
-    yield check("image/allow-clipped-unanimous", [*domain, admitted, clipped, z.Not(explicit),
-                z.Not(selected), independent, unique], fill)
+    yield check("image/hold-clipped-unanimous", [*domain, admitted, clipped, later, unlocked,
+                strong_later, independent, unique, current_unique], z.Not(fill))

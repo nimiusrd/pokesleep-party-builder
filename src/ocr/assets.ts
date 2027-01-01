@@ -23,12 +23,20 @@ export function ingredientDictionaryUrl(): string {
   return resolvePublicAsset('ocr/ingredient-features.json')
 }
 
+export function ingredientPartialDictionaryUrl(): string {
+  return resolvePublicAsset('ocr/ingredient-partial-features.json')
+}
+
 export function berryDictionaryUrl(): string {
   return resolvePublicAsset('ocr/berry-features.json')
 }
 
 export function ribbonDictionaryUrl(): string {
   return resolvePublicAsset('ocr/ribbon-features.json')
+}
+
+export function ribbonPartialDictionaryUrl(): string {
+  return resolvePublicAsset('ocr/ribbon-partial-features.json')
 }
 
 export function ocrNoticeUrl(): string {

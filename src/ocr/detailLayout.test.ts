@@ -157,12 +157,14 @@ describe('relative layout of detail screens', () => {
     expect(extractDetail(boxes, size).ingredients[missing].count.value).toBeNull()
   })
 
-  it('keeps locked and partially visible crops but skips those behind the header', () => {
+  it('keeps the location of a clipped first slot even when a header or screen edge hides most of it', () => {
     const shifted = quantities.map((b) => ({ ...b, y: b.y - 140 }))
     const crops = planIngredientCrops(size, shifted, [...header, box('Lv.30', 790, 236, 100)])
-    expect(crops.map((c) => c?.slotIndex ?? null)).toEqual([null, 1, 2])
+    expect(crops.map((c) => c?.slotIndex ?? null)).toEqual([0, 1, 2])
+    expect(crops[0]!.headerLimit).toBeGreaterThan(crops[0]!.y + crops[0]!.size)
     expect(crops[1]?.state).toBe('locked')
-    expect(planIngredientCrops(size, shifted.map((b) => ({ ...b, y: b.y - 280 })))).toEqual([null, null, null])
+    const edge = planIngredientCrops(size, shifted.map((b) => ({ ...b, y: b.y - 280 })))
+    expect(edge.map((c) => c?.slotIndex ?? null)).toEqual([0, null, null])
     expect(findIngredientQuantityBoxes([quantities[0]], size)).toEqual([null, null, null])
   })
 

@@ -68,13 +68,13 @@ describe('service worker template', () => {
     expect(Object.keys((await result.json()).berries)).toHaveLength(18)
   })
 
-  it('keeps a previous empty dictionary out of the new shell and refreshes the current copy on explicit retry', async () => {
-    const path = '/pokesleep-party-builder/ocr/ingredient-features.json'
+  it.each(['ingredient', 'ingredient-partial', 'ribbon-partial'])('caches %s in the current shell and refreshes it on retry', async (name) => {
+    const path = `/pokesleep-party-builder/ocr/${name}-features.json`
     const origin = 'https://example.test'
     const source = (await readFile(resolve('src/pwa/sw.template.js'), 'utf8'))
       .replaceAll('__SHELL_CACHE__', 'pokesleep-shell-new')
       .replaceAll('__SCOPE_PATH__', '/pokesleep-party-builder/')
-      .replaceAll('__SHELL_URLS__', JSON.stringify([path]))
+      .replaceAll('__SHELL_URLS__', JSON.stringify(name === 'ingredient' ? [path] : []))
       .replaceAll('__OCR_URLS__', '[]')
     const empty = Response.json({ ingredients: {} })
     const fresh = Response.json({ ingredients: { sample: [[1]] } })
@@ -103,7 +103,9 @@ describe('service worker template', () => {
       return Object.keys((await response.json()).ingredients)
     }
     expect(await read('default')).toEqual(['sample'])
+    expect(current).toBeDefined()
     current = empty
+    expect(await read('default')).toEqual([])
     expect(await read('reload')).toEqual(['sample'])
     expect(await read('default')).toEqual(['sample'])
   })

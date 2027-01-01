@@ -16,6 +16,23 @@ function reviewRanking(candidates: IngredientCandidate[], supported: (name: stri
 const LATER_SLOT_PREFILL_THRESHOLD = 0.94
 const LATER_SLOT_MIN_MARGIN = 0.015
 
+export function topClipRatio({ topClip }: IngredientRanking) {
+  if (!topClip) return null
+  const { height, hiddenRows } = topClip
+  if (!Number.isInteger(height) || height <= 0 || !Number.isInteger(hiddenRows) ||
+      hiddenRows < 0 || hiddenRows > height) return null
+  return hiddenRows / height
+}
+
+// #133 の独立評価用。通常枠と異なり、次点なし・欠損率不明は通さない。
+function passesClippedTrial(image: IngredientRanking) {
+  const [first, second] = image.candidates
+  const loss = topClipRatio(image)
+  return !image.firstExcluded && image.state === 'unlocked' && !image.outsideFrame &&
+    loss !== null && loss > 0 && loss <= 0.75 && !!second && first.name !== second.name &&
+    first.score >= 0.94 && image.margin !== null && image.margin + Number.EPSILON >= 0.015
+}
+
 // 自枠の画像もニックネームも使わずに先頭に残る種族・すがたをすべて比較する。
 // 個数は画像照合の結果から独立した観測。種族から補った値は evidence に含めない。
 function independentSpecies(evidence: SpeciesEvidence, index: number) {
@@ -29,6 +46,21 @@ function independentSpecies(evidence: SpeciesEvidence, index: number) {
   return leaders.map(({ entry }) => entry)
 }
 
+// 見切れた初期枠は画像候補と切り離して補う。表示件数で絞る前の首位全件で
+// 固定の食材と個数が一致し、選択中のすがたや観測個数にも矛盾しないこと。
+export function inferClippedFirstIngredient(evidence: SpeciesEvidence, selected: Species | undefined, explicit: boolean) {
+  if (explicit && !selected) return null
+  const leaders = independentSpecies(evidence, 0)
+  const pair = leaders[0]?.slots[0].known[0]
+  const count = evidence.ingredients[0]?.count
+  if (!pair || (count != null && count !== pair.count)) return null
+  function agrees(entry: Species) {
+    const { customizable, known } = entry.slots[0]
+    return !customizable && known.length === 1 && known[0].name === pair.name && known[0].count === pair.count
+  }
+  return leaders.every(agrees) && (!selected || agrees(selected)) ? pair : null
+}
+
 export function reviewIngredient(
   image: IngredientRanking,
   index: number,
@@ -39,36 +71,43 @@ export function reviewIngredient(
 ) {
   const { candidates } = image
   const count = evidence.ingredients[index]?.count
-  if (count == null || !candidates.length) {
-    return { ...reviewRanking(candidates, () => false), automatic: [], alternatives: [] }
+  if (count == null || !candidates.length || (image.clipped && !passesClippedTrial(image))) {
+    return { ...reviewRanking(candidates, () => false), automatic: [], alternatives: [], trialCandidate: null }
   }
   const species = explicit ? (selected ? [selected] : []) : independentSpecies(evidence, index)
   const matchingNames = (entry: Species) => {
     const slot = entry.slots[index]
     return slot.customizable ? [] : slot.known.filter((item) => item.count === count).map((item) => item.name)
   }
-  // 全候補が支持する食材を先にし、矛盾する画像候補も手で選べるように残す。
   const matches = species.map(matchingNames)
+  const selectedNames = selected && matchingNames(selected)
+  const { name: first, score } = candidates[0]
+  if (image.clipped) {
+    // 他枠や種族で画像順位を変えない。試験条件を通っても入力・保存には渡さない。
+    const unique = (names: string[]) => names.length === 1 && names[0] === first
+    const eligible = matches.length > 0 && matches.every(unique) &&
+      (!selectedNames || unique(selectedNames))
+    return { ...reviewRanking(candidates, () => false), automatic: [], alternatives: [], trialCandidate: eligible ? first : null }
+  }
+  // 全候補が支持する食材を先にし、矛盾する画像候補も手で選べるように残す。
   const supported = (name: string) => matches.length > 0 && matches.every((names) => names.includes(name))
   const ordered = [...candidates].sort((a, b) => Number(supported(b.name)) - Number(supported(a.name)))
-  const selectedNames = selected && matchingNames(selected)
   const currentMatches = selectedNames ? [selectedNames] : leaders.map(matchingNames)
   // 除外や並べ替えで繰り上がった候補、同率首位は使わない。
-  const { name: first, score } = candidates[0]
   const single = !image.firstExcluded && hasSingleIngredientLeader(image.margin)
   // 元の画像順位で比較する。次点がなければ競合する画像候補はない。
   const laterImage = score >= LATER_SLOT_PREFILL_THRESHOLD &&
     (image.margin === null || image.margin >= LATER_SLOT_MIN_MARGIN)
-  const canUseImage = !image.clipped && image.state === 'unlocked' &&
+  const canUseImage = image.state === 'unlocked' &&
     (index === 0 ? image.accepted : laterImage)
-  // 画像で同じ個数の食材を区別できないときも、見切れ枠とLv.30・60枠は個数で一意に絞れれば補う。
+  // 画像で同じ個数の食材を区別できないときも、Lv.30・60枠は個数で一意に絞れれば補う。
   const agrees = (names: string[]) => names.includes(first) && (canUseImage || names.length === 1)
   const compatible = selectedNames ? agrees(selectedNames)
-    : image.clipped || (leaders.length > 1 && currentMatches.every(agrees))
-  const automatic = single && (canUseImage || image.clipped || index > 0) &&
+    : leaders.length > 1 && currentMatches.every(agrees)
+  const automatic = single && (canUseImage || index > 0) &&
     compatible && matches.length > 0 && matches.every(agrees)
   // 画像の順位表にない食材も含める。種族が同率なら首位全件で成立し得る名前を重複なく数える。
-  const alternatives = automatic && !image.clipped
+  const alternatives = automatic
     ? [...new Set(currentMatches.flat())].filter((name) => name !== first) : []
-  return { ...reviewRanking(ordered, supported), automatic: automatic ? [first] : [], alternatives }
+  return { ...reviewRanking(ordered, supported), automatic: automatic ? [first] : [], alternatives, trialCandidate: null }
 }

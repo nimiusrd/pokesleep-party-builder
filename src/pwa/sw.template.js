@@ -343,13 +343,14 @@ self.addEventListener('fetch', (event) => {
 
   event.respondWith(
     (async () => {
-      const reloadDictionary = path === 'ocr/ingredient-features.json' && request.cache === 'reload'
+      const partial = path === 'ocr/ingredient-partial-features.json' || path === 'ocr/ribbon-partial-features.json'
+      const reloadDictionary = (partial || path === 'ocr/ingredient-features.json') && request.cache === 'reload'
       const cached = !reloadDictionary && await matchFromCache(SHELL_CACHE, request)
       if (cached) {
         return cached
       }
       const response = await fetch(request)
-      if (SHELL_URLS.includes(url.pathname) || SHELL_URLS.includes(request.url)) {
+      if (partial || SHELL_URLS.includes(url.pathname) || SHELL_URLS.includes(request.url)) {
         await putIfOk(SHELL_CACHE, request, response)
       }
       return response
