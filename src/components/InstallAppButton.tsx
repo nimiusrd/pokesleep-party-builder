@@ -17,9 +17,9 @@ function installInstructions() {
   if (/iPhone|iPad|iPod/.test(userAgent) || (/Macintosh/.test(userAgent) && maxTouchPoints > 1)) {
     return (
       <>
-        <p>Safariでこのページを開き、「共有」→「ホーム画面に追加」を選びます。</p>
-        <p>「ウェブアプリとして開く」があればオンにして、「追加」をタップします。</p>
-        <p>手持ちと編成はSafariと別に保存されます。引き継ぐには「バックアップ」でJSONを書き出し、追加したアプリで復元してください。</p>
+        <p>iOS・iPadOS 16.4以降では、Safariのほか、Chrome、Edge、Firefoxからも追加できます。16.3以前はSafariをお使いください。</p>
+        <p>ブラウザの「共有」→「ホーム画面に追加」を選びます。「ウェブアプリとして開く」があればオンにして「追加」をタップします。</p>
+        <p>ブラウザとアプリでは保存先が異なります。手持ちと編成を引き継ぐには、元のブラウザの「バックアップ」でJSONを書き出し、アプリで復元してください。</p>
       </>
     )
   }

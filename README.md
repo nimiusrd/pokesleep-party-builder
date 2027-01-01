@@ -85,7 +85,9 @@ Service Worker が保存するのは配信資産だけです。入力画像、�
 
 右上の保存状態を開いて「ホーム画面に追加」を押すと、ブラウザのインストール確認画面が開きます。直接開けない場合は、端末に合わせて追加手順を表示します。ホーム画面からアプリとして起動したときは、このボタンを表示しません。
 
-iPhone・iPad では [Safari の「共有」から「ホーム画面に追加」](https://support.apple.com/ja-jp/guide/iphone/iphea86e5236/ios)を選びます。Safari とホーム画面から開いたアプリでは[保存先が分かれます](https://web.dev/learn/pwa/detection#ios_and_ipados_storage_isolation)。手持ちと編成を引き継ぐときは、Safari の「バックアップ」から JSON を書き出し、ホーム画面から開いたアプリで復元してください。どの端末でもサイトデータを消すと保存データも消えるので、バックアップを保管してください。
+[iOS・iPadOS 16.4 以降](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/)では、[Safari](https://support.apple.com/ja-jp/guide/iphone/iphea86e5236/ios) のほか、[Chrome](https://support.google.com/chrome/answer/9658361?co=GENIE.Platform%3DiOS&hl=ja)、Edge、Firefox からも追加できます。16.3 以前は Safari をお使いください。ブラウザの「共有」→「ホーム画面に追加」を選び、「ウェブアプリとして開く」があればオンにして「追加」をタップします。
+
+iPhone・iPad ではブラウザとホーム画面から開いたアプリで[保存先が分かれます](https://web.dev/learn/pwa/detection#ios_and_ipados_storage_isolation)。手持ちと編成を引き継ぐときは、元のブラウザの「バックアップ」から JSON を書き出し、ホーム画面から開いたアプリで復元してください。どの端末でもサイトデータを消すと保存データも消えるので、バックアップを保管してください。
 
 ### 確認した環境
 
@@ -94,8 +96,7 @@ iPhone・iPad では [Safari の「共有」から「ホーム画面に追加」
 
 ### 未検証の環境
 
-- iPhone Safari のホーム画面追加と、そこからの起動
-- iPhone Safari でのオフライン利用
+- iPhone・iPad 実機での各ブラウザからのホーム画面追加、アプリの起動、オフライン利用
 - 実機での保存容量不足
 - Chromium 以外のデスクトップブラウザ
 
