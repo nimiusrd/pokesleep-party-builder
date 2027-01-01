@@ -63,19 +63,29 @@ describe('スキル役のきのみの数Sと最大所持数アップ', () => {
 
   it.each([
     ['りゅうせいぐん(きのみバースト)', 2],
+    ['つきのひかり(げんきチャージS)', 2],
+    ['サイコブレイク(きのみゾーン)', 1.5],
     ['たくわえる(エナジーチャージS)', 1.5],
     ['エナジーチャージS(ゆめのかけら)', 1.5],
     ['エナジーチャージM', 1.5],
     ['おてつだいサポートS', 1],
     ['おてつだいサポートM', 1],
     ['おてつだいブースト(でんき)', 1],
+    ['おてつだいカバーS', 1],
+    ['ゆびをふる', 1],
+    ['マイナス(料理パワーアップS)', 0.5],
+    ['料理チャンスS', 0.5],
+    ['ビルドアップ(料理アシストS)', 0.5],
+    ['マジカルフレイム(料理アドバンスS)', 0.5],
     ['きのみジュース(げんきオールS)', 0],
-    ['マイナス(料理パワーアップS)', 0],
-    ['料理チャンスS', 0],
+    ['げんきエールS', 0],
+    ['ほっぺすりすり(げんきエールS)', 0],
+    ['いやしのはどう(げんきエールS)', 0],
     ['プラス(食材ゲットS)', 0],
+    ['食材セレクトS', 0],
+    ['きょううん(食材セレクトS)', 0],
     ['はどうだん(ゆめのかけらゲットS)', 0],
-    ['料理アシストS', 2],
-    ['げんきエールS', 2],
+    ['スキルコピー', 2],
     [null, 2],
   ] as const)('メインスキル %s の配点を確率小計から除外する', (mainSkill, base) => {
     const candidate = individual([berry, skillM, skillS, bonus, sleep], {
@@ -96,7 +106,27 @@ describe('スキル役のきのみの数Sと最大所持数アップ', () => {
     })
     const recorded = rankIndividual(mew, settings({ rankRole: 'skill' }))
     expect(recorded.mainSkill).toMatchObject({ classified: '料理チャンスS', source: 'individual' })
-    expect(recorded.results.complete.score).toBe(100)
+    expect(recorded.results.complete.score).toBe(105)
+  })
+
+  it('ヘラクロスはきのみの数Sと所持数Sが各0.5点でAに届く', () => {
+    const candidate = individual([skillM, berry, inventoryS, sleep, 'スキルレベルアップM'], { species: 'ヘラクロス' })
+    const ranked = rankIndividual(candidate, settings())
+    for (const result of Object.values(ranked.results)) {
+      expect(result.slots.map(slot => slot.score)).toEqual([50, 5, 5, 0, 0])
+      expect(result).toMatchObject({ rank: 'A', score: 60, chance: 50 })
+    }
+  })
+
+  it('ムウマージの実用はLv.80のきのみの数Sと所持数Mに30%を掛け、13.05点でSSSになる', () => {
+    const candidate = individual([skillM, bonus, inventoryM, skillS, berry], {
+      species: 'ムウマージ', level: 50, nature: 'なまいき',
+    })
+    const { practical, complete } = rankIndividual(candidate, settings()).results
+    expect(practical.slots[2]).toMatchObject({ base: 1, weight: 3, score: 3 })
+    expect(practical.slots[4]).toMatchObject({ base: 0.5, weight: 3, score: 1.5 })
+    expect(practical).toMatchObject({ rank: 'SSS', score: 130.5, chance: 96 })
+    expect(complete).toMatchObject({ rank: 'SSS', score: 145, chance: 100 })
   })
 
   it('進化先のメインスキルと基準所持数を取込プレビューでも使う', () => {
@@ -129,7 +159,8 @@ describe('スキル役のきのみの数Sと最大所持数アップ', () => {
         const { complete } = rankEvaluated(input, settings()).results
         const base = other === berry ? withBerry[index] : withoutBerry
         expect(complete.slots[4].base).toBe(base)
-        expect(complete).toMatchObject({ score: 90 + 10 * base, rank: base === 1 ? 'SS' : 'S', chance: 70 })
+        const score = 90 + (other === berry ? 5 : 0) + 10 * base
+        expect(complete).toMatchObject({ score, rank: score >= 100 ? 'SS' : 'S', chance: 70 })
       }
     }
   })

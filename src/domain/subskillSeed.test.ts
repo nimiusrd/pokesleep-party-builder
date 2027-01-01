@@ -305,12 +305,15 @@ describe('重複判定と必要個数', () => {
 })
 
 describe('評価の前提と保留', () => {
-  it('きのみの数Sがあるデデンネは所持数SからMへの強化で完成がSSに届く', () => {
-    const individual = sample('デデンネ', 25, [inventory, berry, 'スキル確率アップM', trigger, 'おてつだいスピードM'])
+  it.each([
+    ['リーフィア', 'S', 95, 100],
+    ['デデンネ', 'SS', 100, 105],
+  ] as const)('%sの所持数SからMへの強化はきのみの数Sの配点を保ち、完成に0.5点を加える', (species, rank, before, after) => {
+    const individual = sample(species, 25, [inventory, berry, 'スキル確率アップM', trigger, 'おてつだいスピードM'])
     const [period] = simulate(individual, 'complete').periods
-    expect(period.before.complete).toMatchObject({ rank: 'S', score: 95, chance: 70 })
+    expect(period.before.complete).toMatchObject({ rank, score: before, chance: 70 })
     expect(period.best).toMatchObject({
-      from: inventory, after: { complete: { rank: 'SS', score: 100, chance: 70 } },
+      from: inventory, after: { complete: { rank: 'SS', score: after, chance: 70 } },
     })
   })
 
