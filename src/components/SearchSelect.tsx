@@ -10,6 +10,8 @@ type Props = {
   disabled?: boolean
   numeric?: boolean
   emptyLabel?: string
+  placeholder?: string
+  wrapValue?: boolean
   clearable?: boolean
 }
 
@@ -30,7 +32,8 @@ function filterOptions(options: readonly string[], query: string, label: (value:
 }
 
 export function SearchSelect({
-  label, ariaLabel = label, value, options, getLabel, onChange, disabled, numeric, emptyLabel, clearable = true,
+  label, ariaLabel = label, value, options, getLabel, onChange, disabled, numeric, emptyLabel,
+  placeholder, wrapValue, clearable = true,
 }: Props) {
   const id = useId()
   const listId = id + '-list'
@@ -114,7 +117,7 @@ export function SearchSelect({
           autoComplete="off"
           spellCheck={false}
           inputMode={numeric ? 'numeric' : 'text'}
-          placeholder={emptyLabel ?? (numeric ? '選択' : '検索して選択')}
+          placeholder={emptyLabel ?? placeholder ?? (numeric ? '選択' : '検索して選択')}
           disabled={disabled}
           value={menu?.query ?? (value ? optionText(value) : '')}
           onFocus={(event) => event.currentTarget.select()}
@@ -133,6 +136,9 @@ export function SearchSelect({
           onKeyDown={handleKeyDown}
           onBlur={() => setMenu(null)}
         />
+        {wrapValue && value && menu?.query == null && (
+          <span aria-hidden="true" className="search-value">{optionText(value)}</span>
+        )}
         {open && (
           <div
             ref={list}

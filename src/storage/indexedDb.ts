@@ -28,41 +28,39 @@ export function transactionDone(transaction: IDBTransaction): Promise<void> {
   })
 }
 
+export function connectDatabase(factory: IDBFactory): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const request = factory.open(DB_NAME, DB_VERSION)
+    request.onupgradeneeded = (event) => {
+      try {
+        migrateDatabase(request.result, event.oldVersion, request.transaction)
+      } catch (error) {
+        request.transaction?.abort()
+        reject(toStorageError(error, 'スキーマの更新に失敗しました。'))
+      }
+    }
+    request.onsuccess = () => resolve(request.result)
+    request.onerror = () => reject(toStorageError(request.error, '保存領域を開けませんでした。'))
+  })
+}
+
 export function openAppDatabase(): Promise<IDBDatabase> {
   if (!dbPromise) {
-    dbPromise = new Promise((resolve, reject) => {
-      const request = indexedDB.open(DB_NAME, DB_VERSION)
-
-      request.onupgradeneeded = (event) => {
-        try {
-          migrateDatabase(request.result, event.oldVersion, request.transaction)
-        } catch (error) {
-          request.transaction?.abort()
-          reject(toStorageError(error, 'スキーマの更新に失敗しました。'))
-        }
-      }
-
-      request.onsuccess = () => {
-        const db = request.result
-        db.onversionchange = () => {
-          db.close()
-          dbPromise = null
-        }
-        resolve(db)
-      }
-
-      request.onerror = () => {
+    dbPromise = connectDatabase(indexedDB).then((db) => {
+      db.onversionchange = () => {
+        db.close()
         dbPromise = null
-        reject(toStorageError(request.error, '保存領域を開けませんでした。'))
       }
+      return db
+    }).catch((error) => {
+      dbPromise = null
+      throw error
     })
   }
-
   return dbPromise
 }
 
-export async function readSchemaVersion(): Promise<number> {
-  const db = await openAppDatabase()
+export async function readSchemaVersion(db: IDBDatabase): Promise<number> {
   const transaction = db.transaction(META_STORE, 'readonly')
   const meta = (await requestToPromise(
     transaction.objectStore(META_STORE).get(SCHEMA_META_KEY),

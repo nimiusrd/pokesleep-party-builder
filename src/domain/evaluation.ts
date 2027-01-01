@@ -428,7 +428,7 @@ export function evaluatedAsIndividual(
   }
 }
 
-export function formatAssumedState(evaluated: EvaluatedIndividual): string {
+export function formatAssumedState(evaluated: EvaluatedIndividual, format: 'full' | 'compact' = 'full'): string {
   const species =
     evaluated.assumedSpecies || evaluated.assumedForm
       ? displaySpecies({
@@ -438,6 +438,7 @@ export function formatAssumedState(evaluated: EvaluatedIndividual): string {
       : '種族未入力'
   const level = evaluated.assumedLevel == null ? 'Lv未入力' : `Lv${evaluated.assumedLevel}`
   const modeLabel = evaluated.mode === 'trained' ? '育成後' : '現在'
+  if (format === 'compact') return `${modeLabel} ${species} ${level}`
   return `${modeLabel}の仮定: ${species} / ${level}`
 }
 

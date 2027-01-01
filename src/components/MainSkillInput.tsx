@@ -15,6 +15,7 @@ export function MainSkillInput({ species, form, value, onChange }: Props) {
     <div>
       <SearchSelect
         label="メインスキル"
+        wrapValue
         options={mew ? MEW_OPTIONS : MAIN_SKILL_OPTIONS}
         value={value}
         onChange={onChange}

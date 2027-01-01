@@ -23,29 +23,38 @@ describe('App navigation', () => {
     expect(screen.queryByText(/公式とは関係ありません/)).not.toBeInTheDocument()
   })
 
-  it('moves between the five Japanese screens', async () => {
+  it('keeps import and manual entry together under the roster and only shows roster and party in the main navigation', async () => {
     const user = userEvent.setup()
     renderApp('/roster')
 
-    await user.click(screen.getByRole('link', { name: '評価' }))
-    expect(screen.getByRole('heading', { name: '評価' })).toBeInTheDocument()
+    await user.click(await screen.findByRole('button', { name: '評価設定' }))
     expect(screen.getByRole('radio', { name: '育成後' })).toBeChecked()
 
     await user.click(screen.getByRole('link', { name: '編成' }))
     expect(screen.getByRole('heading', { name: '編成' })).toBeInTheDocument()
     expect(await screen.findByText('保存された編成はまだありません。')).toBeInTheDocument()
 
-    await user.click(screen.getByRole('link', { name: '取り込み' }))
-    expect(screen.getByRole('heading', { name: '取り込み' })).toBeInTheDocument()
+    const nav = within(screen.getByRole('navigation', { name: '主要画面' }))
+    expect(nav.getAllByRole('link')).toHaveLength(2)
+    expect(nav.queryByRole('link', { name: 'バックアップ' })).not.toBeInTheDocument()
+    expect(nav.queryByRole('link', { name: '評価' })).not.toBeInTheDocument()
+    expect(nav.queryByRole('link', { name: '取り込み' })).not.toBeInTheDocument()
+    await user.click(nav.getByRole('link', { name: '手持ち' }))
+    await user.click(await screen.findByRole('button', { name: '個体を追加' }))
+    expect(nav.getByRole('link', { name: '手持ち' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('heading', { name: '個体を追加' })).toBeInTheDocument()
+    expect(screen.getByLabelText('ニックネーム')).toBeEnabled()
     expect(screen.getByLabelText('PNG / JPEG を選ぶ')).toBeInTheDocument()
     expect(screen.getByText(/個体詳細のスクリーンショット/)).toBeInTheDocument()
     expect(screen.queryByRole('radio')).not.toBeInTheDocument()
 
-    await user.click(
-      within(screen.getByRole('navigation', { name: '主要画面' })).getByRole('link', {
-        name: 'バックアップ',
-      }),
-    )
+    const header = within(screen.getByRole('banner'))
+    const backup = header.getByRole('link', { name: 'バックアップ' })
+    expect(backup).not.toBeVisible()
+    await user.click(header.getByTitle('保存状態・バックアップ'))
+    expect(backup).toBeVisible()
+    await user.click(backup)
+    expect(backup).not.toBeVisible()
     expect(screen.getByRole('heading', { name: 'バックアップ' })).toBeInTheDocument()
 
     await user.click(screen.getByRole('link', { name: '手持ち' }))

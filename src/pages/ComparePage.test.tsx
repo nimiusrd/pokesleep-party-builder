@@ -171,7 +171,7 @@ describe('Compare page', () => {
       </MemoryRouter>,
     )
 
-    expect(await screen.findByText('ひだり（詳細）')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'ひだりの評価の詳細' })).toHaveAttribute('aria-expanded', 'true')
     const singleRank = await screen.findByRole('region', { name: 'ひだりの役割ランク' })
     const rankText = within(singleRank).getByText(/ランク:/).textContent
 
@@ -212,10 +212,10 @@ describe('Compare page', () => {
       </MemoryRouter>,
     )
 
-    expect(await screen.findByText('ブイ（詳細）')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'ブイの評価の詳細' })).toHaveAttribute('aria-expanded', 'true')
     await user.selectOptions(screen.getByLabelText('ブイの仮定する姿'), '0134')
     expect(
-      await screen.findByText('育成後の仮定: シャワーズ / Lv60', { selector: '.status' }),
+      await screen.findByText('育成後 シャワーズ Lv60', { selector: '.status' }),
     ).toBeInTheDocument()
     const singleRank = await screen.findByRole('region', { name: 'ブイの役割ランク' })
     const rankText = within(singleRank).getByText(/ランク:/).textContent

@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { Icon } from './Icon.tsx'
 import {
   applyWaitingWorker,
   registerAppServiceWorker,
@@ -55,6 +56,32 @@ function statusMessage(
       : 'オフラインで使える準備ができています。読み取り資産は初回起動では取得しません。'
   }
   return 'オンラインで開くと、オフライン用の準備を始めます。'
+}
+
+export function StorageMenu({ summary, children, autoOpen = false }: {
+  summary: ReactNode
+  children: ReactNode
+  autoOpen?: boolean
+}) {
+  const menu = useRef<HTMLDetailsElement>(null)
+  return (
+    <details className="offline-status" ref={menu} open={autoOpen}>
+      <summary title="保存状態・バックアップ">
+        {summary}
+        <Icon name="down" size={15} />
+      </summary>
+      <aside aria-live="polite">
+        {children}
+        <Link
+          className="secondary-button backup-link"
+          to="/backup"
+          onClick={() => { if (menu.current) menu.current.open = false }}
+        >
+          <Icon name="backup" size={17} />バックアップ
+        </Link>
+      </aside>
+    </details>
+  )
 }
 
 export function OfflineStatus() {
@@ -164,8 +191,17 @@ export function OfflineStatus() {
     applyWaitingWorker(worker)
   }
 
+  const warning = registrationError || readiness.error || readiness.quotaExceeded || ocrMessage
+  const notice = waitingWorker || updatedElsewhere ? '更新あり'
+    : warning ? '保存状態を確認'
+      : !readiness.online ? 'オフライン'
+        : readiness.shellReady ? 'オフライン対応済み' : '端末内保存'
+
   return (
-    <aside className="offline-status" aria-live="polite">
+    <StorageMenu
+      autoOpen={!!(warning || waitingWorker || updatedElsewhere)}
+      summary={<><Icon name="lock" size={16} /><span aria-live="polite">{notice}</span></>}
+    >
       <p>{statusMessage(readiness, registrationError, checking)}</p>
       {readiness.error ? <p className="status-error">{readiness.error}</p> : null}
       {ocrMessage ? <p className="status-error">{ocrMessage}</p> : null}
@@ -174,9 +210,6 @@ export function OfflineStatus() {
       ) : null}
       <p className="hint">
         キャッシュするのは配信資産だけです。入力画像、読み取り結果、バックアップは含めません。
-        大事な手持ちと編成は
-        <Link to="/backup">バックアップ</Link>
-        から JSON で書き出してください。
       </p>
       <div className="offline-status-actions">
         {canPrepareOcrAssets(readiness) ? (
@@ -206,6 +239,6 @@ export function OfflineStatus() {
           </button>
         ) : null}
       </div>
-    </aside>
+    </StorageMenu>
   )
 }
