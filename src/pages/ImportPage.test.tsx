@@ -95,6 +95,15 @@ function regularWooperExtraction() {
   return detail
 }
 
+function conflictingWooperExtraction() {
+  const detail = regularWooperExtraction()
+  detail.ingredients[0].image = ranked('リラックスカカオ')
+  for (const slot of detail.ingredients.slice(1)) {
+    slot.count = { raw: null, value: null, status: 'unread', score: null }
+  }
+  return detail
+}
+
 function detailResult(
   detail: DetailExtraction = detailExtraction(),
   features: RecognitionOutput['features'] = [
@@ -652,6 +661,66 @@ describe('Import page', () => {
     expect(screen.getByLabelText('きのみの表示個数')).toHaveValue('1')
     expect(screen.getByText('推定 ×')).toBeVisible()
     expect(screen.getByText(/きのみの個数の読取原文.*×2/)).toBeInTheDocument()
+  })
+
+  it('shows both conflicting forms and recomputes on type and initial food corrections', async () => {
+    const user = userEvent.setup()
+    recognizeScreenshot.mockResolvedValue(detailResult(conflictingWooperExtraction()))
+    renderImport()
+    await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), new File(['test'], 'detail.png', { type: 'image/png' }))
+    const warning = /タイプ「みず」と初期食材「リラックスカカオ」.*自動入力を保留/
+    expect(await screen.findByText(warning)).toBeVisible()
+    const species = screen.getByLabelText('種族')
+    expect(species).toHaveValue('')
+    expect(screen.queryByLabelText('フォルム')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('食材1')).toHaveValue('')
+    await user.click(screen.getByRole('link', { name: '種族の候補を確認' }))
+    expect(screen.getByRole('button', { name: 'ウパー（パルデア）を選択' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'ウパー（通常）を選択' })).toBeVisible()
+    expect(screen.getByText('タイプ どく 初期食材 リラックスカカオ')).toBeVisible()
+    expect(screen.getByText('タイプ みず 初期食材 あじわいキノコ')).toBeVisible()
+
+    await user.click(screen.getByText('基本情報を編集'))
+    await user.type(screen.getByLabelText('タイプ'), 'どく{Enter}')
+    expect(screen.queryByText(warning)).not.toBeInTheDocument()
+    expect(screen.getByLabelText('フォルム')).toHaveValue('パルデア')
+    await user.click(screen.getByRole('button', { name: 'タイプの推定に戻す' }))
+    expect(species).toHaveValue('')
+    expect(screen.getByText(warning)).toBeVisible()
+    await user.type(screen.getByLabelText('食材1'), 'あじわいキノコ{Enter}')
+    expect(species).toHaveValue('ウパー')
+    expect(screen.getByLabelText('フォルム')).toHaveValue('')
+    expect(screen.queryByText(warning)).not.toBeInTheDocument()
+  })
+
+  it('respects a link, a manual choice and an explicit hold across conflicting evidence', async () => {
+    const user = userEvent.setup()
+    const existing = await seedIndividual({ species: 'イーブイ' })
+    recognizeScreenshot.mockResolvedValue(detailResult(conflictingWooperExtraction()))
+    renderImport()
+    await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), new File(['test'], 'detail.png', { type: 'image/png' }))
+    const mode = await screen.findByLabelText('保存方法')
+    const species = screen.getByLabelText('種族')
+    await user.selectOptions(mode, 'link')
+    await user.selectOptions(screen.getByLabelText('既存個体'), existing.id)
+    expect(screen.queryByText(/種族の自動入力を保留/)).not.toBeInTheDocument()
+    const type = screen.getByLabelText('タイプ')
+    await user.clear(type)
+    await user.type(type, 'どく{Enter}')
+    expect(species).toHaveValue('イーブイ')
+    await user.selectOptions(mode, 'create')
+    await user.click(screen.getByRole('button', { name: 'タイプの推定に戻す' }))
+    expect(species).toHaveValue('')
+    await user.click(screen.getByRole('button', { name: 'ウパー（通常）を選択' }))
+    expect(screen.queryByText(/種族の自動入力を保留/)).not.toBeInTheDocument()
+    await user.clear(type)
+    await user.type(type, 'どく{Enter}')
+    expect(screen.getByLabelText('フォルム')).toHaveValue('')
+    await user.click(screen.getByRole('button', { name: '種族・すがたを保留' }))
+    await user.click(screen.getByRole('button', { name: 'タイプの推定に戻す' }))
+    await user.type(screen.getByLabelText('食材1'), 'あじわいキノコ{Enter}')
+    expect(species).toHaveValue('')
+    expect(screen.queryByText(/種族の自動入力を保留/)).not.toBeInTheDocument()
   })
 
   it('ranks forms from a berry, and honors manual overrides, release and explicit holds', async () => {

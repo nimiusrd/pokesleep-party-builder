@@ -20,7 +20,8 @@ import { ScreenshotGuide, ScreenshotInput } from '../components/ScreenshotInput.
 import { SpeciesSuggestions } from '../components/SpeciesSuggestions.tsx'
 import { INGREDIENTS, NATURES, SUBSKILLS } from '../ocr/dictionaries.ts'
 import {
-  leadingSpecies, selectedSpecies, suggestSpeciesForms, trainingCandidateIds, type SpeciesEvidence, type SuggestionPurpose,
+  leadingSpecies, selectedSpecies, speciesToPrefill, suggestSpeciesForms, trainingCandidateIds,
+  type SpeciesEvidence, type SuggestionPurpose,
 } from '../ocr/suggestSpecies.ts'
 import { reviewIngredient } from '../ocr/ingredientReview.ts'
 import { suggestIngredients } from '../ocr/ingredientDictionary.ts'
@@ -219,10 +220,8 @@ function speciesEvidence(form: DetailForm): SpeciesEvidence {
 }
 
 function prefillSpecies(form: DetailForm): DetailForm {
-  const [best, tied] = leadingSpecies(suggestSpeciesForms(speciesEvidence(form)))
-  const nameOnly = best?.sameName && best.matches.length === 1
   const uncertain = form.ingredientImages.some((image) => image?.candidates.length && !image.accepted)
-  const first = best?.directMatch && !tied && !nameOnly && !(uncertain && best.conflicts.length) ? best.entry : undefined
+  const first = speciesToPrefill(suggestSpeciesForms(speciesEvidence(form)), uncertain)
   return { ...form, species: first?.species ?? '', form: first?.form ?? '' }
 }
 
@@ -724,6 +723,8 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
   const evidence = detailForm && speciesEvidence(detailForm)
   const ranked = evidence ? suggestSpeciesForms(evidence) : []
   const leaders = leadingSpecies(ranked)
+  const conflict = detailForm && !detailForm.speciesEdited && !detailForm.linkedId &&
+    leaders.every((item) => item.typeFoodConflict) && leaders[0]?.typeFoodConflict
   const candidates = saved?.candidates ?? trainingCandidateIds(leaders)
   const reviews = detailForm?.ingredientImages.map((image, index) => image && evidence &&
     reviewIngredient(image, index, evidence, selected || undefined, detailForm.speciesEdited || !!linked,
@@ -776,16 +777,20 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
     if (reviewNotes.current) reviewNotes.current.open = true
   }
 
+  const speciesInfo = detailForm && (
+    <div className="suggestion-link" aria-live="polite">
+      {conflict && (
+        <span>首位候補はタイプ「{conflict.type}」と初期食材「{conflict.food}」の組み合わせに合わないため、種族の自動入力を保留しました。</span>
+      )}
+      {!detailForm.speciesEdited && !detailForm.linkedId && detailForm.species && (
+        <span>種族を自動入力しました。すがたも確認してください。</span>
+      )}
+      <a href="#review-species" onClick={openReviewNotes}>種族の候補を確認</a>
+    </div>
+  )
   const review = detailForm && traits ? {
     compact: !!meta,
-    speciesInfo: (
-      <div className="suggestion-link">
-        {!detailForm.speciesEdited && !detailForm.linkedId && detailForm.species && (
-          <span>種族を自動入力しました。すがたも確認してください。</span>
-        )}
-        <a href="#review-species" onClick={openReviewNotes}>種族の候補を確認</a>
-      </div>
-    ),
+    speciesInfo: !conflict && speciesInfo,
     berryHint: detailForm.berryCount === null && (
       <p className="hint">
         {berryEstimate ? (
@@ -965,6 +970,7 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
             berry={detailForm.berry}
             evidence={evidence}
             ranked={ranked}
+            conflictingSpecies={conflict ? leaders[0].entry.species : undefined}
             purpose={detailForm.suggestionPurpose}
             onPurposeChange={(suggestionPurpose) => setDetailForm({ ...detailForm, suggestionPurpose })}
             species={detailForm.species}
@@ -1059,6 +1065,7 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
       {detailForm && traits ? (
         <div className="stack-form review-layout" id="review-fields">
           {awaitingLink && <p className="hint">更新する個体を選ぶと、登録済みの情報を合わせて評価します。</p>}
+          {conflict && speciesInfo}
           {dictionaryError && (
             <div className="error-banner" role="alert">
               <p>{dictionaryError} 食材は一覧から選択できます。</p>

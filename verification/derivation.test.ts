@@ -3,7 +3,9 @@ import { publishedMasterCatalog } from '../src/data/masterCatalog.ts'
 import { resolveSpeciesTraits, type SpeciesFields } from '../src/domain/speciesTraits.ts'
 import { reviewIngredient } from '../src/ocr/ingredientReview.ts'
 import { estimateBerryCount, inferSpecialty } from '../src/ocr/specialty.ts'
-import { leadingSpecies, selectedSpecies, suggestSpeciesForms, type SpeciesEvidence } from '../src/ocr/suggestSpecies.ts'
+import {
+  leadingSpecies, selectedSpecies, speciesToPrefill, suggestSpeciesForms, type SpeciesEvidence,
+} from '../src/ocr/suggestSpecies.ts'
 
 const empty: SpeciesEvidence = { displayName: '', type: '', mainSkill: '', specialty: '', ingredients: [] }
 const skill = 'げんきチャージS'
@@ -91,18 +93,29 @@ describe('OCR derivation model against the application', () => {
 
   it('replays the error and weight counterexamples with all competing forms', () => {
     expect(suggestSpeciesForms(empty)).toEqual([])
-    const scan = (name: string) => suggestSpeciesForms({
-      ...empty, displayName: 'ウパー', mainSkill: skill, berryType: 'みず',
+    const scan = (name: string, berryType: string | null) => suggestSpeciesForms({
+      ...empty, displayName: 'ウパー', mainSkill: skill, berryType,
       ingredients: [{ name: null, count: 2, image: {
         candidates: [{ name, score: 1 }], accepted: true, clipped: false,
         state: 'unlocked', visibleRatio: 1, margin: null,
       } }],
     })
-    expect(leadingSpecies(scan(mushroom)).map((c) => c.entry.id)).toEqual(['0194'])
-    const wrong = scan(cocoa)
+    const correct = scan(mushroom, 'みず')
+    expect(correct.filter((c) => c.sameName).map((c) => [c.entry.id, c.score]))
+      .toEqual([['0194', 12], ['0194-paldea', -2]])
+    expect(speciesToPrefill(correct, false)?.id).toBe('0194')
+    expect(speciesToPrefill(scan(cocoa, 'どく'), false)?.id).toBe('0194-paldea')
+    const wrong = scan(cocoa, 'みず')
     expect(leadingSpecies(wrong).map((c) => c.entry.id)).toEqual(['0194-paldea'])
     expect(wrong[0]).toMatchObject({ directMatch: true, score: 6 })
     expect(wrong.find((c) => c.entry.id === '0194')?.score).toBe(4)
+    expect(speciesToPrefill(wrong, false)).toBeUndefined()
+    expect(speciesToPrefill(scan(mushroom, 'どく'), false)).toBeUndefined()
+    // The remaining one-error counterexample has no type observation.
+    const missingType = scan(cocoa, null)
+    expect(missingType.filter((c) => c.sameName).map((c) => [c.entry.id, c.score]))
+      .toEqual([['0194-paldea', 9], ['0194', 1]])
+    expect(speciesToPrefill(missingType, false)?.id).toBe('0194-paldea')
     // Type weight 3 → 5. Membership does not depend on the magnitudes.
     const adjusted = wrong.map(({ entry, score }) => ({ id: entry.id, score: score + (entry.type === 'みず' ? 2 : -2) }))
     const maximum = Math.max(...adjusted.map((c) => c.score))

@@ -111,29 +111,35 @@ class Result(NamedTuple):
     matches: z.ArithRef
     conflicts: z.ArithRef
     direct: z.BoolRef
+    type_food_conflict: z.BoolRef
 
     def prefill(self, same_name, tied, uncertain):
         name_only = z.And(same_name, self.matches == 1)
-        return z.And(self.direct, z.Not(tied), z.Not(name_only),
+        return z.And(self.direct, z.Not(tied), z.Not(name_only), z.Not(self.type_food_conflict),
                      z.Not(z.And(uncertain, self.conflicts > 0)))
 
 
-def aggregate(same_name, skill, type_points, specialty, foods, manual_type, manual_specialty):
+def aggregate(same_name, skill, type_points, specialty, foods, manual_type, manual_specialty,
+              *, initial_name=0):
+    # Compare the observed name before any weak image substitution. Zero means
+    # the name is unavailable or the initial slot is not a known fixed slot.
+    conflict = z.And(type_points != 0, initial_name != 0, z.Or(type_points < 0, initial_name < 0))
     terms = [z.If(same_name, 2, 0), skill, type_points, specialty, *foods]
     direct = z.Or(same_name, skill > 0, z.And(type_points > 0, manual_type),
                   z.And(specialty > 0, manual_specialty), *[f > 0 for f in foods])
     return Result(z.Sum(terms), z.Sum([z.If(t > 0, 1, 0) for t in terms]),
-                  z.Sum([z.If(t < 0, 1, 0) for t in terms]), direct)
+                  z.Sum([z.If(t < 0, 1, 0) for t in terms]), direct, conflict)
 
 
 def score_checks():
     same_name, manual_type, manual_specialty, tied, uncertain = z.Bools(
         "sameName manualType manualSpecialty tied uncertain")
-    skill, typ, specialty = z.Ints("skill type specialty")
+    skill, typ, specialty, initial = z.Ints("skill type specialty initialName")
     foods = z.Reals("food1 food2 food3")
-    domain = [*[one_of(v, (-1, 0, 1)) for v in (skill, typ, specialty)],
+    domain = [*[one_of(v, (-1, 0, 1)) for v in (skill, typ, specialty, initial)],
               *[z.And(f >= -4, f <= 4) for f in foods]]
-    r = aggregate(same_name, skill * 3, typ * 3, specialty * 2, foods, manual_type, manual_specialty)
+    r = aggregate(same_name, skill * 3, typ * 3, specialty * 2, foods, manual_type, manual_specialty,
+                  initial_name=initial)
     fill = r.prefill(same_name, tied, uncertain)
     yield check("score/range", domain, z.And(r.score >= -20, r.score <= 22,
                 r.matches + r.conflicts <= 7, z.Implies(r.direct, r.matches > 0)))
@@ -141,15 +147,19 @@ def score_checks():
                 z.Or(r.conflicts == 0, z.Not(uncertain)), r.matches > z.If(same_name, 1, 0),
                 z.Or(same_name, skill == 1, z.And(manual_type, typ == 1),
                      z.And(manual_specialty, specialty == 1), *[f > 0 for f in foods])))
-    yield check("score/automatic-single-direct", [*domain, z.Not(tied), skill == 1, r.conflicts == 0],
-                fill)
+    # The initial score is independent of the name comparison: even positive
+    # points for a compatible runner-up must not override a conflicting leader.
+    yield check("score/type-initial-agreement", [*domain, fill, typ != 0, initial != 0],
+                z.And(typ == 1, initial == 1))
+    yield check("score/automatic-single-direct", [*domain, z.Not(tied), skill == 1, r.conflicts == 0,
+                z.Or(typ == 0, initial >= 0)], fill)
     # Correct, comparable observations with arbitrary erasures. These predicates
     # describe available evidence, not the result of the matches filter.
     n, k, t, d = z.Bools("readName readSkill readType readSpecialty")
     read_names, read_counts = z.Bools("n1 n2 n3"), z.Bools("c1 c2 c3")
     slots = [food_points(True, x, y, True, 0) for x, y in zip(read_names, read_counts)]
     truth = aggregate(n, skill_points(k, True, True, False), signed(t, True, 3), signed(d, True, 2),
-                      slots, manual_type, manual_specialty)
+                      slots, manual_type, manual_specialty, initial_name=signed(read_names[0], True, 1))
     expected = z.Sum([z.If(mask, weight, 0) for mask, weight in zip(
         (n, k, t, d, *read_names, *read_counts), (2, 3, 3, 2, 3, 3, 3, 1, 1, 1))])
     yield check("score/clean-masks", [], z.And(truth.score == expected, truth.conflicts == 0,

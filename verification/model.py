@@ -8,7 +8,7 @@ import z3 as z
 
 from verification.completion import field_checks, fixed_slot_width, image_checks, slot_checks
 from verification.proof import check, one_of
-from verification.robustness import limits, margin_checks, source_checks, weight_checks
+from verification.robustness import form_checks, limits, margin_checks, source_checks, weight_checks
 from verification.scoring import food_checks, order_checks, score_checks, trait_checks
 from verification.unlocks import LEVELS, unlock_checks
 
@@ -186,7 +186,7 @@ def build_report(omit_eight=False):
         *inventory_checks(omit_eight), *berry_type_checks(), *specialty_checks(), *unlock_checks(),
         *field_checks(), *slot_checks(width), *image_checks(), *food_checks(width), *trait_checks(),
         *score_checks(), *ranking_checks(), *order_checks(), *source_checks(width),
-        *margin_checks(), *weight_checks(),
+        *margin_checks(), *form_checks(), *weight_checks(),
     ]
     return {"z3": z.get_version_string(), "rankBound": RANK_BOUND, "fixedSlotWidth": width,
             "omitEight": omit_eight, "checks": checks, "limits": list(limits())}
