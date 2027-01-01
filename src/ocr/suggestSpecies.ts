@@ -1,4 +1,4 @@
-import { evolutionPosition, publishedMasterCatalog } from '../data/masterCatalog.ts'
+import { evolutionPosition, publishedMasterCatalog, type MasterIngredientCandidate } from '../data/masterCatalog.ts'
 import { matchInventory, prioritizeInventoryMatches, type InventoryObservation, type InventoryVerdict } from './inventory.ts'
 import { isIdentifiedMainSkill } from './mainSkill.ts'
 import { isChangeableMainSkill, skillsMatch } from './matchMainSkill.ts'
@@ -152,6 +152,76 @@ export function sameSpeciesRank(a: SpeciesSuggestion, b: SpeciesSuggestion) {
 // 用途による並べ替え・表示件数の制限をかける前の全候補を受け取る。
 export function leadingSpecies(ranked: readonly SpeciesSuggestion[]) {
   return ranked.filter((item) => sameSpeciesRank(item, ranked[0]))
+}
+
+// 同じ選択肢の並び順や、複数の食材が同じ個数を取ることでは区別できない。
+function differentOptions(rows: MasterIngredientCandidate[][], value: (row: MasterIngredientCandidate) => string | number) {
+  const first = new Set(rows[0].map(value))
+  return rows.slice(1).some((options) => {
+    const other = new Set(options.map(value))
+    return other.size !== first.size || [...other].some((item) => !first.has(item))
+  })
+}
+
+// 表示のための案内。首位全件で比較できる未読項目だけを使い、採点には戻さない。
+export function speciesTieHints(leaders: readonly SpeciesSuggestion[], input: SpeciesEvidence) {
+  const fields: string[] = []
+  const details = new Map<string, string[]>()
+  if (leaders.length < 2) return { fields, details }
+  const entries = leaders.map(({ entry }) => entry)
+
+  function fixed(label: string, values: string[]) {
+    if (!values.every(Boolean) || new Set(values).size < 2) return
+    fields.push(label)
+    entries.forEach(({ id }, i) => {
+      const parts = details.get(id) ?? []
+      parts.push(`${label}　${values[i]}`)
+      details.set(id, parts)
+    })
+  }
+
+  if (!input.type.trim() && !input.berryType) fixed('タイプ', entries.map((entry) => entry.type))
+  if (!input.specialty.trim() && input.inferredSpecialty?.candidates.length !== 1) {
+    fixed('得意', entries.map((entry) => entry.specialty))
+  }
+  const skills = entries.map((entry) => entry.mainSkill)
+  if (!input.mainSkill.trim() && skills.every((skill): skill is string => !!skill && !isChangeableMainSkill(skill)) &&
+    skills.some((skill) => !skillsMatch(skill, skills[0]))) {
+    fixed('メインスキル', skills)
+  }
+
+  entries[0].slots.forEach(({ unlockLevel }, i) => {
+    const item = input.ingredients[i]
+    const food = item && observedFood(item)
+    const count = item?.count
+    if (food && count != null) return
+    const rows = entries.map(({ slots }) => {
+      const slot = slots[i]
+      if (!slot || slot.customizable) return []
+      return slot.known.filter((row) => (!food || food === row.name) && (count == null || count === row.count))
+    })
+    if (rows.some((options) => !options.length)) return
+    const label = unlockLevel === 1 ? '初期食材' : `Lv.${unlockLevel}の食材`
+    if (rows.every((options) => options.length === 1)) {
+      if (!food) fixed(label + '名', rows.map(([row]) => row.name))
+      if (count == null) fixed(label + 'の個数', rows.map(([row]) => row.count + '個'))
+      return
+    }
+    const names = !food && differentOptions(rows, (row) => row.name)
+    const counts = count == null && differentOptions(rows, (row) => row.count)
+    if (names && counts) fields.push(label + '名・個数')
+    else if (names) fields.push(label + '名')
+    else if (counts) fields.push(label + 'の個数')
+    else if (!food && count == null && differentOptions(rows, (row) => `${row.name}×${row.count}`)) {
+      fields.push(label + '名と個数の組み合わせ')
+    }
+  })
+  // 基準値は画面の表示値とは異なるので、値を入力例として示さない。
+  const bases = entries.map((entry) => entry.baseInventory)
+  if (input.inventory?.observedInventory == null && bases.every((base) => base != null) && new Set(bases).size > 1) {
+    fields.push('最大所持数')
+  }
+  return { fields, details }
 }
 
 export function speciesToPrefill(ranked: readonly SpeciesSuggestion[], uncertainImage: boolean) {
