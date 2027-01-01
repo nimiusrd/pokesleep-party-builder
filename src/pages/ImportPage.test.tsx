@@ -133,6 +133,20 @@ describe('Import page', () => {
       vi.restoreAllMocks()
     })
 
+    it('shows Android update steps on demand when the app is missing from the share sheet', async () => {
+      const user = userEvent.setup()
+      renderImport()
+      await user.click(screen.getByText('Android の共有・iPhone の貼り付け方法'))
+      const address = screen.getByText('chrome://webapks')
+      expect(address).not.toBeVisible()
+      await user.click(screen.getByText('共有先に表示されないときの更新方法'))
+      expect(screen.getByText(/Wi-Fi に接続して充電/)).toBeVisible()
+      expect(address).toBeVisible()
+      expect(screen.getByText(/「Update」を押します/)).toBeVisible()
+      expect(screen.getByText(/ショートカットだけ/)).toBeVisible()
+      expect(recognizeScreenshot).not.toHaveBeenCalled()
+    })
+
     it('explains both flows and reads only the image on a paste tap, with review before save', async () => {
       const user = userEvent.setup()
       const getType = vi.fn().mockResolvedValue(new Blob(['image'], { type: 'image/png' }))
