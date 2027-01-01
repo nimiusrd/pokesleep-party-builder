@@ -42,6 +42,19 @@ export async function readPrecacheManifest(
   }
 }
 
+// 旧版のキャッシュも使えるため、現在の OCR キャッシュだけでは欠落を判定しない。
+export async function isOcrModuleMissingOffline(): Promise<boolean> {
+  if (navigator.onLine !== false || !navigator.serviceWorker?.controller || !('caches' in globalThis)) return false
+  try {
+    const manifest = await readPrecacheManifest()
+    const moduleUrl = manifest?.ocr.find((url) => url.includes('/assets/dist-') && url.endsWith('.js'))
+    return !!moduleUrl && !(await caches.match(moduleUrl, { ignoreSearch: true }))
+  } catch {
+    // キャッシュを調べられない環境では通常どおり読み込みを試す。
+    return false
+  }
+}
+
 async function cacheHasAll(cacheName: string, urls: string[]): Promise<boolean> {
   if (!('caches' in globalThis) || urls.length === 0) {
     return false

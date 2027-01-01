@@ -1,3 +1,4 @@
+import { isOcrModuleMissingOffline } from '../pwa/status.ts'
 import {
   OCR_DET_MODEL,
   OCR_LANG,
@@ -35,8 +36,27 @@ let engineBackend: 'auto' | 'wasm' = 'auto'
 let engineFactory: (backend: 'auto' | 'wasm') => Promise<PaddleOcrLike> = createEngine
 let disposing = Promise.resolve()
 
+export class OcrModuleLoadError extends Error {
+  constructor(cause?: unknown) {
+    super('OCRツールを読み込めませんでした。', { cause })
+  }
+}
+
+async function loadPaddleOcr() {
+  // import() の失敗を記憶するブラウザでも、接続復帰後に同じ画面で再試行できるようにする。
+  if (await isOcrModuleMissingOffline()) throw new OcrModuleLoadError()
+
+  // ブラウザごとの例外文言に依存せず、SDK の取得失敗と初期化・推論の失敗を区別する。
+  try {
+    const { PaddleOCR } = await import('@paddleocr/paddleocr-js')
+    return PaddleOCR
+  } catch (cause) {
+    throw new OcrModuleLoadError(cause)
+  }
+}
+
 async function createEngine(backend: 'auto' | 'wasm'): Promise<PaddleOcrLike> {
-  const { PaddleOCR } = await import('@paddleocr/paddleocr-js')
+  const PaddleOCR = await loadPaddleOcr()
   const engine = await PaddleOCR.create({
     // 初回 predict でモデルを読み込む。取得中でも dispose できるようにする。
     initialize: false,

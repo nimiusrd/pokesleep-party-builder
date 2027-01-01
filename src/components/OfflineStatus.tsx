@@ -6,6 +6,7 @@ import { resolvePublicAsset } from '../lib/assetPaths.ts'
 import {
   applyWaitingWorker,
   canReceiveShare,
+  checkForAppUpdate,
   registerAppServiceWorker,
   watchForWaitingWorker,
 } from '../pwa/register.ts'
@@ -215,9 +216,7 @@ export function OfflineStatus({ deferUpdate = false }: { deferUpdate?: boolean }
             setWaitingWorker(worker)
           }
         })
-        if (registration.active && !registration.installing && !registration.waiting) {
-          void registration.update().catch(() => undefined)
-        }
+        void checkForAppUpdate(registration)
       }
       void checkShare()
       await refresh(registration)

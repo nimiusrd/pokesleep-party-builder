@@ -28,7 +28,7 @@ import {
 import { reviewIngredient } from '../ocr/ingredientReview.ts'
 import { suggestIngredients } from '../ocr/ingredientDictionary.ts'
 import { rememberIngredientFeature } from '../ocr/featureStore.ts'
-import { resetOcrEngine } from '../ocr/engine.ts'
+import { OcrModuleLoadError, resetOcrEngine } from '../ocr/engine.ts'
 import { recognizeScreenshot, type RecognitionOutput } from '../ocr/pipeline.ts'
 import { matchMainSkillAgainstMaster } from '../ocr/matchMainSkill.ts'
 import { reviewIfLowScore } from '../ocr/fields.ts'
@@ -36,6 +36,7 @@ import { estimateBerryCount, inferSpecialty } from '../ocr/specialty.ts'
 import { inventoryAfterSkills, RIBBON_BONUSES, type InventoryObservation } from '../ocr/inventory.ts'
 import type { DetailExtraction, FieldStatus, IngredientRanking, IngredientState } from '../ocr/types.ts'
 import { useStorage } from '../storage/StorageContext.tsx'
+import { checkForAppUpdate } from '../pwa/register.ts'
 import { readClipboardScreenshot, takeSharedScreenshot } from '../pwa/screenshots.ts'
 
 type ProcessState = 'idle' | 'running' | 'review' | 'error'
@@ -595,6 +596,20 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
       setState('error')
       void resetOcrEngine()
       setFeatures([])
+      if (error instanceof OcrModuleLoadError) {
+        if (navigator.onLine === false) {
+          setMessage(`${error.message}インターネットに接続して「再試行」を押してください。手入力でも続けられます。`)
+          return
+        }
+        void checkForAppUpdate()
+        const cancel = batch ? '連続評価を中止' : 'キャンセル'
+        setMessage(
+          `${error.message}通信状況を確認して「再試行」を押してください。` +
+          `失敗が続く場合は「${cancel}」を押し、未保存の入力を保存してください。` +
+          '右上に「更新あり」があればアプリを更新し、なければ画面を再読み込みして、スクショを選び直してください。',
+        )
+        return
+      }
       setMessage(
         error instanceof Error
           ? `${error.message} 手入力で続けることもできます。`

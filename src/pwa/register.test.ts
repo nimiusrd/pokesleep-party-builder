@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PAGES_BASE_PATH } from '../lib/assetPaths.ts'
 import { serviceWorkerUrls } from './cachePolicy.ts'
-import { canReceiveShare, registerAppServiceWorker, watchForWaitingWorker } from './register.ts'
+import { canReceiveShare, checkForAppUpdate, registerAppServiceWorker, watchForWaitingWorker } from './register.ts'
 
 class FakeWorker extends EventTarget {
   state: ServiceWorkerState = 'installing'
@@ -34,6 +34,33 @@ describe('registerAppServiceWorker', () => {
       registration: null,
       error: null,
     })
+  })
+})
+
+describe('checkForAppUpdate', () => {
+  afterEach(() => { vi.unstubAllGlobals() })
+
+  it.each([
+    { scope: location.origin + '/other/' },
+    { active: null },
+    { installing: {} },
+    { waiting: {} },
+  ])('skips an unrelated or pending registration %o', async (overrides) => {
+    const update = vi.fn()
+    const registration = { scope: location.origin + '/', active: {}, update, ...overrides }
+    vi.stubGlobal('navigator', { serviceWorker: { getRegistration: async () => registration } })
+    await checkForAppUpdate()
+    expect(update).not.toHaveBeenCalled()
+  })
+
+  it('checks the active app and tolerates a network failure', async () => {
+    const scope = location.origin + '/'
+    const update = vi.fn().mockRejectedValue(new TypeError('offline'))
+    const getRegistration = vi.fn().mockResolvedValue({ scope, active: {}, update })
+    vi.stubGlobal('navigator', { serviceWorker: { getRegistration } })
+    await checkForAppUpdate()
+    expect(getRegistration).toHaveBeenCalledWith(scope)
+    expect(update).toHaveBeenCalledOnce()
   })
 })
 

@@ -1,7 +1,8 @@
 import { deepStrictEqual } from 'node:assert/strict'
 import { spawn } from 'node:child_process'
-import { readdir, readFile } from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
+import { build } from 'vite'
 import { buildIngredientDictionary } from './ingredient-dictionary.mjs'
 
 const port = 4179
@@ -39,6 +40,33 @@ async function expectOk(path, includes) {
     throw new Error(`${path} did not include ${includes}`)
   }
   return body
+}
+
+// 更新を保留した画面から初めて OCR を使う場合を検査する。
+// 画面の JS と CSS だけを変えた次の配信をメモリ上で作り、公開用の dist は書き換えない。
+async function verifyOcrAssetStability(precache) {
+  const { output } = await build({
+    logLevel: 'error',
+    build: { write: false },
+    plugins: [{
+      name: 'simulate-ui-update',
+      transform(code, id) {
+        if (id.endsWith('/src/main.tsx')) return code + '\ndocument.title += " test"'
+        if (id.endsWith('/src/index.css')) return code + '\nbody { --test-build: 1; }'
+      },
+    }],
+  })
+
+  const nextUrls = new Set(output.map((file) => precache.scope + file.fileName))
+  for (const extension of ['js', 'css']) {
+    const entry = precache.shell.find((url) => url.includes('/assets/index-') && url.endsWith('.' + extension))
+    if (!entry || nextUrls.has(entry)) throw new Error(`Expected the app ${extension} URL to change`)
+  }
+  for (const url of precache.ocr) {
+    if (url.startsWith(precache.scope + 'assets/') && !nextUrls.has(url)) {
+      throw new Error(`UI-only update invalidated OCR asset: ${url}`)
+    }
+  }
 }
 
 const server = spawn(process.execPath, ['scripts/serve-pages.mjs'], {
@@ -90,13 +118,6 @@ try {
   if (!wasm.ok) {
     throw new Error('OCR WASM was not served from the Pages base path')
   }
-
-  const assets = await readdir(resolve('dist/assets'))
-  const ocrChunk = assets.find((name) => name.endsWith('.js') && name.includes('index-'))
-  if (!ocrChunk) {
-    throw new Error('App bundle was not emitted')
-  }
-  await expectOk('/ocr/paddleocr-worker.js', 'worker-transport-request')
 
   const outside = await fetch(`${origin}/ocr/placeholder-dict.txt`)
   if (outside.ok) {
@@ -166,6 +187,7 @@ try {
   if (!precache.ocr.some((url) => url.includes('/assets/dist-'))) {
     throw new Error('OCR runtime bundles were missing from the optional runtime cache list')
   }
+  await verifyOcrAssetStability(precache)
 
   const serviceWorker = await expectOk('/sw.js', "const SCOPE_PATH = '/pokesleep-party-builder/'")
   if (!serviceWorker.includes(`<title>${appName}</title>`)) {
@@ -185,7 +207,7 @@ try {
     throw new Error('Service worker was reachable outside the Pages base path')
   }
 
-  console.log('Pages base path, reload fallback, worker, dictionary, and PWA checks passed')
+  console.log('Pages base path, reload fallback, worker, dictionary, OCR asset stability, and PWA checks passed')
 } finally {
   server.kill('SIGTERM')
 }

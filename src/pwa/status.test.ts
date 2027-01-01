@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { inspectOfflineReadiness } from './status.ts'
+import { inspectOfflineReadiness, isOcrModuleMissingOffline } from './status.ts'
 
 type CacheStore = Map<string, Map<string, Response>>
 
@@ -19,10 +19,20 @@ function installCacheMock(store: CacheStore) {
   vi.stubGlobal('caches', cachesMock)
 }
 
-describe('inspectOfflineReadiness', () => {
+describe('offline readiness', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
     vi.restoreAllMocks()
+  })
+
+  it('allows an offline import when the SDK is cached or the cache cannot be inspected', async () => {
+    vi.stubGlobal('navigator', { onLine: false, serviceWorker: { controller: {} } })
+    vi.stubGlobal('fetch', async () => Response.json({ ocr: ['/assets/dist-test.js'] }))
+    const match = vi.fn().mockResolvedValueOnce(new Response('ok')).mockRejectedValueOnce(new Error('unavailable'))
+    vi.stubGlobal('caches', { match })
+    expect(await isOcrModuleMissingOffline()).toBe(false)
+    expect(await isOcrModuleMissingOffline()).toBe(false)
+    expect(match).toHaveBeenCalledTimes(2)
   })
 
   it('reports shell readiness only when the current cache still has the required assets', async () => {
