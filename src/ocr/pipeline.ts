@@ -9,7 +9,7 @@ import {
   planIngredientCrops,
 } from './ingredientIcon.ts'
 import { replaceBandBoxes } from './geometry.ts'
-import { cropCanvas, discardCanvas, discardLoadedImage, loadImageFile, type LoadedImage } from './imageIo.ts'
+import { cropCanvas, discardCanvas, loadImageFile } from './imageIo.ts'
 import { recognizeImage } from './engine.ts'
 import type { DetailExtraction, IngredientFeature } from './types.ts'
 
@@ -34,22 +34,20 @@ async function suggestBerry(feature: number[] | null, foundRegion: boolean, sign
   return { type: null, reason: 'dictionary' }
 }
 
-export async function recognizeScreenshot(
-  file: Blob,
-  options: { backend?: 'auto' | 'wasm'; signal?: AbortSignal; allowLocalFeatures?: boolean } = {},
-): Promise<RecognitionOutput> {
-  const started = performance.now()
-  let loaded: LoadedImage | null = null
+type RecognitionOptions = { backend?: 'auto' | 'wasm'; signal?: AbortSignal; allowLocalFeatures?: boolean }
+
+async function readScreenshot(file: Blob, options: RecognitionOptions) {
+  const { canvas, readPixels } = await loadImageFile(file, options.signal)
   try {
-    loaded = await loadImageFile(file)
-    const ocr = await recognizeImage(loaded.canvas, options)
-    const { pixels } = loaded
+    const ocr = await recognizeImage(canvas, options)
+    // 全画面の推論が終わってから、アイコン・鍵の判定に使う原寸画素を確保する。
+    const pixels = readPixels()
     const full = extractDetail(ocr.boxes, ocr.size, pixels)
     let detailBoxes = ocr.boxes
     const allBoxes = [...ocr.boxes]
     const regions = planDetailRegions(ocr.boxes, ocr.size, full)
     for (const region of regions) {
-      const crop = cropCanvas(loaded.canvas, region)
+      const crop = cropCanvas(canvas, region)
       try {
         const partial = await recognizeImage(crop, options)
         if (partial.boxes.length) {
@@ -76,32 +74,46 @@ export async function recognizeScreenshot(
     detail.berryCount = readBerryCount(quantity)
     const level = detail.level.status === 'ok' ? detail.level.value : null
     const crops = planIngredientCrops(ocr.size, quantities, allBoxes, level)
-    const features = crops.map((crop) => crop && readIngredientFeature(pixels, crop))
-    const [{ matches, error }, berry] = await Promise.all([
-      suggestIngredients(features, { allowLocalFeatures: options.allowLocalFeatures }),
-      suggestBerry(berryFeature, !!region, options.signal),
-    ])
-    detail.berry = berry
-    options.signal?.throwIfAborted()
-    detail.ingredients.forEach((slot, i) => {
-      slot.state = crops[i]?.state ?? 'unknown'
-      const match = matches[i]
-      if (match) {
-        slot.image = match
-        const first = match.candidates[0]
-        if (first) slot.name = { ...slot.name, score: first.score, status: 'needs-review' }
-      }
+    const features = crops.map((crop, i) => {
+      detail.ingredients[i].state = crop?.state ?? 'unknown'
+      return crop && readIngredientFeature(pixels, crop)
     })
     return {
-      detail,
-      features,
-      dictionaryError: error,
-      backend: ocr.backend,
-      elapsedMs: performance.now() - started,
-      width: pixels.width,
-      height: pixels.height,
+      detail, features, berryFeature, foundRegion: !!region,
+      backend: ocr.backend, width: pixels.width, height: pixels.height,
     }
   } finally {
-    discardLoadedImage(loaded)
+    discardCanvas(canvas)
+  }
+}
+
+export async function recognizeScreenshot(
+  file: Blob,
+  options: RecognitionOptions = {},
+): Promise<RecognitionOutput> {
+  const started = performance.now()
+  const { detail, features, berryFeature, foundRegion, backend, width, height } = await readScreenshot(file, options)
+  const [{ matches, error }, berry] = await Promise.all([
+    suggestIngredients(features, { allowLocalFeatures: options.allowLocalFeatures }),
+    suggestBerry(berryFeature, foundRegion, options.signal),
+  ])
+  detail.berry = berry
+  options.signal?.throwIfAborted()
+  detail.ingredients.forEach((slot, i) => {
+    const match = matches[i]
+    if (match) {
+      slot.image = match
+      const first = match.candidates[0]
+      if (first) slot.name = { ...slot.name, score: first.score, status: 'needs-review' }
+    }
+  })
+  return {
+    detail,
+    features,
+    dictionaryError: error,
+    backend,
+    elapsedMs: performance.now() - started,
+    width,
+    height,
   }
 }

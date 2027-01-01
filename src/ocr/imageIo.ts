@@ -1,72 +1,50 @@
 import type { PixelBuffer } from './types.ts'
 
-export type LoadedImage = {
-  bitmap: ImageBitmap
-  canvas: HTMLCanvasElement
-  pixels: PixelBuffer
+type Region = { x: number; y: number; width: number; height: number }
+
+function drawToCanvas(source: ImageBitmap | HTMLCanvasElement, region?: Region) {
+  const canvas = document.createElement('canvas')
+  try {
+    canvas.width = region ? Math.max(1, region.width) : source.width
+    canvas.height = region ? Math.max(1, region.height) : source.height
+    const context = canvas.getContext('2d', { willReadFrequently: !region })
+    if (!context) {
+      throw new Error(region ? '画像を切り出せませんでした。' : '画像を展開できませんでした。')
+    }
+    if (region) {
+      const { x, y, width, height } = region
+      context.drawImage(source, x, y, width, height, 0, 0, canvas.width, canvas.height)
+    } else {
+      context.drawImage(source, 0, 0)
+    }
+    return context
+  } catch (error) {
+    discardCanvas(canvas)
+    throw error
+  }
 }
 
-export async function loadImageFile(file: Blob): Promise<LoadedImage> {
+export async function loadImageFile(file: Blob, signal?: AbortSignal) {
+  signal?.throwIfAborted()
   const bitmap = await createImageBitmap(file)
-  const canvas = document.createElement('canvas')
-  canvas.width = bitmap.width
-  canvas.height = bitmap.height
-  const context = canvas.getContext('2d', { willReadFrequently: true })
-  if (!context) {
+  try {
+    signal?.throwIfAborted()
+    const context = drawToCanvas(bitmap)
+    const { canvas } = context
+    return {
+      canvas,
+      readPixels: (): PixelBuffer => context.getImageData(0, 0, canvas.width, canvas.height),
+    }
+  } finally {
     bitmap.close()
-    throw new Error('画像を展開できませんでした。')
-  }
-  context.drawImage(bitmap, 0, 0)
-  const imageData = context.getImageData(0, 0, canvas.width, canvas.height)
-  return {
-    bitmap,
-    canvas,
-    pixels: {
-      width: imageData.width,
-      height: imageData.height,
-      data: imageData.data,
-    },
   }
 }
 
-export function cropCanvas(
-  source: HTMLCanvasElement,
-  region: { x: number; y: number; width: number; height: number },
-): HTMLCanvasElement {
-  const canvas = document.createElement('canvas')
-  canvas.width = Math.max(1, region.width)
-  canvas.height = Math.max(1, region.height)
-  const context = canvas.getContext('2d')
-  if (!context) {
-    throw new Error('画像を切り出せませんでした。')
-  }
-  context.drawImage(
-    source,
-    region.x,
-    region.y,
-    region.width,
-    region.height,
-    0,
-    0,
-    canvas.width,
-    canvas.height,
-  )
-  return canvas
+export function cropCanvas(source: HTMLCanvasElement, region: Region): HTMLCanvasElement {
+  return drawToCanvas(source, region).canvas
 }
 
-export function discardCanvas(canvas: HTMLCanvasElement | null): void {
-  if (!canvas) {
-    return
-  }
+export function discardCanvas(canvas: HTMLCanvasElement): void {
   canvas.width = 0
   canvas.height = 0
-}
-
-export function discardLoadedImage(loaded: LoadedImage | null): void {
-  if (!loaded) {
-    return
-  }
-  loaded.bitmap.close()
-  loaded.canvas.width = 0
-  loaded.canvas.height = 0
 }

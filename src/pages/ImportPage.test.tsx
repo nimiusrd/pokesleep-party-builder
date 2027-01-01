@@ -9,6 +9,7 @@ import { DEFAULT_EVALUATION_SETTINGS } from '../domain/evaluationSettings.ts'
 import { createEmptyDraft } from '../domain/individual.ts'
 import { createIndexedDbRepository, type AppRepository } from '../storage/repository.ts'
 import * as dictionary from '../ocr/ingredientDictionary.ts'
+import * as engine from '../ocr/engine.ts'
 import { loadLocalIngredientFeatures } from '../ocr/featureStore.ts'
 import type { RecognitionOutput } from '../ocr/pipeline.ts'
 import type { DetailExtraction, IngredientRanking } from '../ocr/types.ts'
@@ -137,6 +138,38 @@ describe('Import page', () => {
     afterEach(() => {
       vi.unstubAllGlobals()
       vi.restoreAllMocks()
+    })
+
+    it('reuses the worker within the import page and releases it when leaving', async () => {
+      const user = userEvent.setup()
+      const reset = vi.spyOn(engine, 'resetOcrEngine')
+      recognizeScreenshot.mockResolvedValue(detailResult())
+      renderImport()
+      const input = screen.getByLabelText('PNG / JPEG を選ぶ')
+      for (const name of ['first.png', 'next.png']) {
+        await user.upload(input, new File(['detail'], name, { type: 'image/png' }))
+        expect(await screen.findByText(`選択中: ${name}`)).toBeInTheDocument()
+      }
+      expect(reset).not.toHaveBeenCalled()
+      await user.click(screen.getByRole('link', { name: '手持ち一覧に戻る' }))
+      expect(reset).toHaveBeenCalledOnce()
+    })
+
+    it('discards a failed engine and aborts a pending retry on cancel', async () => {
+      const user = userEvent.setup()
+      const reset = vi.spyOn(engine, 'resetOcrEngine')
+      recognizeScreenshot
+        .mockRejectedValueOnce(new Error('初期化に失敗しました。'))
+        .mockImplementationOnce(() => new Promise(() => {}))
+      renderImport()
+      await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), new File(['image'], 'test.png', { type: 'image/png' }))
+      await user.click(await screen.findByRole('button', { name: '再試行' }))
+      expect(reset).toHaveBeenCalledOnce()
+      const { signal } = recognizeScreenshot.mock.calls[1][1]
+      expect(signal.aborted).toBe(false)
+      await user.click(screen.getByRole('button', { name: '中止' }))
+      expect(signal.aborted).toBe(true)
+      expect(reset).toHaveBeenCalledTimes(2)
     })
 
     it('shows Android update steps on demand when the app is missing from the share sheet', async () => {
