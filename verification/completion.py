@@ -89,8 +89,9 @@ def slot_checks(width):
 def accepted_image(score, runner, has_count, excluded, clipped, unlocked, support, compatible, narrowed, *, later):
     single = z.Or(runner == 0, score - runner > EPSILON)
     admitted = z.And(has_count, score > 0, z.Not(excluded), single)
-    threshold = z.If(later, z.RealVal("0.90"), z.RealVal("0.985"))
-    normal = z.And(z.Not(clipped), unlocked, score >= threshold, support, compatible)
+    strong = z.If(later, z.And(score >= z.RealVal("0.94"), score - runner >= z.RealVal("0.015")),
+                  score >= z.RealVal("0.985"))
+    normal = z.And(z.Not(clipped), unlocked, strong, support, compatible)
     return z.And(admitted, z.Or(normal, z.And(z.Or(clipped, later), narrowed)))
 
 
@@ -114,11 +115,12 @@ def image_checks():
     fill = accepted_image(score, runner, has_count, excluded, clipped, unlocked, support, current, by_count, later=later)
     yield check("image/original-first", [*domain, fill],
                 z.And(has_count, z.Not(excluded), single, support, z.Implies(explicit, selected)))
+    strong_later = z.And(score * 1000 >= 940, (score - runner) * 1000 >= 15)
     yield check("image/normal", [*domain, fill, z.Not(clipped)],
-                z.And(current, z.Or(z.And(unlocked, score * 1000 >= z.If(later, 900, 985)),
+                z.And(current, z.Or(z.And(unlocked, z.If(later, strong_later, score * 1000 >= 985)),
                       z.And(later, current_unique, z.Implies(z.Not(explicit), z.And(independent, unique))))))
     yield check("image/allow-later-by-score", [*domain, admitted, later, z.Not(clipped), unlocked,
-                score * 1000 >= 900, score * 1000 < 985, support, current, z.Not(current_unique)], fill)
+                strong_later, support, current, z.Not(current_unique)], fill)
     yield check("image/allow-later-unanimous", [*domain, admitted, later, z.Not(clipped),
                 z.Not(explicit), independent, unique, current_unique], fill)
     yield check("image/clipped", [*domain, fill, clipped],

@@ -958,8 +958,8 @@ describe('Import page', () => {
 
     it('offers the other ingredient and a hold at the later-slot threshold', async () => {
       const user = await review({
-        ...accepted, accepted: false,
-        candidates: [{ name: apple, score: 0.90 }, { name: ginger, score: 0.80 }],
+        ...accepted, accepted: false, margin: 0.015,
+        candidates: [{ name: apple, score: 0.94 }, { name: ginger, score: 0.925 }],
       })
       expect(screen.getByLabelText('食材2')).toHaveValue(apple)
       const options = within(screen.getByRole('group', choices))
@@ -1016,6 +1016,7 @@ describe('Import page', () => {
       { reason: 'clipped', image: { ...accepted, clipped: true, accepted: false } },
       { reason: 'tied', image: { ...accepted, margin: 0, accepted: false,
         candidates: [apple, ginger].map((name) => ({ name, score: 1 })) } },
+      { reason: 'small margin despite high similarity', image: ranked(apple, ginger) },
       { reason: 'unread count', image: accepted, unread: true },
     ])('does not fill the first name for $reason', async ({ image, unread }) => {
       await review(image, unread)
