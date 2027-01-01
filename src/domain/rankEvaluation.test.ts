@@ -17,6 +17,9 @@ const ingredientS = '食材確率アップS'
 const skillM = 'スキル確率アップM'
 const skillS = 'スキル確率アップS'
 const bonus = 'おてつだいボーナス'
+const soy = 'ワカクサ大豆'
+const leek = 'ふといながねぎ'
+const oil = 'ピュアなオイル'
 const neutral = ['最大所持数アップS', '睡眠EXPボーナス', 'げんき回復ボーナス', 'リサーチEXPボーナス', '最大所持数アップM']
 
 function individual(
@@ -30,9 +33,9 @@ function individual(
     nature: 'まじめ',
     level: 8,
     ingredients: [
-      { name: 'A', count: 1 },
-      { name: 'A', count: 2 },
-      { name: 'A', count: 3 },
+      { name: soy, count: 1 },
+      { name: soy, count: 2 },
+      { name: soy, count: 3 },
     ],
     subskills: SUBSKILL_UNLOCK_LEVELS.map((unlockLevel, index) => ({
       unlockLevel,
@@ -47,9 +50,9 @@ function settings(overrides: Partial<EvaluationSettings> = {}): EvaluationSettin
 }
 
 const abb: IndividualDraft['ingredients'] = [
-  { name: 'A', count: 1 },
-  { name: 'B', count: 2 },
-  { name: 'B', count: 3 },
+  { name: soy, count: 1 },
+  { name: leek, count: 2 },
+  { name: leek, count: 3 },
 ]
 
 describe('rank table v3', () => {
@@ -74,10 +77,10 @@ describe('rank table v3', () => {
     expect(chanceLimit('ingredient', chance)).toBe(ingredient)
   })
 
-  // #82 の採点用入力のみ。SPは例の識別用。サイズ・個数などは補完しない。
+  // #82 の採点用入力のみ。SPは例の識別用。クワッスSP534の期待値は #89 に合わせる。
   it.each([
     ['クワッス', 534, 13, '食材', 'さみしがり', ['ワカクサ大豆', 'ふといながねぎ', 'ふといながねぎ'],
-      [bonus, 'スキルレベルアップS', ingredientS, ingredientM, skillS], 'SS', 102, 'SS', 110],
+      [bonus, 'スキルレベルアップS', ingredientS, ingredientM, skillS], 'SS', 107, 'SS', 115],
     ['ウパー', 449, 15, '食材', 'なまいき', ['リラックスカカオ', 'リラックスカカオ', 'リラックスカカオ'],
       ['スキルレベルアップM', ingredientS, ingredientM, bonus, '最大所持数アップM'], 'SS', 108, 'SS', 110],
     ['ミズゴロウ', 668, 15, 'きのみ', 'わんぱく', ['ワカクサコーン', 'ワカクサコーン', 'モーモーミルク'],
@@ -162,23 +165,101 @@ describe('rank table v3', () => {
     expect(result.reasons.join('')).toContain('スピード↓（-1点）')
   })
 
-  it('uses all ingredient slots, breaks ties by the earliest slot, and respects manual targets', () => {
-    const candidate = individual([], { ingredients: abb })
-    expect(rankIndividual(candidate, settings())).toMatchObject({ targetIngredient: 'B', targetIngredientAssumed: true, match: 30 })
-    const aab = individual([], { ingredients: [abb[0], abb[0], abb[2]] })
-    expect(rankIndividual(aab, settings())).toMatchObject({ targetIngredient: 'A', score: 20 })
-    expect(rankIndividual(candidate, settings({ targetIngredient: 'A' }))).toMatchObject({ targetIngredientAssumed: false, score: 10 })
+  // #89 で元の性格・サブスキルが示されていない4例は、構成以外の小計を再現する合成入力。
+  it.each([
+    ['カメックス', 6356, ['モーモーミルク', 'リラックスカカオ', 'モーモーミルク'],
+      [ingredientM, speedM], 'ABA', 'A', 60, 'A', 60],
+    ['リザードン', 5661, ['マメミート', 'マメミート', 'げきからハーブ'],
+      [ingredientM, neutral[1], neutral[2], neutral[3], ingredientS], 'AAC', 'B', 56, 'A', 70],
+    ['マスカーニャ', 6076, ['ほっこりポテト', 'モーモーミルク', 'あったかジンジャー'],
+      [ingredientM, speedM, bonus], 'ABC', 'A', 70, 'A', 70],
+    ['クワッス', 533, [soy, leek, leek],
+      [ingredientS, neutral[1], neutral[2], neutral[3], speedM], 'ABB', 'A', 61, 'A', 75],
+  ] as const)('reproduces #89 totals for %s SP%i', (species, _sp, food, skills, pattern, rank, score, finalRank, finalScore) => {
+    const candidate = individual(skills, {
+      species, level: species === 'クワッス' ? 12 : 60,
+      ingredients: food.map((name) => ({ name, count: null })) as IndividualDraft['ingredients'],
+    })
+    const result = rankIndividual(candidate, settings())
+    expect(result.results.practical).toMatchObject({ rank, score, composition: { pattern } })
+    expect(result.results.complete).toMatchObject({ rank: finalRank, score: finalScore, composition: { pattern } })
   })
 
-  it('takes the strictest match and chance cap, retaining score and both reasons', () => {
-    const candidate = individual([speedM, speedS, bonus], { ingredients: abb, nature: 'ゆうかん' })
-    const evaluate = (targetIngredient: string) => rankIndividual(candidate, settings({ targetIngredient }))
-    expect(evaluate('A')).toMatchObject({
-      score: 60, provisionalRank: 'A', rank: 'B', match: 10, chance: 0,
-      caps: [{ limit: 'B', reason: '目的食材の一致が1点' }, { limit: 'A', reason: '食材確率補正が0点（0点以下）' }],
+  it.each([
+    ['AAA', [soy, soy, soy], 40, 'SSS'],
+    ['ABB', [soy, leek, leek], 35, 'SSS'],
+    ['AAB', [soy, soy, leek], 10, 'SS'],
+    ['AAC', [soy, soy, oil], 10, 'SS'],
+    ['ABA', [soy, leek, soy], 0, 'SS'],
+    ['ABC', [soy, leek, oil], 0, 'SS'],
+  ] as const)('scores %s once with no composition cap before and after Lv60', (pattern, names, points, rank) => {
+    const candidate = individual([ingredientM, ingredientS, speedM], {
+      nature: 'れいせい',
+      ingredients: names.map((name) => ({ name, count: null })) as IndividualDraft['ingredients'],
     })
-    expect(evaluate('B')).toMatchObject({ score: 80, provisionalRank: 'S', rank: 'A' })
-    expect(evaluate('C')).toMatchObject({ score: 50, provisionalRank: 'B', rank: 'C', match: 0 })
+    for (const level of [59, 60]) {
+      const ranked = rankIndividual({ ...candidate, level }, settings({ targetIngredient: 'モーモーミルク' }))
+      expect(ranked.evaluated.assumedSpecies).toBe('ウェーニバル')
+      expect(ranked.evaluated.ingredients[2].unlocked).toBe(level === 60)
+      for (const result of Object.values(ranked.results)) {
+        expect(result).toMatchObject({
+          composition: { pattern, score: points }, score: 100 + points, chance: 80, rank, caps: [],
+        })
+      }
+    }
+  })
+
+  it('keeps composition independent of counts, automatic tie breaking and manual targets', () => {
+    const candidate = individual([ingredientM], { ingredients: abb })
+    const automatic = rankIndividual(candidate, settings())
+    expect(automatic).toMatchObject({
+      targetIngredient: leek, targetIngredientAssumed: true, composition: { pattern: 'ABB', score: 35 }, score: 75,
+    })
+    const aab = individual([], { ingredients: [abb[0], abb[0], abb[2]] })
+    expect(rankIndividual(aab, settings())).toMatchObject({ targetIngredient: soy, score: 10 })
+    for (const targetIngredient of [soy, leek, oil]) {
+      const manual = rankIndividual(candidate, settings({ targetIngredient }))
+      expect(manual).toMatchObject({ targetIngredient, targetIngredientAssumed: false, results: automatic.results })
+    }
+    candidate.ingredients[0].count = 99
+    expect(rankIndividual(candidate, settings()).results).toEqual(automatic.results)
+  })
+
+  it('keeps the probability cap separate from the composition and helping bonus', () => {
+    const candidate = individual([speedM, speedS, bonus])
+    for (const result of Object.values(rankIndividual(candidate, settings()).results)) {
+      expect(result).toMatchObject({
+        score: 80, provisionalRank: 'S', rank: 'A', chance: 0,
+        caps: [{ limit: 'A', reason: '食材確率補正が0点（0点以下）' }],
+      })
+    }
+    const negative = individual([speedM, speedS, bonus, ingredientS], { nature: 'いじっぱり' })
+    expect(rankIndividual(negative, settings())).toMatchObject({
+      score: 86, provisionalRank: 'S', rank: 'A', chance: -4,
+      caps: [{ limit: 'A', reason: '食材確率補正が-0.4点（0点以下）' }],
+    })
+  })
+
+  it('does not guess B or C for customizable slots with the same first two names', () => {
+    const candidate = individual([ingredientM], {
+      species: 'ミュウ', ingredients: [abb[0], abb[0], abb[2]],
+    })
+    expect(rankIndividual(candidate, settings({ rankRole: 'ingredient' }))).toMatchObject({
+      composition: { pattern: 'AAB・AAC', score: 10 }, score: 50,
+    })
+  })
+
+  it.each([0, 1, 2])('holds both modes when ingredient index %i is unread or cannot be mapped', (index) => {
+    const candidate = individual([], { level: 12 })
+    for (const name of [null, 'モーモーミルク']) {
+      candidate.ingredients[index].name = name
+      const ranked = rankIndividual(candidate, settings())
+      expect(ranked.targetIngredient).toBeNull()
+      const missing = name ? `食材${index + 1}枠「${name}」の対応` : `食材${index + 1}枠の名前`
+      for (const result of Object.values(ranked.results)) {
+        expect(result).toMatchObject({ rank: 'pending', composition: null, score: null, missing: [missing] })
+      }
+    }
   })
 
   it('counts only weighted probability skills and relevant nature toward the chance cap', () => {
@@ -194,7 +275,7 @@ describe('rank table v3', () => {
   })
 
   it('distinguishes missing names, missing level, and an unresolved evolution', () => {
-    const candidate = individual([], { ingredients: [{ name: 'A', count: null }, abb[1], { name: null, count: 5 }] })
+    const candidate = individual([], { ingredients: [{ name: soy, count: null }, abb[1], { name: null, count: 5 }] })
     expect(rankIndividual(candidate, settings()).missing).toEqual(['食材3枠の名前'])
     expect(rankIndividual({ ...candidate, species: 'ピカチュウ' }, settings()).score).toBe(0)
     const eevee = { ...candidate, species: 'イーブイ', level: null }

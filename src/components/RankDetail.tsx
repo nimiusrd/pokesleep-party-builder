@@ -44,10 +44,25 @@ export function RankDetail({
             <li key={premise}>{premise}</li>
           ))}
         </ul>
+        {ranked.targetIngredient && ranked.composition && (
+          <>
+            <h4>目的の食材との一致</h4>
+            <ul className="rank-list">
+              {ranked.evaluated.ingredients.map((slot) => (
+                <li key={slot.slot}>
+                  {slot.slot === 1 ? '初期' : `Lv.${slot.unlockLevel}`}　{slot.name}（{slot.name === ranked.targetIngredient ? '一致' : '不一致'}）
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
         {ranked.slots.length > 0 && (
           <>
             <h4>{ranked.modeLabel}の内訳</h4>
             <ul className="rank-list">
+              {ranked.composition && (
+                <li>食材構成 {ranked.composition.pattern}（+{formatPoints(ranked.composition.score)}）</li>
+              )}
               {ranked.slots.map((slot) => (
                 <li key={slot.unlockLevel} className="rank-slot">
                   <span>Lv{slot.unlockLevel}　{slot.name}</span>{' '}

@@ -14,7 +14,7 @@ import {
   DEFERRED_SLOTS,
   formatPoints,
   FULL_WEIGHT,
-  INGREDIENT_SLOT_MATCH_POINTS,
+  INGREDIENT_PATTERN_POINTS,
   NATURE_EFFECTS,
   NATURE_POINTS,
   NATURE_STAT_LABELS,
@@ -25,6 +25,7 @@ import {
   rankFromScore,
   specialtyToRole,
   SUBSKILL_POINTS,
+  TARGET_INGREDIENT_WEIGHTS,
   type RankMode,
   type RankLetter,
   type RankRole,
@@ -51,7 +52,7 @@ export type RankResult = {
   // 0.1点単位。表示する時だけ formatPoints を使う。
   slots: ScoredSlot[]
   chance: number | null
-  match: number | null
+  composition: { pattern: string; score: number } | null
   caps: { limit: RankLetter; reason: string }[]
   missing: string[]
   score: number | null
@@ -95,29 +96,38 @@ export function resolveRankedMainSkill(evaluated: EvaluatedIndividual): RankedMa
   }
 }
 
-// Map の挿入順で同点なら最初の枠を優先する。
-function bestIngredient(evaluated: EvaluatedIndividual): string | null {
-  const points = new Map<string, number>()
-  for (const slot of evaluated.ingredients) {
+// Map の挿入順で同じ重みなら最初の枠を優先する。
+function bestIngredient(ingredients: RankInput['ingredients']): string | null {
+  const weights = new Map<string, number>()
+  for (const slot of ingredients) {
     if (!slot.name) return null
-    points.set(slot.name, (points.get(slot.name) ?? 0) + INGREDIENT_SLOT_MATCH_POINTS[slot.slot])
+    weights.set(slot.name, (weights.get(slot.name) ?? 0) + TARGET_INGREDIENT_WEIGHTS[slot.slot])
   }
   let best: string | null = null
   let max = 0
-  for (const [name, score] of points) {
-    if (score > max) {
+  for (const [name, weight] of weights) {
+    if (weight > max) {
       best = name
-      max = score
+      max = weight
     }
   }
   return best
+}
+
+// 確認済みの全3枠を解放順で比較する。AABとAACの区別は表示だけに使う。
+function scoreIngredientPattern(evaluated: RankInput) {
+  const [first, second, third] = evaluated.ingredients
+  let group: keyof typeof INGREDIENT_PATTERN_POINTS
+  if (first.name === second.name) group = second.name === third.name ? 'AAA' : 'AAB・AAC'
+  else if (second.name === third.name) group = 'ABB'
+  else group = first.name === third.name ? 'ABA' : 'ABC'
+  return { pattern: evaluated.ingredientPattern ?? group, score: INGREDIENT_PATTERN_POINTS[group] }
 }
 
 type Skill = { unlockLevel: number; name: string }
 
 function checkInputs(evaluated: RankInput, role: RankRole | null) {
   const missing: string[] = []
-  const unconfirmed: string[] = []
   const skills: Skill[] = []
   if (!evaluated.currentSpecies) missing.push('種族')
   if (evaluated.needsEvolutionChoice) missing.push('進化先')
@@ -127,13 +137,18 @@ function checkInputs(evaluated: RankInput, role: RankRole | null) {
     missing.push('性格の対応')
   }
   if (!role) missing.push('想定する役割')
+
+  const missingIngredients: string[] = []
   for (const slot of evaluated.ingredients) {
     if (!slot.name) {
-      const label = `食材${slot.slot}枠の名前`
-      if (role === 'ingredient') missing.push(label)
-      unconfirmed.push(label)
+      missingIngredients.push(`食材${slot.slot}枠の名前`)
+    } else if (role === 'ingredient' &&
+      (slot.correspondence === 'unknown' || evaluated.ingredientPattern?.[slot.slot - 1] === '?')) {
+      missingIngredients.push(`食材${slot.slot}枠「${slot.name}」の対応`)
     }
   }
+  if (role === 'ingredient') missing.push(...missingIngredients)
+  const unconfirmed = [...missingIngredients]
   for (const unlockLevel of SUBSKILL_UNLOCK_LEVELS) {
     const name = evaluated.subskills.find((slot) => slot.unlockLevel === unlockLevel)?.name
     if (!name || !SUBSKILLS.some((skill) => skill === name)) {
@@ -150,22 +165,14 @@ function checkInputs(evaluated: RankInput, role: RankRole | null) {
   if (evaluated.mainSkill && parseMewSkill(evaluated.mainSkill)?.effect === null) {
     unconfirmed.push('オールマイティーの設定中のスキル')
   }
-  return { missing, unconfirmed, skills }
+  return { missing, unconfirmed, skills, ingredientsReady: missingIngredients.length === 0 }
 }
 
-function fixedPoints(evaluated: EvaluatedIndividual, role: RankRole, target: string | null) {
+function fixedPoints(evaluated: RankInput, role: RankRole) {
   const reasons: string[] = []
-  let match = 0
+  const composition = role === 'ingredient' ? scoreIngredientPattern(evaluated) : null
   let nature = 0
   let chance = 0
-  if (role === 'ingredient') {
-    for (const slot of evaluated.ingredients) {
-      const points = slot.name === target ? INGREDIENT_SLOT_MATCH_POINTS[slot.slot] * FULL_WEIGHT : 0
-      match += points
-      reasons.push(`食材${slot.slot}枠　${slot.name}（${points ? '一致' : '不一致'}・${formatPoints(points)}）`)
-    }
-  }
-
   const effect = NATURE_EFFECTS[evaluated.nature!]
   for (const direction of ['up', 'down'] as const) {
     const stat = effect[direction]
@@ -176,7 +183,7 @@ function fixedPoints(evaluated: EvaluatedIndividual, role: RankRole, target: str
     if (stat === role) chance += points
     reasons.push(`性格「${evaluated.nature}」${NATURE_STAT_LABELS[stat]}${sign > 0 ? '↑' : '↓'}（${formatPoints(points)}）`)
   }
-  return { match, nature, chance, reasons }
+  return { composition, nature, chance, reasons }
 }
 
 function scoreMode(
@@ -191,13 +198,13 @@ function scoreMode(
   if (!role || !fixed || missing.length) {
     return {
       rank: 'pending', provisionalRank: 'pending', score: null, missing,
-      slots: [], match: null, chance: null, caps: [],
+      slots: [], composition: null, chance: null, caps: [],
     }
   }
 
   const caps: RankResult['caps'] = []
   const seen = new Set<string>()
-  let score = fixed.match + fixed.nature
+  let score = (fixed.composition?.score ?? 0) + fixed.nature
   let chance = fixed.chance
   const slots = skills.map(({ unlockLevel, name }) => {
     const deferred = mode === 'practical' && currentLevel != null && currentLevel < unlockLevel
@@ -219,12 +226,6 @@ function scoreMode(
   if (role === 'berry' && !seen.has('きのみの数S')) {
     caps.push({ limit: 'B', reason: 'きのみの数Sなし' })
   }
-  if (role === 'ingredient' && fixed.match <= FULL_WEIGHT) {
-    caps.push({
-      limit: fixed.match === 0 ? 'C' : 'B',
-      reason: `目的食材の一致が${formatPoints(fixed.match)}`,
-    })
-  }
   const limit = chanceLimit(role, chance)
   if (limit) {
     const label = role === 'ingredient' ? '食材' : 'スキル'
@@ -238,7 +239,7 @@ function scoreMode(
     (current, { limit }) => compareRanks(current, limit) < 0 ? limit : current,
     provisionalRank,
   )
-  return { score, rank, provisionalRank, slots, match: fixed.match, chance, caps, missing }
+  return { score, rank, provisionalRank, slots, composition: fixed.composition, chance, caps, missing }
 }
 
 // 進化先と記録Lvを解決して両方式を一緒に採点する。編成や保存データには依存しない。
@@ -249,22 +250,20 @@ export function rankIndividual(
   return rankEvaluated(evaluateIndividual(individual, settings), settings)
 }
 
-// 同種比較で目的食材だけを揃えて再採点するときも、元の進化先と現在Lvを使う。
 export function rankEvaluated(
   evaluated: RankInput,
   settings: Pick<EvaluationSettings, 'rankRole' | 'rankMode' | 'targetIngredient'>,
-  sharedIngredient?: string,
 ): RankedIndividual {
   const role = evaluated.specialty === 'オール' && settings.rankRole !== 'auto'
     ? settings.rankRole : specialtyToRole(evaluated.specialty)
   const roleLabel = role ? RANK_ROLE_LABELS[role] : '役割未確定'
   const mainSkill = resolveRankedMainSkill(evaluated)
+  const { missing, unconfirmed, skills, ingredientsReady } = checkInputs(evaluated, role)
   const targetIngredient = role === 'ingredient'
-    ? settings.targetIngredient ?? sharedIngredient ?? bestIngredient(evaluated)
+    ? settings.targetIngredient ?? (ingredientsReady ? bestIngredient(evaluated.ingredients) : null)
     : null
   const targetIngredientAssumed = Boolean(targetIngredient && !settings.targetIngredient)
-  const { missing, unconfirmed, skills } = checkInputs(evaluated, role)
-  const fixed = role && !missing.length ? fixedPoints(evaluated, role, targetIngredient) : null
+  const fixed = role && !missing.length ? fixedPoints(evaluated, role) : null
   const score = (mode: RankMode) => scoreMode(mode, role, evaluated.currentLevel, skills, fixed, missing)
   const results = { practical: score('practical'), complete: score('complete') }
 
@@ -277,9 +276,6 @@ export function rankEvaluated(
     formatAssumedState(evaluated),
     `得意: ${evaluated.specialty ?? '未確認'} / ${role ? roleLabel : '役割を選んでください'}`,
   ]
-  if (role === 'ingredient') {
-    premises.push(`目的の食材: ${targetIngredient ?? '未確定'}${targetIngredientAssumed ? '（仮選択）' : ''}`)
-  }
   if (mainSkill.display) {
     const classified = mainSkill.classified && mainSkill.classified !== mainSkill.display
       ? `（分類: ${mainSkill.classified}）` : ''

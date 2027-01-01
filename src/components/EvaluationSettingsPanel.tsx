@@ -124,7 +124,8 @@ export function EvaluationSettingsPanel({ comparing = false }: { comparing?: boo
         onChange={(name) => setTargetIngredient(name || null)}
       />
       <p className="hint">
-        空欄なら全3枠（1・1・2点）の一致点が最大の食材を仮選択します。同点なら早い枠を優先します。
+        食材役には未解放を含む3枠の並びに応じて加点します。目的の食材は一致の確認に使い、点数やランクには影響しません。
+        空欄なら初期・Lv.30・Lv.60の重みを1・1・2として、合計が最大の食材を仮選択します。同じなら早い枠を優先します。
         {comparing ? '比較では起点の仮選択を全員に適用します。起点を外した場合や食材が不明な場合は、ほかの候補を使います。' : ''}
       </p>
       <p className="hint">

@@ -101,7 +101,11 @@ export const DEFERRED_SLOTS: Partial<Record<number, { weight: number; berryLimit
   80: { weight: 3, berryLimit: 'A' },
 }
 
-export const INGREDIENT_SLOT_MATCH_POINTS = { 1: 1, 2: 1, 3: 2 } as const
+export const INGREDIENT_PATTERN_POINTS = { AAA: 40, ABB: 35, 'AAB・AAC': 10, ABA: 0, ABC: 0 } as const
+
+// 目的食材の自動選択だけに使う重み。個体点やランク上限には使わない。
+export const TARGET_INGREDIENT_WEIGHTS = { 1: 1, 2: 1, 3: 2 } as const
+
 export const RANK_BOUNDARIES: Record<RankRole, Record<RankLetter, number>> = {
   berry: { SSS: 110, SS: 90, S: 80, A: 60, B: 40, C: -Infinity },
   ingredient: { SSS: 130, SS: 100, S: 80, A: 60, B: 40, C: -Infinity },

@@ -280,6 +280,56 @@ describe('Import page', () => {
     expect(await screen.findByText('すず')).toBeVisible()
   })
 
+  it('keeps the same ABB points in the preview, saved detail and roster with a manual target', async () => {
+    const user = userEvent.setup()
+    const repository = createIndexedDbRepository()
+    const read = <T,>(value: T) => ({ raw: String(value), value, status: 'ok' as const, score: 1 })
+    const detail = detailExtraction({
+      level: read(13),
+      nature: read('さみしがり'),
+      ingredients: [
+        { name: read('ワカクサ大豆'), count: read(2) },
+        { name: read('ふといながねぎ'), count: read(2) },
+        { name: read('ふといながねぎ'), count: read(4) },
+      ],
+      subskills: [
+        read('おてつだいボーナス'), read('スキルレベルアップS'), read('食材確率アップS'),
+        read('食材確率アップM'), read('スキル確率アップS'),
+      ],
+    })
+    recognizeScreenshot.mockResolvedValue(detailResult(detail))
+    render(
+      <MemoryRouter initialEntries={['/roster/add']}>
+        <App repository={repository} evaluationSettings={{
+          ...DEFAULT_EVALUATION_SETTINGS, targetIngredient: 'ワカクサ大豆',
+        }} />
+      </MemoryRouter>,
+    )
+    await user.upload(await screen.findByLabelText('PNG / JPEG を選ぶ'), new File(['test'], 'test.png', { type: 'image/png' }))
+    const preview = await screen.findByRole('region', { name: '保存前の評価' })
+    await user.click(screen.getByText('基本情報を編集'))
+    await user.type(screen.getByLabelText('種族'), 'クワッス{Enter}')
+    async function checkBreakdown(region: HTMLElement) {
+      await user.click(within(region).getByText('評価の前提と点数の内訳'))
+      expect(within(region).getByText('食材構成 ABB（+3.5点）')).toBeVisible()
+      expect(region).toHaveTextContent('実用10.7点・SS')
+      expect(region).toHaveTextContent('完成11.5点・SS')
+      expect(region).toHaveTextContent('ワカクサ大豆（一致）')
+      expect(region).not.toHaveTextContent('上限')
+    }
+    await user.click(within(preview).getByText('保存前の評価'))
+    await checkBreakdown(preview)
+    await user.click(screen.getByRole('button', { name: '保存' }))
+    const saved = await screen.findByRole('region', { name: '保存した個体の評価' })
+    await user.click(within(saved).getByText('評価の詳細'))
+    await checkBreakdown(saved)
+    await user.click(screen.getByRole('link', { name: '手持ちに戻る' }))
+    const button = await screen.findByRole('button', { name: 'すずの評価の詳細' })
+    expect(button).toHaveTextContent('SS 10.7点')
+    await user.click(button)
+    await checkBreakdown(screen.getByRole('region', { name: 'すずの役割ランク' }))
+  })
+
   it('retains unfinished manual input on cancel and never rates an invalid number', async () => {
     const user = userEvent.setup()
     recognizeScreenshot.mockResolvedValue(detailResult())

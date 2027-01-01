@@ -389,8 +389,8 @@ export function compareSameSpecies(
     if (reference?.ranked.role && original.role && reference.ranked.role !== original.role) {
       reasons.push('得意から決まる役割が異なるため、同条件の順位に入れていません。')
     }
-    const ranked = autoTarget && original.role === 'ingredient' && original.targetIngredient !== autoTarget
-      ? rankEvaluated(original.evaluated, settings, autoTarget)
+    const ranked = autoTarget && original.role === 'ingredient'
+      ? { ...original, targetIngredient: autoTarget, targetIngredientAssumed: true }
       : original
     return {
       identity: compareIdentity(individual),
