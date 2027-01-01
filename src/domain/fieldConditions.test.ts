@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { evaluateIndividual, evaluatedAsIndividual } from './evaluation.ts'
+import { evaluatePartyMember, evaluatedAsIndividual } from './evaluation.ts'
 import { DEFAULT_EVALUATION_SETTINGS } from './evaluationSettings.ts'
 import {
   applyFieldMode,
@@ -179,10 +179,10 @@ describe('field conditions', () => {
       type: 'ノーマル',
       level: 20,
     })
-    const current = evaluateIndividual(eevee, { ...DEFAULT_EVALUATION_SETTINGS, mode: 'current' })
-    const trained = evaluateIndividual(eevee, {
+    const current = evaluatePartyMember(eevee, { ...DEFAULT_EVALUATION_SETTINGS, partyMode: 'current' })
+    const trained = evaluatePartyMember(eevee, {
       ...DEFAULT_EVALUATION_SETTINGS,
-      mode: 'trained',
+      partyMode: 'trained',
       evolutionByIndividualId: { eevee: '0197' },
     })
     expect(current.type).toBe('ノーマル')

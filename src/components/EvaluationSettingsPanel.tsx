@@ -3,29 +3,26 @@ import { useEvaluation } from '../evaluation/EvaluationContext.tsx'
 import { LEVEL_OPTIONS } from '../domain/individualOptions.ts'
 import { INGREDIENTS } from '../ocr/dictionaries.ts'
 import {
-  RANK_EMPHASIS_LABELS,
+  RANK_MODES,
+  RANK_MODE_LABELS,
   RANK_ROLE_LABELS,
   RANK_TABLE_SOURCE_NOTE,
   RANK_TABLE_VERSION,
 } from '../domain/rankTable.ts'
 
-export function EvaluationSettingsPanel({ comparing = false }: { comparing?: boolean }) {
-  const { settings, setMode, setTargetLevel, setRankRole, setRankEmphasis, setTargetIngredient } =
-    useEvaluation()
-
+export function PartySettingsPanel() {
+  const { settings, setPartyMode, setPartyTargetLevel } = useEvaluation()
   return (
-    <section className="evaluation-settings" aria-labelledby="evaluation-settings-title">
-      <h3 id="evaluation-settings-title">評価の見方</h3>
-      <p>
-        初期表示は育成後です。目標Lvは食材3枠が開くLv.60から変えられます。設定はこの端末に残します。
-      </p>
-      <div className="choice-set" role="radiogroup" aria-label="評価の時点">
+    <section className="evaluation-settings" aria-label="編成の設定">
+      <h3>編成の設定</h3>
+      <p>編成するメンバーの解放済みおてつだいボーナスを数えます。個体ランクには影響しません。</p>
+      <div className="choice-set" role="radiogroup" aria-label="編成の時点">
         <label className="choice">
           <input
             type="radio"
             name="evaluation-mode"
-            checked={settings.mode === 'trained'}
-            onChange={() => setMode('trained')}
+            checked={settings.partyMode === 'trained'}
+            onChange={() => setPartyMode('trained')}
           />
           育成後
         </label>
@@ -33,8 +30,8 @@ export function EvaluationSettingsPanel({ comparing = false }: { comparing?: boo
           <input
             type="radio"
             name="evaluation-mode"
-            checked={settings.mode === 'current'}
-            onChange={() => setMode('current')}
+            checked={settings.partyMode === 'current'}
+            onChange={() => setPartyMode('current')}
           />
           現在
         </label>
@@ -44,18 +41,44 @@ export function EvaluationSettingsPanel({ comparing = false }: { comparing?: boo
         numeric
         clearable={false}
         options={LEVEL_OPTIONS}
-        value={String(settings.targetLevel)}
-        onChange={(level) => setTargetLevel(Number(level))}
-        disabled={settings.mode === 'current'}
+        value={String(settings.partyTargetLevel)}
+        onChange={(level) => setPartyTargetLevel(Number(level))}
+        disabled={settings.partyMode === 'current'}
       />
-      {settings.mode === 'current' ? (
+      {settings.partyMode === 'current' ? (
         <p className="hint">現在の姿とLvで見ています。育成後に戻すときは「育成後」を選んでください。</p>
       ) : (
         <p className="hint">目標を超えた個体は、低いLvへ戻さず現在Lvのまま見ます。</p>
       )}
+    </section>
+  )
+}
 
-      <div className="choice-set" role="radiogroup" aria-label="想定する役割">
-        <p className="choice-legend">想定する役割</p>
+export function EvaluationSettingsPanel({ comparing = false }: { comparing?: boolean }) {
+  const { settings, setRankRole, setRankMode, setTargetIngredient } = useEvaluation()
+
+  return (
+    <section className="evaluation-settings" aria-labelledby="evaluation-settings-title">
+      <h3 id="evaluation-settings-title">評価の見方</h3>
+      <div className="choice-set" role="radiogroup" aria-label="個体評価と並べ替え">
+        {RANK_MODES.map((mode) => (
+          <label className="choice" key={mode}>
+            <input
+              type="radio"
+              name="rank-mode"
+              checked={settings.rankMode === mode}
+              onChange={() => setRankMode(mode)}
+            />
+            {RANK_MODE_LABELS[mode]}
+          </label>
+        ))}
+      </div>
+      <p>
+        最終進化先の得意で評価します。実用は現在Lvで未解放のLv.70枠を80%、Lv.80枠を30%で計算します。
+        ほかの枠と、完成の全5枠は満額です。おてつだいボーナスは本人分の1点に同じ係数を掛け、1回だけ加算します。
+      </p>
+      <div className="choice-set" role="radiogroup" aria-label="得意が「オール」の場合の役割">
+        <p className="choice-legend">得意が「オール」の場合の役割</p>
         <label className="choice">
           <input
             type="radio"
@@ -63,7 +86,7 @@ export function EvaluationSettingsPanel({ comparing = false }: { comparing?: boo
             checked={settings.rankRole === 'auto'}
             onChange={() => setRankRole('auto')}
           />
-          得意に合わせる
+          未指定
         </label>
         <label className="choice">
           <input
@@ -94,28 +117,6 @@ export function EvaluationSettingsPanel({ comparing = false }: { comparing?: boo
         </label>
       </div>
 
-      <div className="choice-set" role="radiogroup" aria-label="評価の重点">
-        <p className="choice-legend">評価の重点（比較・並べ替えの基準）</p>
-        <label className="choice">
-          <input
-            type="radio"
-            name="rank-emphasis"
-            checked={settings.rankEmphasis === 'role'}
-            onChange={() => setRankEmphasis('role')}
-          />
-          {RANK_EMPHASIS_LABELS.role}
-        </label>
-        <label className="choice">
-          <input
-            type="radio"
-            name="rank-emphasis"
-            checked={settings.rankEmphasis === 'helpingBonus'}
-            onChange={() => setRankEmphasis('helpingBonus')}
-          />
-          {RANK_EMPHASIS_LABELS.helpingBonus}
-        </label>
-      </div>
-
       <SearchSelect
         label="目的の食材"
         options={INGREDIENTS}
@@ -123,7 +124,7 @@ export function EvaluationSettingsPanel({ comparing = false }: { comparing?: boo
         onChange={(name) => setTargetIngredient(name || null)}
       />
       <p className="hint">
-        空欄なら解放済みの一致点が最大の食材を仮選択します。同点なら早い枠を優先します。
+        空欄なら全3枠（1・1・2点）の一致点が最大の食材を仮選択します。同点なら早い枠を優先します。
         {comparing ? '比較では起点の仮選択を全員に適用します。起点を外した場合や食材が不明な場合は、ほかの候補を使います。' : ''}
       </p>
       <p className="hint">

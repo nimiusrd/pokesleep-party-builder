@@ -651,11 +651,11 @@ describe('Party page', () => {
       },
     })
     renderParty(repository, {
-      mode: 'trained',
-      targetLevel: 60,
+      partyMode: 'trained',
+      partyTargetLevel: 60,
       evolutionByIndividualId: { [eevee.id]: '0197' },
       rankRole: 'auto',
-      rankEmphasis: 'role',
+      rankMode: 'practical',
       targetIngredient: null,
     })
 

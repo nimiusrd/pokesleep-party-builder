@@ -184,7 +184,7 @@ export function RosterPage() {
       {loading ? <p>手持ちを読み込んでいます…</p> : null}
 
       {!loading && !loadError && (
-        <RosterTools individuals={individuals} rankedById={rankedById}
+        <RosterTools individuals={individuals}
           sortByRank={sortByRank} onSortChange={setSortByRank} />
       )}
 

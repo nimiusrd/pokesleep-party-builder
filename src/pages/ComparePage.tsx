@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { IngredientPatternBadge } from '../components/DetailRows.tsx'
-import { EvaluationSettingsPanel } from '../components/EvaluationSettingsPanel.tsx'
+import { EvaluationSettingsPanel, PartySettingsPanel } from '../components/EvaluationSettingsPanel.tsx'
 import { PartyMemberLabel } from '../components/PartyMembers.tsx'
 import { RankDetail } from '../components/RankDetail.tsx'
 import {
+  evaluatePartyMember,
   evaluatedAsIndividual,
   evaluatedCandidateSummary,
 } from '../domain/evaluation.ts'
@@ -19,14 +20,13 @@ import {
 import {
   compareIdentity,
   compareSameSpecies,
-  initialSharedEvolutionId,
   sameSpeciesCandidates,
-  sharedEvolutionChoices,
+  settingsForSharedCompare,
   sortCompared,
   type CompareSortKey,
   type ComparedIndividual,
 } from '../domain/sameSpeciesCompare.ts'
-import { RANK_EMPHASIS_LABELS } from '../domain/rankTable.ts'
+import { RANK_MODE_LABELS } from '../domain/rankTable.ts'
 import { savedIngredientPattern } from '../domain/speciesTraits.ts'
 import type { Individual, Party } from '../domain/types.ts'
 import { useEvaluation } from '../evaluation/EvaluationContext.tsx'
@@ -91,7 +91,6 @@ export function ComparePage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [selectedIds, setSelectedIds] = useState<string[] | null>(null)
-  const [sharedEvolutionId, setSharedEvolutionId] = useState<string | null>(null)
   const [sortKey, setSortKey] = useState<CompareSortKey>('rank')
   const [differencesOnly, setDifferencesOnly] = useState(false)
   const [trialId, setTrialId] = useState<string | null>(null)
@@ -127,65 +126,26 @@ export function ComparePage() {
       return
     }
     setSelectedIds(candidates.map((candidate) => candidate.id))
-    setSharedEvolutionId(initialSharedEvolutionId(candidates, settings))
     setTrialId(null)
   }, [origin?.id, candidateKey])
 
   const activeSelectedIds = selectedIds ?? candidates.map((candidate) => candidate.id)
-  const selected = candidates.filter((candidate) => activeSelectedIds.includes(candidate.id))
-  const selectedKey = selected.map((individual) => individual.id).join(',')
-
-  useEffect(() => {
-    if (selected.length === 0) {
-      return
-    }
-    const choices = sharedEvolutionChoices(selected)
-    setSharedEvolutionId((current) => {
-      if (current && choices.some((choice) => choice.id === current)) {
-        return current
-      }
-      return initialSharedEvolutionId(selected, settings)
-    })
-  }, [selectedKey])
-
-  useEffect(() => {
-    if (settings.mode !== 'trained' || !sharedEvolutionId || selected.length === 0) {
-      return
-    }
-    const alreadyApplied = selected.every(
-      (individual) => settings.evolutionByIndividualId[individual.id] === sharedEvolutionId,
-    )
-    if (alreadyApplied) {
-      return
-    }
-    setEvolutionForMany(
-      selected.map((individual) => individual.id),
-      sharedEvolutionId,
-    )
-  }, [
-    selected,
-    selectedKey,
-    setEvolutionForMany,
-    settings.evolutionByIndividualId,
-    settings.mode,
-    sharedEvolutionId,
-  ])
-
+  const selected = useMemo(
+    () => selectedIds ? candidates.filter((candidate) => selectedIds.includes(candidate.id)) : candidates,
+    [candidates, selectedIds],
+  )
   const result = useMemo(() => {
     if (!origin || selected.length === 0) {
       return null
     }
-    return compareSameSpecies(origin, selected, settings, sharedEvolutionId)
-  }, [origin, selected, settings, sharedEvolutionId])
+    return compareSameSpecies(origin, selected, settings)
+  }, [origin, selected, settings])
 
   const visibleAligned = result ? sortCompared(result.aligned, sortKey) : []
-  const trialIndividual = trialId ? individuals.find((individual) => individual.id === trialId) : undefined
-  const trialEvaluated =
-    trialIndividual && result
-      ? [...result.aligned, ...result.pending, ...result.unaligned].find(
-          (entry) => entry.identity.individualId === trialIndividual.id,
-        )?.ranked.evaluated
-      : undefined
+  const trialIndividual = selected.find((individual) => individual.id === trialId)
+  const trialEvaluated = trialIndividual && result
+    ? evaluatePartyMember(trialIndividual, settingsForSharedCompare(trialIndividual, settings, result.sharedEvolutionId))
+    : undefined
 
   function toggleCandidate(individualId: string) {
     setSelectedIds((current) => {
@@ -207,7 +167,7 @@ export function ComparePage() {
     <section className="panel">
       <h2>同種比較</h2>
       <p>
-        同じ種族の育成候補を、共通の目標Lv・進化先・役割で並べます。5匹の編成比較とは別で、育てる1匹を選ぶための比較です。
+        同じ種族の育成候補を、共通の進化先・目的食材で並べます。5匹の編成比較とは別で、育てる1匹を選ぶための比較です。
       </p>
       <p>
         選択や並べ替えでは、保存済みの個体と編成を書き換えません。ランクと理由は単体評価と同じ計算です。
@@ -290,16 +250,16 @@ export function ComparePage() {
             <section className="compare-block" aria-labelledby="shared-conditions-title">
               <h3 id="shared-conditions-title">共通の評価条件</h3>
               <p>
-                初期表示は育成後です。目標Lv、進化先、役割を一括で変えられます。揃えられない条件は差として示し、同条件の順位には混ぜません。
+                実用では各個体の現在Lvで解放状態を判定します。揃えられない条件は差として示し、同条件の順位には混ぜません。
               </p>
-              {settings.mode === 'trained' ? (
+              {result.sharedEvolutionChoices.length > 0 && (
                 <label className="stack-label">
                   共通の進化先
                   <select
-                    value={sharedEvolutionId ?? ''}
-                    onChange={(event) => setSharedEvolutionId(event.target.value || null)}
+                    value={result.sharedEvolutionId ?? ''}
+                    onChange={(event) => setEvolutionForMany(activeSelectedIds, event.target.value || null)}
                   >
-                    {result.needsSharedEvolutionChoice || !sharedEvolutionId ? (
+                    {result.needsSharedEvolutionChoice || !result.sharedEvolutionId ? (
                       <option value="">分岐があるので選んでください</option>
                     ) : null}
                     {result.sharedEvolutionChoices.map((option) => (
@@ -309,10 +269,8 @@ export function ComparePage() {
                     ))}
                   </select>
                 </label>
-              ) : (
-                <p className="hint">現在の姿とLvで比較しています。育成後に戻すときは「育成後」を選んでください。</p>
               )}
-              {settings.mode === 'trained' && result.sharedEvolutionLabel ? (
+              {result.sharedEvolutionLabel ? (
                 <p className="status">共通の進化先: {result.sharedEvolutionLabel}</p>
               ) : null}
               {result.sharedIngredient ? (
@@ -347,7 +305,7 @@ export function ComparePage() {
             <section className="compare-block" aria-labelledby="compare-rank-title">
               <h3 id="compare-rank-title">同条件の順位</h3>
               <p>
-                順位は{RANK_EMPHASIS_LABELS[settings.rankEmphasis]}の確定ランク順です。
+                順位は{RANK_MODE_LABELS[settings.rankMode]}の確定ランク順です。
                 同ランクでは点数の高い順に並び、同点なら同順位です。
               </p>
               <div className="choice-set" role="radiogroup" aria-label="比較の並べ替え">
@@ -425,7 +383,7 @@ export function ComparePage() {
               {result.unaligned.length > 0 ? (
                 <section aria-labelledby="compare-unaligned-title">
                   <h4 id="compare-unaligned-title">条件が揃わない個体</h4>
-                  <p>目標Lv、進化先、すがたを揃えられない個体は、同条件の順位に混ぜていません。</p>
+                  <p>進化先やすがたを揃えられない個体は、同条件の順位に混ぜていません。</p>
                   {result.unaligned.map((entry) => (
                     <CompareCard
                       key={entry.identity.individualId}
@@ -446,6 +404,7 @@ export function ComparePage() {
             <section className="editor-block" aria-labelledby="compare-trial-title">
               <h3 id="compare-trial-title">編成案での試し</h3>
               <p>選んだ1匹を仮の編成で見ます。保存済みの個体と編成は書き換えません。</p>
+              <PartySettingsPanel />
               {(() => {
                 const view = evaluatedAsIndividual(trialIndividual, trialEvaluated)
                 const slots = placeIndividual(emptySlots(), 0, trialIndividual.id)

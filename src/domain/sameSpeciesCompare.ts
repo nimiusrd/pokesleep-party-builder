@@ -1,5 +1,4 @@
 import {
-  findMasterPokemon,
   publishedMasterCatalog,
   type MasterCatalog,
 } from '../data/masterCatalog.ts'
@@ -13,8 +12,7 @@ import {
 } from './evaluation.ts'
 import type { EvaluationSettings } from './evaluationSettings.ts'
 import { displayName, displaySpecies, shortId } from './individual.ts'
-import { compareRanked, rankIndividual, type RankedIndividual } from './rankEvaluation.ts'
-import { RANK_ROLE_LABELS, type RankRoleMode } from './rankTable.ts'
+import { compareRanked, rankEvaluated, type RankedIndividual } from './rankEvaluation.ts'
 import { savedIngredientPattern } from './speciesTraits.ts'
 import type { Individual } from './types.ts'
 
@@ -78,10 +76,6 @@ export function sameSpeciesCandidates(origin: Individual, roster: Individual[]):
     return roster.filter((individual) => individual.id === origin.id)
   }
   return roster.filter((individual) => individual.species === origin.species)
-}
-
-function optionLabel(option: EvolutionOption): string {
-  return option.label
 }
 
 function uniqueOptions(options: EvolutionOption[]): EvolutionOption[] {
@@ -154,7 +148,7 @@ export function initialSharedEvolutionId(
   const saved = new Set(
     individuals.map(({ id }) => settings.evolutionByIndividualId[id]).filter(Boolean),
   )
-  if (settings.mode === 'trained' && saved.size === 1) {
+  if (saved.size === 1) {
     const [chosen] = saved
     if (sharedEvolutionChoices(individuals, catalog).some((option) => option.id === chosen)) {
       return chosen
@@ -169,9 +163,6 @@ export function settingsForSharedCompare(
   sharedEvolutionId: string | null,
   catalog: MasterCatalog = publishedMasterCatalog,
 ): EvaluationSettings {
-  if (settings.mode === 'current') {
-    return settings
-  }
   if (!sharedEvolutionId) {
     const evolutionByIndividualId = { ...settings.evolutionByIndividualId }
     delete evolutionByIndividualId[individual.id]
@@ -218,7 +209,6 @@ function mismatchReasons(
   origin: Individual,
   selected: Individual[],
   evaluated: EvaluatedIndividual,
-  settings: EvaluationSettings,
   sharedEvolutionId: string | null,
   catalog: MasterCatalog,
 ): string[] {
@@ -235,67 +225,12 @@ function mismatchReasons(
     }
   }
 
-  if (settings.mode === 'trained') {
-    if (sharedEvolutionId) {
-      const plan = planEvolution(individual, catalog)
-      const shared = plan.options.find((option) => option.id === sharedEvolutionId)
-      if (!shared) {
-        const wanted =
-          catalog.pokemonById.get(sharedEvolutionId)?.species ?? sharedEvolutionId
-        reasons.push(`共通の進化先「${wanted}」へは進めないため、同条件の順位に入れていません。`)
-      } else if (evaluated.assumedMasterId !== sharedEvolutionId) {
-        reasons.push(
-          `仮定する姿が${evaluated.assumedSpecies ?? '未確定'}で、共通の進化先「${optionLabel(shared)}」と違います。`,
-        )
-      }
-    } else if (planEvolution(individual, catalog).needsChoice) {
-      // 分岐未選択は判定保留として扱い、条件不一致にはしない。
-    } else if (
-      evaluated.assumedSpecies !== origin.species &&
-      evaluated.evolution.uniqueFinalId == null &&
-      evaluated.evolution.missingEvolutionInfo
-    ) {
-      reasons.push('進化関係が未登録で、共通の進化先を確定できません。')
-    }
-
-    if (evaluated.keptAboveTarget) {
-      reasons.push(
-        `現在Lv${individual.level}が目標Lv${settings.targetLevel}を超えているため、目標Lvに揃えられません。`,
-      )
-    } else if (
-      individual.level != null &&
-      evaluated.assumedLevel != null &&
-      evaluated.assumedLevel !== settings.targetLevel
-    ) {
-      reasons.push(
-        `仮定Lv${evaluated.assumedLevel}が共通の目標Lv${settings.targetLevel}と違います。`,
-      )
-    }
-  } else {
-    const currentIds = selected.map(
-      (item) => findMasterPokemon(catalog, item.species, item.form)?.id ?? null,
-    )
-    const currentAligned = currentIds.every((id) => id === currentIds[0])
-    if (!currentAligned) {
-      const originSelected = selected.some((item) => item.id === origin.id)
-      const reference = formReference(origin, selected)
-      const referenceMaster = findMasterPokemon(catalog, reference.species, reference.form)
-      const currentMaster = findMasterPokemon(catalog, individual.species, individual.form)
-      if ((referenceMaster?.id ?? null) !== (currentMaster?.id ?? null)) {
-        reasons.push(
-          originSelected
-            ? `現在の姿が${displaySpecies(individual)}で、比較の起点${displaySpecies(origin)}と違います。`
-            : `現在の姿が${displaySpecies(individual)}で、選んだ個体の姿と揃っていません。`,
-        )
-      }
-    }
+  if (sharedEvolutionId && evaluated.assumedMasterId !== sharedEvolutionId) {
+    const wanted = catalog.pokemonById.get(sharedEvolutionId)?.species ?? sharedEvolutionId
+    reasons.push(`共通の進化先「${wanted}」へは進めないため、同条件の順位に入れていません。`)
   }
 
   return reasons
-}
-
-function formatIngredientSequence(evaluated: EvaluatedIndividual): string {
-  return formatEvaluatedIngredients(evaluated)
 }
 
 function formatUnlockedSubskills(evaluated: EvaluatedIndividual): string {
@@ -327,8 +262,8 @@ function formatFutureSubskills(evaluated: EvaluatedIndividual): string {
 export function compareFields(ranked: RankedIndividual): CompareField[] {
   const evaluated = ranked.evaluated
   return [
-    { key: 'assumed', label: '仮定した姿とLv', value: formatAssumedState(evaluated) },
-    { key: 'ingredients', label: '食材配列と個数', value: formatIngredientSequence(evaluated) },
+    { key: 'assumed', label: '評価する姿と現在Lv', value: formatAssumedState(evaluated) },
+    { key: 'ingredients', label: '食材配列と個数', value: formatEvaluatedIngredients(evaluated) },
     {
       key: 'mainSkill',
       label: 'メインスキル',
@@ -337,7 +272,7 @@ export function compareFields(ranked: RankedIndividual): CompareField[] {
     { key: 'unlockedSubskills', label: '解放済みサブスキル', value: formatUnlockedSubskills(evaluated) },
     { key: 'futureSubskills', label: '将来のサブスキル', value: formatFutureSubskills(evaluated) },
     { key: 'nature', label: '性格', value: evaluated.nature ?? '未確認' },
-    { key: 'team', label: 'チームへの貢献', value: ranked.helpingBonusNote },
+    { key: 'team', label: '現在のおてつだいボーナス', value: ranked.helpingBonusNote },
     {
       key: 'unconfirmed',
       label: '未確認',
@@ -355,8 +290,7 @@ function assignPlaces(entries: ComparedIndividual[]): ComparedIndividual[] {
   return ranked.map((entry, index) => {
     if (index > 0) {
       const previous = ranked[index - 1]!
-      const tied =
-        previous.ranked.score === entry.ranked.score && previous.ranked.rank === entry.ranked.rank
+      const tied = compareRanked(previous.ranked, entry.ranked) === 0
       place = tied ? place : index + 1
     }
     return { ...entry, place }
@@ -416,28 +350,26 @@ export function compareSameSpecies(
   const choices = sharedEvolutionChoices(selected, catalog)
   const cannotShareEvolution = selected.length > 1 && choices.length === 0
   const needsSharedEvolutionChoice =
-    settings.mode === 'trained' &&
     !cannotShareEvolution &&
     sharedEvolutionId == null &&
     selected.some((individual) => planEvolution(individual, catalog).needsChoice)
 
   const candidates = selected.map((individual) => {
     const localSettings = settingsForSharedCompare(individual, settings, sharedEvolutionId, catalog)
-    const ranked = rankIndividual(individual, localSettings)
-    const evaluated = ranked.evaluated
+    const evaluated = evaluateIndividual(individual, localSettings, catalog)
+    const ranked = rankEvaluated(evaluated, settings)
     const reasons = mismatchReasons(
       individual,
       origin,
       selected,
       evaluated,
-      settings,
       sharedEvolutionId,
       catalog,
     )
     if (cannotShareEvolution && selected.length > 1) {
       reasons.push('選んだ個体で共通の進化先を揃えられないため、同条件の順位に入れていません。')
     }
-    return { individual, localSettings, ranked, reasons }
+    return { individual, ranked, reasons }
   })
 
   // 共通の目的食材は並べ替えで変えない。起点を外した場合は選択中の候補を使う。
@@ -450,19 +382,15 @@ export function compareSameSpecies(
     ?? ingredientCandidates[0]
   const sharedIngredient = source?.ranked.targetIngredient ?? null
   const autoTarget = sharedIngredient && !settings.targetIngredient
-    ? { current: sharedIngredient, next: source.ranked.nextUnlock?.targetIngredient ?? sharedIngredient }
+    ? sharedIngredient
     : undefined
 
-  const compared = candidates.map(({ individual, localSettings, ranked: original, reasons }) => {
+  const compared = candidates.map(({ individual, ranked: original, reasons }) => {
     if (reference?.ranked.role && original.role && reference.ranked.role !== original.role) {
-      reasons.push('得意から決まる役割が異なります。想定する役割を指定してください。')
+      reasons.push('得意から決まる役割が異なるため、同条件の順位に入れていません。')
     }
-    const needsSharedTarget = autoTarget && original.role === 'ingredient' && (
-      original.targetIngredient !== autoTarget.current ||
-      (original.nextUnlock && original.nextUnlock.targetIngredient !== autoTarget.next)
-    )
-    const ranked = needsSharedTarget
-      ? rankIndividual(individual, localSettings, autoTarget)
+    const ranked = autoTarget && original.role === 'ingredient' && original.targetIngredient !== autoTarget
+      ? rankEvaluated(original.evaluated, settings, autoTarget)
       : original
     return {
       identity: compareIdentity(individual),
@@ -500,22 +428,4 @@ export function compareSameSpecies(
     unaligned,
     differingFieldKeys: differingFieldKeys([...rankedAligned, ...pending, ...unaligned]),
   }
-}
-
-export function roleLabelForCompare(role: RankRoleMode): string {
-  if (role === 'auto') {
-    return '得意に合わせる'
-  }
-  return RANK_ROLE_LABELS[role]
-}
-
-export function evaluateForCompare(
-  individual: Individual,
-  settings: EvaluationSettings,
-  sharedEvolutionId: string | null,
-): EvaluatedIndividual {
-  return evaluateIndividual(
-    individual,
-    settingsForSharedCompare(individual, settings, sharedEvolutionId),
-  )
 }

@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { createEmptyDraft, createIndividual } from './individual.ts'
 import {
-  evaluateIndividual,
+  evaluatePartyMember,
   evaluatedAsIndividual,
   formatAssumedState,
   planEvolution,
 } from './evaluation.ts'
 import {
   DEFAULT_EVALUATION_SETTINGS,
+  EVALUATION_SETTINGS_KEY,
   loadEvaluationSettings,
   saveEvaluationSettings,
   type EvaluationSettings,
@@ -38,7 +39,7 @@ describe('trained evaluation', () => {
     ['パンプジン', null, '0711'],
   ] as const)('does not infer a hat color or size for a saved %s', (species, form, legacyId) => {
     const saved = individual({ species, form })
-    const result = evaluateIndividual(saved, trained({ evolutionByIndividualId: { [saved.id]: legacyId } }))
+    const result = evaluatePartyMember(saved, trained({ evolutionByIndividualId: { [saved.id]: legacyId } }))
     expect(result.assumedSpecies).toBe(species)
     expect(result.assumedForm).toBe(form)
     expect(result.assumedMasterId).toBeNull()
@@ -58,8 +59,8 @@ describe('trained evaluation', () => {
     })
     const high = individual({ id: 'high', species: 'クワッス', level: 75 })
 
-    const lowEval = evaluateIndividual(low, trained())
-    const highEval = evaluateIndividual(high, trained({ targetLevel: 60 }))
+    const lowEval = evaluatePartyMember(low, trained())
+    const highEval = evaluatePartyMember(high, trained({ partyTargetLevel: 60 }))
 
     expect(lowEval.assumedLevel).toBe(60)
     expect(lowEval.ingredients[1]?.unlocked).toBe(true)
@@ -97,7 +98,7 @@ describe('trained evaluation', () => {
     expect(plan.options.map((option) => option.id)).toEqual(['0912', '0913', '0914'])
     expect(plan.needsChoice).toBe(false)
 
-    const evolved = evaluateIndividual(quaxly, trained())
+    const evolved = evaluatePartyMember(quaxly, trained())
     expect(evolved.assumedSpecies).toBe('ウェーニバル')
     expect(evolved.type).toBe('かくとう')
     expect(evolved.specialty).toBe('食材')
@@ -113,7 +114,7 @@ describe('trained evaluation', () => {
     expect(evolved.ingredients.map((slot) => slot.count)).toEqual([2, 2, 6])
     expect(evolved.sp).toBe(quaxly.sp)
 
-    const mid = evaluateIndividual(
+    const mid = evaluatePartyMember(
       quaxly,
       trained({ evolutionByIndividualId: { quaxly: '0913' } }),
     )
@@ -138,11 +139,11 @@ describe('trained evaluation', () => {
       ['イーブイ', 'エーフィ', 'シャワーズ', 'サンダース', 'ニンフィア', 'ブースター', 'ブラッキー', 'リーフィア', 'グレイシア'].sort(),
     )
 
-    const unchosen = evaluateIndividual(eevee, trained())
+    const unchosen = evaluatePartyMember(eevee, trained())
     expect(unchosen.assumedSpecies).toBe('イーブイ')
     expect(unchosen.notes.some((note) => note.includes('分岐'))).toBe(true)
 
-    const evolvedEevee = evaluateIndividual(
+    const evolvedEevee = evaluatePartyMember(
       eevee,
       trained({ evolutionByIndividualId: { eevee: '0134' } }),
     )
@@ -156,7 +157,7 @@ describe('trained evaluation', () => {
     expect(vaporeonPlan.options.map((option) => option.species)).not.toContain('ブースター')
     expect(vaporeonPlan.options.map((option) => option.species)).not.toContain('イーブイ')
     expect(vaporeonPlan.needsChoice).toBe(false)
-    const unreachableChoice = evaluateIndividual(
+    const unreachableChoice = evaluatePartyMember(
       ownedVaporeon,
       trained({ evolutionByIndividualId: { vaporeon: '0135' } }),
     )
@@ -166,7 +167,7 @@ describe('trained evaluation', () => {
     const holidayPlan = planEvolution(holiday)
     expect(holidayPlan.missingEvolutionInfo).toBe(true)
     expect(holidayPlan.options.map((option) => option.id)).toEqual(['0133-holiday'])
-    const holidayEval = evaluateIndividual(holiday, trained())
+    const holidayEval = evaluatePartyMember(holiday, trained())
     expect(holidayEval.assumedForm).toBe('ホリデー')
     expect(holidayEval.assumedSpecies).toBe('イーブイ')
     expect(holidayEval.notes.some((note) => note.includes('最終進化とは断定していません'))).toBe(true)
@@ -184,8 +185,8 @@ describe('trained evaluation', () => {
     expect(planEvolution(regular).uniqueFinalId).toBe('0195')
     expect(planEvolution(paldea).uniqueFinalId).toBe('0980')
 
-    const regularEval = evaluateIndividual(regular, trained())
-    const paldeaEval = evaluateIndividual(paldea, trained())
+    const regularEval = evaluatePartyMember(regular, trained())
+    const paldeaEval = evaluatePartyMember(paldea, trained())
     expect(regularEval.assumedSpecies).toBe('ヌオー')
     expect(regularEval.assumedForm).toBeNull()
     expect(regularEval.type).toBe('みず')
@@ -202,7 +203,7 @@ describe('trained evaluation', () => {
     })
     const plan = planEvolution(missing)
     expect(plan.missingMaster).toBe(true)
-    const evaluated = evaluateIndividual(missing, trained())
+    const evaluated = evaluatePartyMember(missing, trained())
     expect(evaluated.assumedSpecies).toBe('ホリデーイーブイもどき')
     expect(evaluated.notes.some((note) => note.includes('マスターに無い'))).toBe(true)
   })
@@ -227,7 +228,7 @@ describe('trained evaluation', () => {
     })
 
     const at = (level: number) =>
-      evaluateIndividual(target, trained({ targetLevel: level, evolutionByIndividualId: { unlocks: '0025' } }))
+      evaluatePartyMember(target, trained({ partyTargetLevel: level, evolutionByIndividualId: { unlocks: '0025' } }))
 
     expect(at(29).ingredients[1]?.unlocked).toBe(false)
     expect(at(30).ingredients[1]?.unlocked).toBe(true)
@@ -250,7 +251,7 @@ describe('trained evaluation', () => {
 
   it('uses current form and level when switched to current, and persists settings', () => {
     const quaxly = individual({ id: 'current', species: 'クワッス', level: 12, type: 'みず' })
-    const current = evaluateIndividual(quaxly, trained({ mode: 'current' }))
+    const current = evaluatePartyMember(quaxly, trained({ partyMode: 'current' }))
     expect(current.assumedSpecies).toBe('クワッス')
     expect(current.assumedLevel).toBe(12)
     expect(current.type).toBe('みず')
@@ -262,15 +263,31 @@ describe('trained evaluation', () => {
         memory.set(key, value)
       },
     }
-    saveEvaluationSettings(trained({ targetLevel: 70, mode: 'trained' }), storage)
-    expect(loadEvaluationSettings(storage)).toEqual(trained({ targetLevel: 70, mode: 'trained' }))
+    saveEvaluationSettings(trained({ partyTargetLevel: 70, partyMode: 'trained' }), storage)
+    expect(loadEvaluationSettings(storage)).toEqual(trained({ partyTargetLevel: 70, partyMode: 'trained' }))
     saveEvaluationSettings(
-      trained({ rankRole: 'berry', rankEmphasis: 'helpingBonus', targetIngredient: 'とくせんリンゴ' }),
+      trained({ rankRole: 'berry', rankMode: 'complete', targetIngredient: 'とくせんリンゴ' }),
       storage,
     )
     expect(loadEvaluationSettings(storage)).toEqual(
-      trained({ rankRole: 'berry', rankEmphasis: 'helpingBonus', targetIngredient: 'とくせんリンゴ' }),
+      trained({ rankRole: 'berry', rankMode: 'complete', targetIngredient: 'とくせんリンゴ' }),
     )
+  })
+
+  it.each(['role', 'helpingBonus'])('migrates %s and keeps only the party level on reload', (rankEmphasis) => {
+    const choices = { evolutionByIndividualId: { eevee: '0134' }, targetIngredient: 'とくせんリンゴ' }
+    const legacy = { ...choices, mode: 'current', targetLevel: 77, rankEmphasis }
+    const memory = new Map([[EVALUATION_SETTINGS_KEY, JSON.stringify(legacy)]])
+    const storage = {
+      getItem: (key: string) => memory.get(key) ?? null,
+      setItem: (key: string, value: string) => memory.set(key, value),
+    }
+    const migrated = loadEvaluationSettings(storage)
+    expect(migrated).toEqual(trained({ ...choices, partyMode: 'current', partyTargetLevel: 77, rankMode: 'practical' }))
+    const updated = { ...migrated, rankMode: 'complete' as const }
+    saveEvaluationSettings(updated, storage)
+    expect(JSON.parse(memory.get(EVALUATION_SETTINGS_KEY)!)).toEqual(updated)
+    expect(loadEvaluationSettings(storage)).toEqual(updated)
   })
 
   it('summarizes a trial party from evaluated views without changing the original individual', () => {
@@ -293,7 +310,7 @@ describe('trained evaluation', () => {
         { unlockLevel: 80, name: null },
       ],
     })
-    const evaluated = evaluateIndividual(quaxly, trained())
+    const evaluated = evaluatePartyMember(quaxly, trained())
     const view = evaluatedAsIndividual(quaxly, evaluated)
     const summary = summarizeParty(createParty('仮', [quaxly.id, null, null, null, null]), new Map([[quaxly.id, view]]))
 

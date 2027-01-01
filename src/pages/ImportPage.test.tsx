@@ -235,17 +235,19 @@ describe('Import page', () => {
     })
   })
 
-  it('rates a scan before saving, applies corrections with the selected emphasis and keeps the saved result', async () => {
+  it('rates a scan before saving, applies corrections with the selected mode and keeps the saved result', async () => {
     const user = userEvent.setup()
     const repository = createIndexedDbRepository()
     const detail = detailExtraction({ nature: { raw: 'まじめ', value: 'まじめ', status: 'ok', score: 1 } })
     detail.subskills[0] = { raw: 'きのみの数S', value: 'きのみの数S', status: 'ok', score: 1 }
     detail.subskills[1] = { raw: 'おてつだいボーナス', value: 'おてつだいボーナス', status: 'ok', score: 1 }
+    detail.subskills[3] = { raw: 'おてつだいスピードS', value: 'おてつだいスピードS', status: 'ok', score: 1 }
+    detail.subskills[4] = { raw: '最大所持数アップM', value: '最大所持数アップM', status: 'ok', score: 1 }
     recognizeScreenshot.mockResolvedValue(detailResult(detail))
     render(
       <MemoryRouter initialEntries={['/roster']}>
         <App repository={repository} evaluationSettings={{
-          ...DEFAULT_EVALUATION_SETTINGS, rankRole: 'berry', rankEmphasis: 'helpingBonus',
+          ...DEFAULT_EVALUATION_SETTINGS, rankMode: 'complete',
         }} />
       </MemoryRouter>,
     )
@@ -254,10 +256,12 @@ describe('Import page', () => {
     const preview = await screen.findByRole('region', { name: '保存前の評価' })
     expect(within(preview).getByText('判定保留')).toBeVisible()
     expect(preview).toHaveTextContent('サブスキルLv50の名前')
+    await user.click(screen.getByText('基本情報を編集'))
+    await user.type(screen.getByLabelText('種族'), 'ピカチュウ{Enter}')
     await user.type(screen.getByLabelText('Lv.50'), 'おてつだいスピードM{Enter}')
-    expect(within(preview).getByText('SS 11点')).toBeVisible()
+    expect(within(preview).getByText('SS 10点')).toBeVisible()
     await user.type(screen.getByLabelText('性格'), 'ゆうかん{Enter}')
-    expect(within(preview).getByText('SSS 13点')).toBeVisible()
+    expect(within(preview).getByText('SSS 12点')).toBeVisible()
     const breakdown = within(preview).getByRole('region', { name: '役割別の評価' })
     expect(breakdown).not.toBeVisible()
     await user.click(within(preview).getByText('保存前の評価'))
@@ -265,9 +269,9 @@ describe('Import page', () => {
     expect(await repository.listIndividuals()).toHaveLength(0)
     await user.click(screen.getByRole('button', { name: '保存' }))
     const saved = await screen.findByRole('region', { name: '保存した個体の評価' })
-    expect(within(saved).getByText('SSS 13点')).toBeVisible()
+    expect(within(saved).getByText('SSS 12点')).toBeVisible()
     await user.click(within(saved).getByText('評価の詳細'))
-    expect(within(saved).getByText('9点・S')).toBeVisible()
+    expect(within(saved).getByText('11.8点・SSS')).toBeVisible()
     await user.click(screen.getByRole('link', { name: '手持ちに戻る' }))
     expect(await screen.findByText('すず')).toBeVisible()
   })

@@ -8,7 +8,7 @@ import {
 import { displaySpecies } from './individual.ts'
 import {
   DEFAULT_TARGET_LEVEL,
-  type EvaluationMode,
+  type PartyMode,
   type EvaluationSettings,
 } from './evaluationSettings.ts'
 import type { Individual, IngredientSlot, SubskillSlot } from './types.ts'
@@ -44,7 +44,7 @@ export type EvaluatedIngredient = {
 export type EvaluatedIndividual = {
   individualId: string
   nickname: string | null
-  mode: EvaluationMode
+  mode: PartyMode | 'rank'
   currentLevel: number | null
   currentSpecies: string | null
   currentForm: string | null
@@ -63,6 +63,7 @@ export type EvaluatedIndividual = {
   ingredients: [EvaluatedIngredient, EvaluatedIngredient, EvaluatedIngredient]
   subskills: SubskillSlot[]
   evolution: EvolutionPlan
+  needsEvolutionChoice: boolean
   notes: string[]
 }
 
@@ -191,10 +192,10 @@ export function planEvolution(
 
 function assumedLevelFor(
   individual: Individual,
-  mode: EvaluationMode,
+  mode: PartyMode | 'rank',
   targetLevel: number,
 ): { assumedLevel: number | null; keptAboveTarget: boolean } {
-  if (mode === 'current') {
+  if (mode !== 'trained') {
     return { assumedLevel: individual.level, keptAboveTarget: false }
   }
   if (individual.level != null && individual.level > targetLevel) {
@@ -247,7 +248,7 @@ function evaluateIngredient(
     }
   }
 
-  if (unlocked === false) {
+  if (unlocked === false && !evolved) {
     return {
       slot,
       unlockLevel,
@@ -296,35 +297,54 @@ function evaluateIngredient(
   }
 }
 
+export type RankInput = EvaluatedIndividual & { mode: 'rank' }
+
 export function evaluateIndividual(
   individual: Individual,
   settings: EvaluationSettings,
   catalog: MasterCatalog = publishedMasterCatalog,
+): RankInput {
+  return projectIndividual(individual, settings, 'rank', catalog)
+}
+
+export function evaluatePartyMember(
+  individual: Individual,
+  settings: EvaluationSettings,
+  catalog: MasterCatalog = publishedMasterCatalog,
 ): EvaluatedIndividual {
+  return projectIndividual(individual, settings, settings.partyMode, catalog)
+}
+
+function projectIndividual<Mode extends EvaluatedIndividual['mode']>(
+  individual: Individual,
+  settings: EvaluationSettings,
+  mode: Mode,
+  catalog: MasterCatalog,
+): EvaluatedIndividual & { mode: Mode } {
   const plan = planEvolution(individual, catalog)
   const chosenId = settings.evolutionByIndividualId[individual.id]
   const currentPokemon = plan.currentMasterId
     ? catalog.pokemonById.get(plan.currentMasterId)
     : undefined
   const assumedPokemon =
-    settings.mode === 'current'
+    mode === 'current'
       ? currentPokemon
       : resolveAssumedPokemon(plan, chosenId, catalog)
   const { assumedLevel, keptAboveTarget } = assumedLevelFor(
     individual,
-    settings.mode,
-    settings.targetLevel || DEFAULT_TARGET_LEVEL,
+    mode,
+    settings.partyTargetLevel || DEFAULT_TARGET_LEVEL,
   )
   const evolved = Boolean(
     assumedPokemon && currentPokemon && assumedPokemon.id !== currentPokemon.id,
   )
   const notes: string[] = []
 
-  if (settings.mode === 'trained' && individual.level == null) {
+  if (mode === 'trained' && individual.level == null) {
     notes.push('現在Lvが未入力のため、目標Lvで解放状態を見ています。')
   }
   if (keptAboveTarget) {
-    notes.push(`現在Lv${individual.level}が目標Lv${settings.targetLevel}を超えているため、現在Lvのまま見ています。`)
+    notes.push(`現在Lv${individual.level}が目標Lv${settings.partyTargetLevel}を超えているため、現在Lvのまま見ています。`)
   }
   if (plan.missingMaster) {
     notes.push('種族・すがたがマスターに無いため、進化後の値は反映していません。')
@@ -332,7 +352,8 @@ export function evaluateIndividual(
   if (plan.missingEvolutionInfo) {
     notes.push('進化関係が未登録です。最終進化とは断定していません。')
   }
-  if (settings.mode === 'trained' && plan.needsChoice && !chosenId) {
+  const needsEvolutionChoice = mode !== 'current' && plan.needsChoice && chosenId !== assumedPokemon?.id
+  if (needsEvolutionChoice) {
     notes.push('進化先が分岐しています。仮定する姿を選んでください。')
   }
   if (evolved && assumedPokemon && assumedPokemon.mainSkill == null) {
@@ -343,7 +364,7 @@ export function evaluateIndividual(
   const assumedSpecies = assumedPokemon?.species ?? individual.species
   const assumedForm = assumedPokemon ? assumedPokemon.form : individual.form
   const type = evolved ? (assumedPokemon?.type ?? individual.type) : individual.type
-  const specialty = evolved ? (assumedPokemon?.specialty ?? individual.specialty) : individual.specialty
+  const specialty = evolved || mode === 'rank' ? (assumedPokemon?.specialty ?? individual.specialty) : individual.specialty
   const mainSkill = evolved
     ? (assumedPokemon?.mainSkill ?? null)
     : individual.mainSkill
@@ -372,7 +393,7 @@ export function evaluateIndividual(
   return {
     individualId: individual.id,
     nickname: individual.nickname,
-    mode: settings.mode,
+    mode,
     currentLevel: individual.level,
     currentSpecies: individual.species,
     currentForm: individual.form,
@@ -391,16 +412,17 @@ export function evaluateIndividual(
     ingredients,
     subskills: individual.subskills.map((slot) => ({ ...slot })),
     evolution: plan,
+    needsEvolutionChoice,
     notes,
   }
 }
 
-export function evaluateRoster(
+export function evaluatePartyRoster(
   individuals: Individual[],
   settings: EvaluationSettings,
   catalog: MasterCatalog = publishedMasterCatalog,
 ): Map<string, EvaluatedIndividual> {
-  return new Map(individuals.map((individual) => [individual.id, evaluateIndividual(individual, settings, catalog)]))
+  return new Map(individuals.map((individual) => [individual.id, evaluatePartyMember(individual, settings, catalog)]))
 }
 
 export function evaluatedAsIndividual(
@@ -437,6 +459,9 @@ export function formatAssumedState(evaluated: EvaluatedIndividual, format: 'full
         } as Individual)
       : '種族未入力'
   const level = evaluated.assumedLevel == null ? 'Lv未入力' : `Lv${evaluated.assumedLevel}`
+  if (evaluated.mode === 'rank') {
+    return format === 'compact' ? `${species} / 現在${level}` : `評価する姿: ${species} / 現在${level}`
+  }
   const modeLabel = evaluated.mode === 'trained' ? '育成後' : '現在'
   if (format === 'compact') return `${modeLabel} ${species} ${level}`
   return `${modeLabel}の仮定: ${species} / ${level}`
@@ -444,7 +469,7 @@ export function formatAssumedState(evaluated: EvaluatedIndividual, format: 'full
 
 export function formatEvaluatedIngredients(evaluated: EvaluatedIndividual): string {
   const parts = evaluated.ingredients.flatMap((slot) => {
-    if (slot.unlocked === false) {
+    if (slot.unlocked === false && evaluated.mode !== 'rank') {
       return [`${slot.slot}枠はLv${slot.unlockLevel}で解放`]
     }
     if (!slot.name && slot.count == null) {

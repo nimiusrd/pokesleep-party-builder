@@ -11,7 +11,7 @@ import { indexedDbRepository } from './storage/repository.ts'
 it('isolates the interactive sample, including parties and evaluation settings, and resets it on restart', async () => {
   const user = userEvent.setup()
   const original = await indexedDbRepository.createIndividual({ ...createEmptyDraft(), nickname: '手持ちの個体' })
-  const settings = { ...DEFAULT_EVALUATION_SETTINGS, targetLevel: 35 }
+  const settings = { ...DEFAULT_EVALUATION_SETTINGS, partyTargetLevel: 35 }
   saveEvaluationSettings(settings)
 
   const demo = await createDemoRepository()
@@ -27,6 +27,9 @@ it('isolates the interactive sample, including parties and evaluation settings, 
   expect(screen.getByRole('link', { name: 'ひかりの同種を比較' })).toHaveAttribute('href', '/demo/compare?from=demo-01')
   expect(screen.getByText('判定保留')).toBeVisible()
   await user.click(screen.getByRole('button', { name: '評価設定' }))
+  expect(screen.getByRole('radio', { name: '実用' })).toBeChecked()
+  await user.click(screen.getByRole('radio', { name: '完成' }))
+  await user.click(screen.getByRole('button', { name: '仮の編成' }))
   expect(screen.getByLabelText('目標Lv')).toHaveValue('60')
   await user.click(screen.getByRole('radio', { name: '現在' }))
   expect(loadEvaluationSettings()).toEqual(settings)
