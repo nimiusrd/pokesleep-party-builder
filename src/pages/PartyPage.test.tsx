@@ -94,6 +94,43 @@ async function seedRoster(repository: AppRepository) {
 }
 
 describe('Party page', () => {
+  it('keeps the recorded pattern through swaps and comparisons while totals use unlocked slots', async () => {
+    const user = userEvent.setup()
+    const repository = createIndexedDbRepository()
+    const base = { ...createEmptyDraft(), species: 'ピカチュウ', level: 12 }
+    const first = { name: 'とくせんリンゴ', count: 1 }
+    const second = { name: 'とくせんリンゴ', count: 2 }
+    const original = await repository.createIndividual({
+      ...base, nickname: 'りんご',
+      ingredients: [first, second, { name: 'とくせんリンゴ', count: 4 }],
+    })
+    await repository.createIndividual({
+      ...base, nickname: 'しょうが',
+      ingredients: [first, second, { name: 'あったかジンジャー', count: 3 }],
+    })
+    const saved = await repository.saveParty(createParty('朝', [original.id, null, null, null, null]))
+    renderParty(repository)
+
+    const card = await screen.findByRole('article')
+    expect(within(card).getByText('AAA')).toBeVisible()
+    expect(within(card).getAllByText('食材の構成')).toHaveLength(1)
+    await showCurrentEvaluation(user)
+    await user.click(within(card).getByRole('button', { name: '編集' }))
+    await user.click(screen.getByRole('button', { name: '1枠を交代' }))
+    const picker = screen.getByRole('region', { name: '1枠の候補' })
+    expect(within(picker).getByText('しょうが / ピカチュウ')).toHaveTextContent('AAB')
+    await user.click(within(picker).getByRole('button', { name: 'しょうがを1枠に入れる' }))
+    expect(screen.getByText('1枠: しょうが / ピカチュウ')).toHaveTextContent('AAB')
+    const summary = screen.getByRole('region', { name: '編集中の編成の確認' })
+    expect(within(summary).getByText('AAB')).toBeVisible()
+    expect(within(summary).getByText('食材: とくせんリンゴ 1')).toBeVisible()
+
+    await user.selectOptions(screen.getByLabelText('比較する編成1'), saved.id)
+    await user.click(screen.getByLabelText('編集中の編成を比較に含める'))
+    expect(within(screen.getByRole('region', { name: '朝' })).getByText('AAA')).toBeVisible()
+    expect(within(screen.getByRole('region', { name: '編集中: 朝' })).getByText('AAB')).toBeVisible()
+  })
+
   it('filters candidates and shows level, ingredients, unlocked subskills, and IDs', async () => {
     const user = userEvent.setup()
     const repository = createIndexedDbRepository()
@@ -106,6 +143,8 @@ describe('Party page', () => {
 
     expect(screen.getByText(/Lv25/)).toBeInTheDocument()
     expect(screen.getByText(/とくせんリンゴ×2/)).toBeInTheDocument()
+    expect(screen.getByText('いち / ピカチュウ')).toHaveTextContent('AB?')
+    expect(screen.getByText('に / ピカチュウ')).toHaveTextContent('A??')
     expect(screen.getByText(/解放済み: おてつだいボーナス、きのみの数S/)).toBeInTheDocument()
     expect(screen.getAllByText(/ピカチュウ/).length).toBeGreaterThan(1)
 

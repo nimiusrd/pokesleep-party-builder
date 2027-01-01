@@ -1,4 +1,4 @@
-import { findIngredientCount, findMasterPokemon, publishedMasterCatalog } from '../data/masterCatalog.ts'
+import { findIngredientCount, findMasterPokemon, publishedMasterCatalog, type MasterIngredientSlot } from '../data/masterCatalog.ts'
 import { isChangeableMainSkill } from '../ocr/matchMainSkill.ts'
 import { blankToNull, numberToInput, parseOptionalNumber } from './text.ts'
 import type { Individual, IndividualDraft } from './types.ts'
@@ -27,6 +27,21 @@ export type SpeciesFields = {
 
 export function changeSpecies(fields: SpeciesFields, species: string) {
   return { species, form: species.trim() === fields.species.trim() ? fields.form : '' }
+}
+
+// A/B/C はその食材が初めて候補になる枠。2枠目が A でも、Lv.60 専用の食材は C。
+function ingredientPattern(slots: MasterIngredientSlot[] | undefined, names: readonly (string | null)[]) {
+  if (!slots || slots.some((slot) => slot.customizable)) return null
+  const pattern = slots.map((slot, index) => {
+    const matches = (s: MasterIngredientSlot) => s.candidates.some(({ name }) => name === names[index])
+    return matches(slot) ? 'ABC'[slots.findIndex(matches)] : '?'
+  }).join('')
+  return pattern === '???' ? null : pattern
+}
+
+export function savedIngredientPattern({ species, form, ingredients }: Individual) {
+  const master = findMasterPokemon(publishedMasterCatalog, species, form)
+  return ingredientPattern(master?.ingredientSlots, ingredients.map((slot) => slot.name))
 }
 
 export function resolveSpeciesTraits(fields: SpeciesFields, existing?: Individual) {
@@ -63,13 +78,15 @@ export function resolveSpeciesTraits(fields: SpeciesFields, existing?: Individua
     }
   }
   const ingredients = [ingredientAt(0), ingredientAt(1), ingredientAt(2)]
+  const ingredientNames = ingredients.map((slot) => slot.name) as [string, string, string]
   return {
     formOptions: formsBySpecies.get(species ?? '') ?? [],
     hasRegularForm: !!findMasterPokemon(publishedMasterCatalog, species, null),
     type: fields.type ?? saved?.type ?? master?.type ?? '',
     specialty: fields.specialty ?? saved?.specialty ?? master?.specialty ?? '',
     mainSkill: fields.mainSkill ?? saved?.mainSkill ?? fixedSkill,
-    ingredientNames: ingredients.map((slot) => slot.name) as [string, string, string],
+    ingredientNames,
+    ingredientPattern: ingredientPattern(master?.ingredientSlots, ingredientNames),
     ingredientCounts: ingredients.map((slot) => slot.count) as [string, string, string],
     ingredientSlots: ingredients,
   }

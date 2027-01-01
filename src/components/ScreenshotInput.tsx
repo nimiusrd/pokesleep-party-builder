@@ -1,6 +1,7 @@
 import { Icon } from './Icon.tsx'
 
-export function ScreenshotInput({ disabled, onFile, onPaste }: {
+export function ScreenshotInput({ compact, disabled, onFile, onPaste }: {
+  compact: boolean
   disabled: boolean
   onFile: (file: File) => void
   onPaste: () => void
@@ -9,7 +10,7 @@ export function ScreenshotInput({ disabled, onFile, onPaste }: {
     <div className="file-field">
       <input
         id="import-file"
-        aria-label="PNG / JPEG を選ぶ"
+        aria-label={compact ? undefined : 'PNG / JPEG を選ぶ'}
         aria-describedby="import-description"
         className="visually-hidden"
         type="file"
@@ -22,13 +23,13 @@ export function ScreenshotInput({ disabled, onFile, onPaste }: {
         }}
       />
       <label className="secondary-button file-button" htmlFor="import-file">
-        <Icon name="import" size={24} />
-        スクショを選ぶ
+        <Icon name="import" size={compact ? 18 : 24} />
+        {compact ? '画像を変更' : 'スクショを選ぶ'}
       </label>
       <button type="button" className="secondary-button file-button" disabled={disabled}
-        aria-describedby="import-description" onClick={onPaste}>
-        <Icon name="clipboard" size={24} />
-        貼り付けて読み取る
+        aria-label="貼り付けて読み取る" aria-describedby="import-description" onClick={onPaste}>
+        <Icon name="clipboard" size={compact ? 18 : 24} />
+        {compact ? '貼り付け' : '貼り付けて読み取る'}
       </button>
     </div>
   )

@@ -335,12 +335,11 @@ input:focus-visible + .file-button {
   border-top: 1px solid var(--line);
 }
 
-.slot-list li span:first-child,
+.slot-list li > span:first-child,
 .check-list li span:first-child {
   flex: 0 0 auto;
 }
 
-.slot-list li span:last-child,
 .check-list li span:last-child {
   text-align: right;
   overflow-wrap: anywhere;
@@ -752,6 +751,20 @@ input::placeholder {
   align-items: flex-start;
 }
 
+.slot-list .record-identity {
+  flex: 1;
+  gap: 10px;
+}
+
+.party-member-info {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  column-gap: 12px;
+}
+
 .compare-grid {
   display: grid;
   gap: 12px;
@@ -780,6 +793,11 @@ input::placeholder {
 
 .button-row.compact {
   grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.compare-candidate {
+  width: 100%;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
 }
 
 .compare-sticky {

@@ -15,6 +15,7 @@ import type { EvaluationSettings } from './evaluationSettings.ts'
 import { displayName, displaySpecies, shortId } from './individual.ts'
 import { compareRanked, rankIndividual, type RankedIndividual } from './rankEvaluation.ts'
 import { RANK_ROLE_LABELS, type RankRoleMode } from './rankTable.ts'
+import { savedIngredientPattern } from './speciesTraits.ts'
 import type { Individual } from './types.ts'
 
 export type CompareSortKey = 'rank' | 'name' | 'recordedLevel'
@@ -25,6 +26,7 @@ export type CompareIdentity = {
   recordedSpeciesLabel: string
   recordedLevel: number | null
   recordedLevelLabel: string
+  ingredientPattern: string | null
 }
 
 export type CompareField = {
@@ -66,6 +68,7 @@ export function compareIdentity(individual: Individual): CompareIdentity {
     recordedSpeciesLabel: displaySpecies(individual),
     recordedLevel: individual.level,
     recordedLevelLabel,
+    ingredientPattern: savedIngredientPattern(individual),
     label: `${displayName(individual)} / ${displaySpecies(individual)} / ${recordedLevelLabel} / ID:${shortId(individual.id)}`,
   }
 }

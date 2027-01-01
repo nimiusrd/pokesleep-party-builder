@@ -5,7 +5,6 @@ import { displayName, displaySpecies } from '../domain/individual.ts'
 import { clearSlot, createParty, emptySlots, placeIndividual, slotIndexOf } from '../domain/party.ts'
 import {
   formatCountEntries,
-  formatMemberLine,
   formatUnknownIngredientEntries,
   summarizeParty,
 } from '../domain/partySummary.ts'
@@ -16,6 +15,7 @@ import { useEvaluation } from '../evaluation/EvaluationContext.tsx'
 import { useStorage } from '../storage/StorageContext.tsx'
 import { EvaluationSettingsPanel } from './EvaluationSettingsPanel.tsx'
 import { Icon } from './Icon.tsx'
+import { PartyMemberLabel, PartyMemberList } from './PartyMembers.tsx'
 import { SearchSelect } from './SearchSelect.tsx'
 
 type Props = {
@@ -136,8 +136,10 @@ function TrialParty({ active, individuals, rankedById }: TrialProps) {
 
   // 評価設定を切り替えても仮配置を保持し、試算は開いている間だけ行う。
   if (!active) return null
+  const individualsById = new Map<string, Individual>()
   const evaluatedIndividuals = new Map<string, Individual>()
   for (const individual of individuals) {
+    individualsById.set(individual.id, individual)
     const evaluated = rankedById.get(individual.id)?.evaluated
     if (evaluated) {
       evaluatedIndividuals.set(individual.id, evaluatedAsIndividual(individual, evaluated))
@@ -174,15 +176,15 @@ function TrialParty({ active, individuals, rankedById }: TrialProps) {
       </p>
       <ol className="editor-slots">
         {trialSlots.map((slot, index) => {
-          const individual = slot ? individuals.find((entry) => entry.id === slot) : undefined
+          const individual = slot ? individualsById.get(slot) : undefined
           const evaluated = slot ? rankedById.get(slot)?.evaluated : undefined
           return (
             <li key={`trial-slot-${index}`}>
               <div>
-                <p className="roster-name">
+                <PartyMemberLabel individual={individual}>
                   {index + 1}枠:{' '}
                   {individual ? `${displayName(individual)} / ${displaySpecies(individual)}` : '空き'}
-                </p>
+                </PartyMemberLabel>
                 {evaluated ? <p className="roster-meta">{evaluatedCandidateSummary(evaluated)}</p> : null}
               </div>
               <div className="slot-actions">
@@ -226,9 +228,9 @@ function TrialParty({ active, individuals, rankedById }: TrialProps) {
               return (
                 <li key={individual.id}>
                   <div>
-                    <p className="roster-name">
+                    <PartyMemberLabel individual={individual}>
                       {displayName(individual)} / {displaySpecies(individual)}
-                    </p>
+                    </PartyMemberLabel>
                     {evaluated ? <p className="roster-meta">{evaluatedCandidateSummary(evaluated)}</p> : null}
                   </div>
                   <button
@@ -262,14 +264,7 @@ function TrialParty({ active, individuals, rankedById }: TrialProps) {
           <p>数量不明の食材: {formatUnknownIngredientEntries(summary.ingredientsUnknown)}</p>
         ) : null}
         <p>解放済みおてつだいボーナス: {summary.helpingBonusCount}</p>
-        <ol className="slot-list compact-slots">
-          {trialParty.slots.map((slot, index) => (
-            <li key={`trial-summary-${index}`}>
-              <span>{index + 1}枠</span>
-              <span>{formatMemberLine(slot ? evaluatedIndividuals.get(slot) : undefined, slot)}</span>
-            </li>
-          ))}
-        </ol>
+        <PartyMemberList slots={trialParty.slots} recordedById={individualsById} viewsById={evaluatedIndividuals} />
       </section>
 
       <button type="button" className="secondary-button" onClick={cancelTrial}>

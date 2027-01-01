@@ -154,6 +154,11 @@ describe('Roster evaluation', () => {
       level: 22,
       type: 'ノーマル',
       specialty: 'スキル',
+      ingredients: [
+        { name: 'モーモーミルク', count: 1 },
+        { name: 'リラックスカカオ', count: 1 },
+        { name: 'マメミート', count: 3 },
+      ],
     })
     await repository.saveParty(createParty('元の編成', [eevee.id, null, null, null, null]))
     renderEvaluate(repository)
@@ -168,8 +173,10 @@ describe('Roster evaluation', () => {
 
     await user.click(screen.getByRole('button', { name: '仮の編成' }))
     await user.click(screen.getByRole('button', { name: '仮の1枠に追加' }))
+    expect(screen.getByText('ぶい / イーブイ')).toHaveTextContent('ABC')
     await user.click(screen.getByRole('button', { name: 'ぶいを仮の1枠に入れる' }))
-    expect(screen.getByText(/1枠: ぶい \/ イーブイ/)).toBeInTheDocument()
+    expect(screen.getByText(/1枠: ぶい \/ イーブイ/)).toHaveTextContent('ABC')
+    expect(within(screen.getByRole('region', { name: '仮の編成の確認' })).getByText('ABC')).toBeVisible()
     expect(screen.getByRole('region', { name: '仮の編成の確認' })).toHaveTextContent('みず 1')
 
     await user.click(screen.getByRole('button', { name: '仮の編成を取り消す' }))

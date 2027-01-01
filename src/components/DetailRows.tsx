@@ -25,6 +25,17 @@ export function BerryRow({ type, count }: { type: string | null; count?: ReactNo
   )
 }
 
+export function IngredientPatternBadge({ pattern, inEditor = false }: { pattern: string | null; inEditor?: boolean }) {
+  if (!pattern) return null
+  return (
+    <span className="ingredient-pattern" aria-live={inEditor ? 'polite' : undefined}
+      title="初期から選べる食材がA、Lv.30で加わる食材がB、Lv.60で加わる食材がCです。? は未判定です。">
+      {!inEditor && <span className="visually-hidden">食材の構成 </span>}
+      {pattern}
+    </span>
+  )
+}
+
 export function IngredientRow({ children }: { children: ReactNode }) {
   const id = useId()
   return (

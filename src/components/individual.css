@@ -222,6 +222,21 @@
   border-radius: 7px;
 }
 
+.record-identity {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.record-identity .ingredient-pattern,
+.compare-candidate .ingredient-pattern {
+  flex: none;
+  white-space: nowrap;
+  padding: 1px 6px;
+  font-size: .8rem;
+}
+
 .record-name {
   display: flex;
   align-items: baseline;
@@ -500,7 +515,7 @@
   grid-template-columns: minmax(0, 1fr) 8rem;
 }
 
-.stack-form .slot-group {
+.stack-form fieldset.slot-group {
   border: none;
   padding: 0;
 }
@@ -809,21 +824,213 @@
   margin: 18px 0;
 }
 
+.review-heading,
+.ingredients-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.review-heading .roster-heading,
+.review-heading .file-field {
+  margin: 0;
+}
+
+.review-heading .file-field .file-button {
+  flex-direction: row;
+  min-height: 40px;
+  padding: 6px 10px;
+  gap: 6px;
+  border: 1px solid var(--edge);
+  background: #fff;
+  font-size: .83rem;
+}
+
+.review-heading ~ .status {
+  font-size: .86rem;
+}
+
+.review-heading ~ .review-layout {
+  margin-top: 10px;
+}
+
+.review-profile > summary,
+.compact-rating > details > summary {
+  display: grid;
+  align-items: center;
+  list-style: none;
+  font-size: .86rem;
+}
+
+.review-profile > summary::-webkit-details-marker,
+.compact-rating > details > summary::-webkit-details-marker {
+  display: none;
+}
+
+.review-profile > summary {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 8px;
+  padding: 12px var(--gutter);
+  color: var(--muted);
+}
+
+.profile-title,
+.profile-meta,
+.profile-edit,
+.compact-rating summary strong {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.profile-title,
+.profile-meta {
+  flex-wrap: wrap;
+  gap: 2px 12px;
+}
+
+.profile-title strong {
+  font-size: 1.1rem;
+  color: var(--ink);
+}
+
+.profile-meta {
+  grid-column: 1/-1;
+}
+
+.profile-edit {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.review-profile[open] > summary .profile-edit svg:last-child,
+.compact-rating > details[open] > summary > svg {
+  transform: rotate(180deg);
+}
+
+.review-profile[open] > summary {
+  border-bottom: 1px solid var(--line);
+}
+
+.review-profile .identity-fields {
+  padding-bottom: 0;
+}
+
+.ingredients-heading {
+  background: var(--mint);
+  padding-right: var(--gutter);
+}
+
+.ingredients-heading h4 {
+  gap: 7px;
+  padding-right: 0;
+}
+
+.ingredient-pattern {
+  padding: 2px 7px;
+  border-radius: 6px;
+  color: #fff;
+  background: #096c64;
+  font: 700 .85rem/1.35 ui-monospace, monospace;
+  letter-spacing: .06em;
+}
+
+.review-sheet .detail-section h4 {
+  padding-block: 7px;
+}
+
+.review-sheet .detail-section .detail-body {
+  padding-block: 9px 12px;
+}
+
+.review-sheet .subskill-grid {
+  align-items: stretch;
+}
+
+.review-sheet .subskill-grid > div {
+  grid-template-rows: auto 1fr;
+  align-items: stretch;
+}
+
+.review-sheet .subskill-grid .search-select {
+  align-content: stretch;
+}
+
+.compact-rating {
+  padding-block: 4px;
+}
+
+.compact-rating > details > summary {
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  gap: 2px 12px;
+}
+
+.compact-rating summary strong {
+  font-size: .95rem;
+}
+
+.compact-rating summary > span:last-of-type {
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.compact-rating .rating-missing {
+  margin: 0 0 8px;
+}
+
+@media (min-width: 700px) {
+  .review-sheet .subskill-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .review-sheet .subskill-grid > :last-child .search-options { left: auto; }
+  .review-sheet .detail-section .search-value { font-size: .9rem; padding-inline: 8px 24px; }
+  .review-sheet .detail-section .search-control::after { right: 10px; }
+  .review-sheet .ingredient-slot {
+    grid-template-columns: minmax(0, 1fr) 5.25rem;
+    grid-template-rows: auto 1fr;
+  }
+  .review-sheet .ingredient-slot .slot-level { grid-column: 1/-1; }
+  .review-sheet .ingredient-slot .search-control input { padding-inline: 8px 24px; }
+  .review-sheet .ingredient-slot > .search-select:last-child { gap: 3px; }
+}
+
+@media (max-width: 599px) {
+  .review-profile > summary { font-size: .8rem; }
+  .profile-title { gap: 2px 7px; }
+  .profile-title strong { font-size: 1rem; }
+  .compact-rating { padding-inline: 12px; }
+  .compact-rating > details > summary { grid-template-columns: auto 1fr auto; }
+  .compact-rating summary > span:last-of-type { grid-column: 1/3; font-size: .8rem; }
+  .compact-rating summary > svg { grid-area: 1/3/3; }
+  .compact-rating .rating-score, .compact-rating .rating-pending { justify-self: start; }
+}
+
 .review-notes {
-  align-self: start;
-  min-width: 0;
+  margin-top: 16px;
+  padding-block: 0;
 }
 
-.review-notes h3 {
-  margin-bottom: 10px;
+.review-notes > summary {
+  padding: 14px 0;
+  color: var(--accent);
+  font-weight: 700;
 }
 
-.review-notes .stack-form {
+.review-notes > .stack-form {
+  padding-bottom: 16px;
+}
+
+.review-notes fieldset {
   background: #f6f9fb;
 }
 
-.review-notes .stack-form .hint {
-  margin: 0;
+.review-notes legend {
+  font-size: .92rem;
+  font-weight: 700;
+}
+
+.review-notes p + p {
+  margin-top: 4px;
 }
 
 .review-row {
@@ -868,22 +1075,7 @@
 }
 
 .review-notes .suggestion-link {
-  margin-top: 12px;
   color: var(--accent);
-}
-
-.review-save,
-.review-layout > .individual-rating,
-.review-layout > .hint,
-.review-layout > .error-banner {
-  grid-column: 1/-1;
-}
-
-@media (min-width: 1000px) {
-  .app-shell:has(.review-layout) { width: min(1176px, 100%); }
-  .suggestion-link a, .review-notes .suggestion-link { display: none; }
-  .suggestion-link:not(:has(span)) { display: none; }
-  .review-layout { grid-template-columns: minmax(0, 1fr) 21rem; gap: 20px; }
 }
 
 @media (min-width: 700px) {
@@ -913,7 +1105,7 @@
   .slot-group .search-value { font-size: .85rem; }
   .detail-section h4 { font-size: .93rem; }
   .review-save { grid-template-columns: minmax(0, 1fr); }
-  .review-notes { padding: 14px; }
+  .review-notes { padding-inline: 14px; }
   .record-list { padding: 0 10px; }
   .record { --gap: 9px; }
   .roster-tool-buttons { gap: 6px; }
