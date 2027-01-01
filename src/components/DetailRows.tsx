@@ -1,6 +1,6 @@
 import { useId, type ReactNode } from 'react'
 import { berryForType } from '../domain/berries.ts'
-import { NATURE_EFFECTS, NATURE_STAT_LABELS } from '../domain/rankTable.ts'
+import { natureEffect, NATURE_STAT_LABELS } from '../domain/rankTable.ts'
 import { Icon } from './Icon.tsx'
 
 export function SlotLevel({ level, unlock }: { level: number | null; unlock: number }) {
@@ -46,12 +46,17 @@ export function IngredientRow({ children }: { children: ReactNode }) {
   )
 }
 
-export function NatureRow({ nature, children }: { nature: string | null; children: ReactNode }) {
-  const effect = nature && Object.hasOwn(NATURE_EFFECTS, nature) ? NATURE_EFFECTS[nature] : null
+export function NatureRow({ nature, mintUsed, children }: {
+  nature: string | null
+  mintUsed?: boolean
+  children: ReactNode
+}) {
+  const effect = mintUsed ? null : natureEffect(nature)
   return (
     <div className="nature-row">
       {children}
       <div className="nature-effects" aria-live="polite">
+        {mintUsed && 'ミント使用済み・補正なし'}
         {effect?.up && (
           <span>{NATURE_STAT_LABELS[effect.up]}<strong className="stat-up" aria-hidden="true">▲</strong>
             <span className="visually-hidden">上昇</span></span>

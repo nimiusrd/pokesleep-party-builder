@@ -19,6 +19,71 @@ function renderEvaluate(repository = createIndexedDbRepository()) {
 }
 
 describe('Roster evaluation', () => {
+  it('shows the mint comparison and common cap without a seed target, but holds unknown natures', async () => {
+    const user = userEvent.setup()
+    const repository = createIndexedDbRepository()
+    const skills = ['おてつだいスピードM', 'おてつだいボーナス', 'げんき回復ボーナス', '最大所持数アップL', '睡眠EXPボーナス']
+    const draft = {
+      ...createEmptyDraft(), species: 'ワニノコ', level: 25,
+      subskills: SUBSKILL_UNLOCK_LEVELS.map((unlockLevel, i) => ({ unlockLevel, name: skills[i] })),
+    }
+    await repository.createIndividual({ ...draft, nature: 'ひかえめ' })
+    await repository.createIndividual({ ...draft, nickname: '未確認' })
+    renderEvaluate(repository)
+    await user.click(await screen.findByRole('button', { name: 'ワニノコの評価の詳細' }))
+    await user.click(screen.getByText('まっしろミント'))
+    const period = await screen.findByRole('region', { name: 'Lv.25〜70' })
+    expect(period).toHaveTextContent('たねは使用不可')
+    expect(period).toHaveTextContent('全条件共通 上限B きのみの数Sなし')
+    expect(period).toHaveTextContent('ミントのみB 4点+2点')
+    expect(period).not.toHaveTextContent('併用')
+    await user.click(screen.getByRole('button', { name: '未確認の評価の詳細' }))
+    const unknown = within(screen.getByRole('region', { name: '未確認の役割ランク' }))
+    await user.click(unknown.getByText('まっしろミント'))
+    expect(await unknown.findByText(/評価と差分は判定保留.*性格/)).toBeVisible()
+    expect(unknown.queryByRole('table')).not.toBeInTheDocument()
+  })
+
+  it('keeps the original nature when recording mint use and only offers seeds afterwards', async () => {
+    const user = userEvent.setup()
+    const repository = createIndexedDbRepository()
+    const skills = ['食材確率アップS', 'おてつだいボーナス', 'げんき回復ボーナス', 'おてつだいスピードS', '睡眠EXPボーナス']
+    const nuts = { name: 'ひとくちナッツ', count: null }
+    const member = await repository.createIndividual({
+      ...createEmptyDraft(), species: 'エルフーン', level: 51, nature: 'ひかえめ', ingredients: [nuts, nuts, nuts],
+      subskills: SUBSKILL_UNLOCK_LEVELS.map((unlockLevel, i) => ({ unlockLevel, name: skills[i] })),
+    })
+    renderEvaluate(repository)
+    await user.click(await screen.findByRole('button', { name: 'エルフーンの評価の詳細' }))
+    await user.click(screen.getByText('まっしろミント'))
+    const table = await screen.findByRole('table', { name: 'Lv.51〜69の評価比較' })
+    expect(table).toHaveTextContent('未使用S 8.8点')
+    expect(table).toHaveTextContent('ミントのみA 7.8点-1点')
+    expect(table).toHaveTextContent('たねのみSS 10.8点+2点')
+    expect(table).toHaveTextContent('併用S 9.8点+1点')
+    expect(await repository.getIndividual(member.id)).toEqual(member)
+
+    await user.click(screen.getByText('記録を確認'))
+    await user.click(await screen.findByRole('button', { name: '編集' }))
+    await user.click(screen.getByLabelText('まっしろミント使用済み'))
+    expect(screen.getByLabelText('性格')).toHaveValue('ひかえめ')
+    expect(screen.getByRole('region', { name: '保存前の評価' })).toHaveTextContent('A 7.8点')
+    await user.click(screen.getByRole('button', { name: '変更を保存' }))
+    await waitFor(() => expect(screen.getByRole('region', { name: 'エルフーンの評価' })).toHaveTextContent('A 7.8点'))
+    await user.click(screen.getByRole('button', { name: 'エルフーンの評価の詳細' }))
+    expect(screen.queryByText('まっしろミント')).not.toBeInTheDocument()
+    const detail = screen.getByRole('region', { name: 'エルフーンの役割ランク' })
+    expect(detail).toHaveTextContent('性格「ひかえめ」食材おてつだい確率↑（2点 → 0点）')
+    expect(detail).toHaveTextContent('性格「ひかえめ」おてつだいスピード↓（-1点 → 0点）')
+    await user.click(within(detail).getByText('サブスキルのたね'))
+    const used = await within(detail).findByRole('table', { name: 'Lv.51〜69の評価比較' })
+    expect(used).toHaveTextContent('たね未使用A 7.8点')
+    expect(used).toHaveTextContent('たね1個S 9.8点')
+    expect(used).not.toHaveTextContent(/ミントのみ|併用/)
+    const restored = parseBackupText(serializeBackup(await repository.exportBackup()))
+    expect(restored.individuals[0]).toMatchObject({ nature: 'ひかえめ', mintUsed: true })
+  })
+
   it('shows seed competition by level and keeps the preview local to the open detail', async () => {
     const user = userEvent.setup()
     const repository = createIndexedDbRepository()
@@ -43,8 +108,13 @@ describe('Roster evaluation', () => {
     expect(detail).toHaveTextContent('Lv.50からスキルレベルアップSも抽選対象')
     const period = within(detail).getByRole('region', { name: 'Lv.50〜70' })
     expect(period).toHaveTextContent('最少1個・最大2個で確定')
-    expect(period).toHaveTextContent(/最良.*実用A 6点 → S 8点\+2点.*完成A 6点 → S 8点\+2点/)
-    expect(period).toHaveTextContent(/最悪.*A 6点 → A 6点点数不変/)
+    const table = within(period).getByRole('table')
+    expect(table).toHaveTextContent('条件実用完成未使用A 6点A 6点')
+    expect(table).toHaveTextContent('たねのみ最良S 8点+2点S 8点+2点')
+    expect(table).toHaveTextContent('併用最良S 8点+2点S 8点+2点')
+    expect(table).toHaveTextContent('ミントを節約できます')
+    expect(table).toHaveTextContent('たねのみ最悪A 6点点数不変')
+    expect(table).toHaveTextContent('併用最悪A 6点点数不変')
     await user.selectOptions(target, within(target).getByRole('option', { name: /スキルレベルアップS/ }))
     expect(detail).toHaveTextContent('1個で狙った強化が確定する期間はありません')
     expect(detail).not.toHaveTextContent('推奨')
@@ -67,11 +137,15 @@ describe('Roster evaluation', () => {
     await user.click(await screen.findByRole('button', { name: 'ヒコザルの評価の詳細' }))
     await user.click(screen.getByText('サブスキルのたね'))
     const period = await screen.findByRole('region', { name: 'Lv.50〜69' })
-    expect(period).toHaveTextContent('実用SS 10点 → SS 11点+1点')
-    expect(period).toHaveTextContent('完成SS 11点 → SS 12点+1点')
+    expect(period).toHaveTextContent('条件実用完成未使用SS 10点SS 11点')
+    expect(period).toHaveTextContent('ミントのみS 7点-3点S 8点-3点')
+    expect(period).toHaveTextContent('たねのみSS 11点+1点SS 12点+1点')
+    expect(period).toHaveTextContent('併用S 8点-2点S 9点-2点')
+    expect(period).toHaveTextContent('たねのみが実用で最高評価')
     expect(screen.getByText(/推奨.*Lv.70/)).toBeVisible()
     await user.click(screen.getByRole('button', { name: '評価設定' }))
     await user.click(screen.getByRole('radio', { name: '完成' }))
+    expect(period).toHaveTextContent('たねのみが完成で最高評価')
     expect(screen.getByText(/推奨.*Lv.50〜69/)).toBeVisible()
     expect(screen.getByText(/現在Lv.15.*使用不可/)).toBeVisible()
     expect(screen.queryByRole('combobox', { name: '狙う強化' })).not.toBeInTheDocument()

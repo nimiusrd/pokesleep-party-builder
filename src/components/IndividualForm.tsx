@@ -27,6 +27,7 @@ function toFormState(individual?: Individual): IndividualInput {
     level: numberToInput(draft.level),
     sp: numberToInput(draft.sp),
     nature: textToInput(draft.nature),
+    mintUsed: draft.mintUsed,
     ingredientNames: [draft.ingredients[0].name, draft.ingredients[1].name, draft.ingredients[2].name],
     ingredientCounts: [null, null, null],
     mainSkillLevel: numberToInput(draft.mainSkillLevel),
@@ -90,6 +91,7 @@ export function IndividualForm({
         form={form}
         traits={traits}
         onChange={update}
+        onMintChange={(used) => update('mintUsed', used)}
         onSpeciesChange={(changes) => setForm({ ...form, ...changes })}
         onIngredientName={(index, value) => {
           const next = [...form.ingredientNames] as IndividualInput['ingredientNames']

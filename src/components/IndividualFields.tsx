@@ -18,6 +18,7 @@ type Props = {
   form: IndividualInput
   traits: ReturnType<typeof resolveSpeciesTraits>
   onChange: (field: InputField, value: string) => void
+  onMintChange: (used: boolean) => void
   onSpeciesChange: (changes: Pick<SpeciesFields, 'species' | 'form'>) => void
   onIngredientName: (index: number, value: string) => void
   onIngredientCount: (index: number, value: string) => void
@@ -53,7 +54,7 @@ function ProfileSummary({ form, traits }: Pick<Props, 'form' | 'traits'>) {
 }
 
 export function IndividualFields({
-  form, traits, onChange, onSpeciesChange, onIngredientName, onIngredientCount, onSubskill, review,
+  form, traits, onChange, onMintChange, onSpeciesChange, onIngredientName, onIngredientCount, onSubskill, review,
 }: Props) {
   const level = Number(form.level) || null
   const identity = (
@@ -111,10 +112,17 @@ export function IndividualFields({
     </div>
   )
   const nature = (
-    <NatureRow nature={form.nature}>
-      <SearchSelect label="性格" placeholder="選択" wrapValue options={NATURES} value={form.nature}
-        onChange={(value) => onChange('nature', value)} />
-    </NatureRow>
+    <>
+      <NatureRow nature={form.nature} mintUsed={form.mintUsed}>
+        <SearchSelect label="性格" placeholder="選択" wrapValue options={NATURES} value={form.nature}
+          onChange={(value) => onChange('nature', value)} />
+      </NatureRow>
+      <label className="checkbox-label">
+        <input type="checkbox" checked={form.mintUsed ?? false}
+          onChange={(event) => onMintChange(event.target.checked)} />
+        まっしろミント使用済み
+      </label>
+    </>
   )
 
   // 読み取り成功時だけ、厳選で見比べる項目を常に開いておく。

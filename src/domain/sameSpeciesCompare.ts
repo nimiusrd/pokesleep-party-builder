@@ -273,7 +273,7 @@ export function compareFields(ranked: RankedIndividual): CompareField[] {
     },
     { key: 'unlockedSubskills', label: '解放済みサブスキル', value: formatUnlockedSubskills(evaluated) },
     { key: 'futureSubskills', label: '将来のサブスキル', value: formatFutureSubskills(evaluated) },
-    { key: 'nature', label: '性格', value: evaluated.nature ?? '未確認' },
+    { key: 'nature', label: '性格', value: (evaluated.nature ?? '未確認') + (evaluated.mintUsed ? '（ミント使用済み）' : '') },
     { key: 'team', label: '現在のおてつだいボーナス', value: ranked.helpingBonusNote },
     {
       key: 'unconfirmed',

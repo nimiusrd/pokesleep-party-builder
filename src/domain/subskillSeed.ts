@@ -20,17 +20,23 @@ type SeedCost = { minimum: number; guaranteed: number | null }
 export type SeedTarget = Upgrade & SeedCost
 export type SeedOutcome = Upgrade & {
   after: Results
+  both: Results | null
   delta: Record<RankMode, number>
 }
 
-export type SeedPeriod = LevelRange & {
-  before: Results
+type DrawSummary = {
   outcomes: SeedOutcome[]
-  targets: SeedTarget[]
   best: SeedOutcome | null
   worst: SeedOutcome | null
   sameResult: boolean
   guaranteedRankUp: boolean
+}
+
+export type SeedPeriod = LevelRange & DrawSummary & {
+  before: Results
+  mint: Results | null
+  combined: DrawSummary | null
+  targets: SeedTarget[]
 }
 
 type SeedOption = {
@@ -109,26 +115,62 @@ function reachableTargets(slots: Skill[], level: number): SeedTarget[] {
   return targets
 }
 
+function summarizeDraw(candidates: SeedOutcome[], mode: RankMode, before: Results, key: 'after' | 'both'): DrawSummary {
+  const score = (item: SeedOutcome) => item[key]![mode]
+  const outcomes = [...candidates].sort((a, b) => compareRanked(score(a), score(b)))
+  const best = outcomes[0] ?? null
+  const worst = outcomes.at(-1) ?? null
+  return {
+    outcomes, best, worst,
+    sameResult: !!best && !!worst && compareRanked(score(best), score(worst)) === 0,
+    guaranteedRankUp: !!worst && compareRanks(score(worst).rank, before[mode].rank) < 0,
+  }
+}
+
 function evaluatePeriod(ranked: RankedIndividual, slots: Skill[], range: LevelRange): SeedPeriod {
   const { evaluated, role, mode, targetIngredient } = ranked
   // rankIndividual と共通の採点処理に、進化先・役割・比較時の共通食材を解決済みの入力を渡す。
   const atLevel = { ...evaluated, currentLevel: range.start, assumedLevel: range.start }
-  const score = (subskills: Skill[]) => rankEvaluated(
-    { ...atLevel, subskills }, { rankRole: role ?? 'auto', rankMode: mode, targetIngredient },
+  const score = (subskills: Skill[], mintUsed = evaluated.mintUsed) => rankEvaluated(
+    { ...atLevel, subskills, mintUsed }, { rankRole: role ?? 'auto', rankMode: mode, targetIngredient },
   ).results
   const before = score(slots)
+  const mint = evaluated.mintUsed ? null : score(slots, true)
   const outcomes = availableUpgrades(slots, range.start).map((upgrade) => {
-    const after = score(applySeed(slots, upgrade))
+    const upgraded = applySeed(slots, upgrade)
+    const after = score(upgraded)
+    const both = mint ? score(upgraded, true) : null
     const difference = (key: RankMode) => after[key].score! - before[key].score!
-    return { ...upgrade, after, delta: { practical: difference('practical'), complete: difference('complete') } }
-  }).sort((a, b) => compareRanked(a.after[mode], b.after[mode]))
-  const best = outcomes[0] ?? null
-  const worst = outcomes.at(-1) ?? null
+    return { ...upgrade, after, both, delta: { practical: difference('practical'), complete: difference('complete') } }
+  })
+  // 確率の上限が変わるので、併用時の最良・最悪はたね単独の順を流用しない。
+  const combined = mint && outcomes.length ? summarizeDraw(outcomes, mode, before, 'both') : null
   return {
-    ...range, before, outcomes, best, worst,
+    ...range, ...summarizeDraw(outcomes, mode, before, 'after'), before, mint, combined,
     targets: reachableTargets(slots, range.start),
-    sameResult: !!best && !!worst && compareRanked(best.after[mode], worst.after[mode]) === 0,
-    guaranteedRankUp: !!worst && compareRanks(worst.after[mode].rank, before[mode].rank) < 0,
+  }
+}
+
+// 同じ抽選結果の中で比較する。同評価なら少ない個数を優先し、単独同士の同点は両方残す。
+export function compareItemChoices(period: SeedPeriod, outcome: SeedOutcome | null, mode: RankMode) {
+  const before = period.before[mode]
+  const mint = period.mint?.[mode]
+  const seed = outcome?.after[mode]
+  const both = outcome?.both?.[mode]
+  const choices = [
+    { key: 'before', result: before, count: 0 },
+    { key: 'seed', result: seed, count: 1 },
+    { key: 'mint', result: mint, count: 1 },
+    { key: 'both', result: both, count: 2 },
+  ] as const
+  const available = choices.flatMap(({ key, result, count }) => result ? [{ key, result, count }] : [])
+  const compare = (a: typeof available[number], b: typeof available[number]) =>
+    compareRanked(a.result, b.result) || a.count - b.count
+  const best = available.reduce((a, b) => compare(a, b) <= 0 ? a : b)
+  return {
+    preferred: available.filter((item) => compare(item, best) === 0).map(({ key }) => key),
+    savesMint: !!both && !!seed && compareRanked(seed, both) === 0,
+    savesSeed: !!both && !!mint && compareRanked(mint, both) === 0,
   }
 }
 
@@ -137,17 +179,27 @@ export function seedTargetKey(target: Upgrade) {
 }
 
 // 解放で抽選、必要個数、または評価が変わる境界は残す。
-function samePeriod(a: SeedPeriod, b: SeedPeriod) {
-  return a.targets.length === b.targets.length && a.targets.every((target, i) => {
-    const other = b.targets[i]
-    return seedTargetKey(target) === seedTargetKey(other) &&
-      target.minimum === other.minimum && target.guaranteed === other.guaranteed
-  }) && RANK_MODES.every((mode) => {
-    const left = a.before[mode]
-    const right = b.before[mode]
+function sameResults(a: Results | null, b: Results | null) {
+  if (!a || !b) return a === b
+  return RANK_MODES.every((mode) => {
+    const left = a[mode]
+    const right = b[mode]
     return compareRanked(left, right) === 0 && left.chance === right.chance &&
       left.caps.length === right.caps.length && left.caps.every((cap, i) => cap.reason === right.caps[i].reason)
   })
+}
+
+function samePeriod(a: SeedPeriod, b: SeedPeriod) {
+  return sameResults(a.before, b.before) && sameResults(a.mint, b.mint) &&
+    a.targets.length === b.targets.length && a.targets.every((target, i) => {
+      const other = b.targets[i]
+      return seedTargetKey(target) === seedTargetKey(other) &&
+        target.minimum === other.minimum && target.guaranteed === other.guaranteed
+    }) && a.outcomes.length === b.outcomes.length && a.outcomes.every((item, i) => {
+      const other = b.outcomes[i]
+      return seedTargetKey(item) === seedTargetKey(other) &&
+        sameResults(item.after, other.after) && sameResults(item.both, other.both)
+    })
 }
 
 function comparePlans(a: SeedOption, b: SeedOption, mode: RankMode) {

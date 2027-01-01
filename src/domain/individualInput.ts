@@ -7,6 +7,7 @@ export type IndividualInput = SpeciesFields & {
   level: string
   sp: string
   nature: string
+  mintUsed?: boolean
   mainSkillLevel: string
   subskills: string[]
 }
@@ -21,6 +22,7 @@ function toDraft(form: IndividualInput): IndividualDraft {
     type: blankToNull(form.type),
     specialty: blankToNull(form.specialty),
     nature: blankToNull(form.nature),
+    mintUsed: form.mintUsed,
     ingredients: ingredientsForDraft(form),
     mainSkill: blankToNull(form.mainSkill),
     mainSkillLevel: parseOptionalNumber(form.mainSkillLevel),

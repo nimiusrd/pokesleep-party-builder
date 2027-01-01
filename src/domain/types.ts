@@ -27,6 +27,7 @@ export type Individual = {
   type: string | null
   specialty: string | null
   nature: string | null
+  mintUsed?: boolean
   ingredients: [IngredientSlot, IngredientSlot, IngredientSlot]
   mainSkill: string | null
   mainSkillLevel: number | null

@@ -341,6 +341,34 @@ describe('Compare page', () => {
 })
 
 describe('v3 comparison screen', () => {
+  it('keeps ordinary places while previewing an improvement beyond the leading score', async () => {
+    const user = userEvent.setup()
+    const repository = createIndexedDbRepository()
+    const first = await repository.createIndividual(quaxlyDraft('先頭', { level: 25, nature: 'さみしがり' }))
+    const next = await repository.createIndividual(quaxlyDraft('試算', {
+      level: 25, nature: 'ようき', subskills: [{ unlockLevel: 10, name: '食材確率アップS' }, ...neutralSkills.slice(1)],
+    }))
+    render(
+      <MemoryRouter initialEntries={[`/compare?from=${first.id}`]}>
+        <App repository={repository} />
+      </MemoryRouter>,
+    )
+    const detail = await screen.findByRole('region', { name: /^試算 .*の役割ランク/ })
+    const toggle = within(detail).getByText('まっしろミント')
+    const places = () => screen.getAllByRole('heading', { name: /^[12]位/ }).map((item) => item.textContent)
+    const original = places()
+    expect(original).toEqual([expect.stringMatching(/^1位 \/ 先頭/), expect.stringMatching(/^2位 \/ 試算/)])
+    await user.click(toggle)
+    const table = await within(detail).findByRole('table')
+    expect(table).toHaveTextContent('未使用C 0点上限A 食材確率補正が0点')
+    expect(table).toHaveTextContent('ミントのみC 2点+2点上限解除')
+    expect(table).toHaveTextContent('併用B 4点+4点上限解除')
+    expect(places()).toEqual(original)
+    await user.click(toggle)
+    expect(places()).toEqual(original)
+    expect(await repository.getIndividual(next.id)).toEqual(next)
+  })
+
   it('shows both results, switches the ranking mode and applies an ingredient override to all candidates', async () => {
     const user = userEvent.setup()
     const repository = createIndexedDbRepository()
