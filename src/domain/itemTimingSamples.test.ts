@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { itemTimingSamples, type ItemTimingSample } from './__fixtures__/itemTiming.ts'
 import { DEFAULT_EVALUATION_SETTINGS } from './evaluationSettings.ts'
 import { createEmptyDraft, createIndividual } from './individual.ts'
+import { DEFAULT_ITEM_FILTERS, itemRecommendations, selectItemCandidates } from './itemRecommendations.ts'
 import { compareRanked, rankIndividual, type RankedIndividual } from './rankEvaluation.ts'
 import { compareRanks } from './rankTable.ts'
 import { simulateSubskillSeed } from './subskillSeed.ts'
@@ -11,9 +12,9 @@ function score({ practical, complete }: RankedIndividual['results']) {
   return [practical.score, practical.rank, complete.score, complete.rank]
 }
 
-function simulate(sample: ItemTimingSample) {
+function sampleIndividual(sample: ItemTimingSample) {
   const { specialty, nature, names, pattern } = sample
-  const individual = createIndividual({
+  return createIndividual({
     ...createEmptyDraft(),
     species: 'テスト用',
     level: sample.start,
@@ -26,7 +27,10 @@ function simulate(sample: ItemTimingSample) {
     ],
     subskills: SUBSKILL_UNLOCK_LEVELS.map((unlockLevel, i) => ({ unlockLevel, name: names[i] })),
   }, sample.id)
-  return simulateSubskillSeed(rankIndividual(individual, DEFAULT_EVALUATION_SETTINGS)).periods
+}
+
+function simulate(sample: ItemTimingSample) {
+  return simulateSubskillSeed(rankIndividual(sampleIndividual(sample), DEFAULT_EVALUATION_SETTINGS)).periods
 }
 
 describe('育成アイテムの使用区間と抽選結果', () => {
@@ -86,5 +90,25 @@ describe('育成アイテムの使用区間と抽選結果', () => {
     }
     expect(counts(false)).toEqual({ available: 9, possible: 4, guaranteed: 3, mint: 3, any: 7 })
     expect(counts(true)).toEqual({ available: 37, possible: 14, guaranteed: 10, mint: 3, any: 17 })
+  })
+
+  it.each([
+    ['now', 4, 3, 7],
+    ['future', 14, 10, 17],
+  ] as const)('#84 の一覧を合成42件の実用評価から抽出する（%s）', (timing, seed, guaranteed, total) => {
+    const { candidates, pending } = itemRecommendations(itemTimingSamples.map(sampleIndividual), {
+      ...DEFAULT_EVALUATION_SETTINGS, rankMode: 'practical',
+    })
+    expect(pending).toEqual([])
+    const filters = { ...DEFAULT_ITEM_FILTERS, timing }
+    const rows = selectItemCandidates(candidates, filters)
+    expect(rows).toHaveLength(total)
+    expect(new Set(rows.map(({ individual }) => individual.id)).size).toBe(total)
+    const seeds = selectItemCandidates(candidates, { ...filters, item: 'seed' })
+    expect(seeds).toHaveLength(seed)
+    expect(seeds.filter(({ plans }) => plans.some(plan => plan.guaranteedRankUp))).toHaveLength(guaranteed)
+    const mints = selectItemCandidates(candidates, { ...filters, item: 'mint' })
+    expect(mints.map(row => row.individual.id)).toEqual(['item-04', 'item-30', 'item-41'])
+    expect(selectItemCandidates(candidates, { ...filters, item: 'both', includePoints: true })).toEqual([])
   })
 })

@@ -14,6 +14,7 @@ import { useEvaluation } from '../evaluation/EvaluationContext.tsx'
 import { useStorage } from '../storage/StorageContext.tsx'
 import { EvaluationSettingsPanel, PartySettingsPanel } from './EvaluationSettingsPanel.tsx'
 import { Icon } from './Icon.tsx'
+import { ItemRecommendationsPanel } from './ItemRecommendationsPanel.tsx'
 import { PartyMemberLabel, PartyMemberList } from './PartyMembers.tsx'
 import { SearchSelect } from './SearchSelect.tsx'
 
@@ -27,6 +28,7 @@ const tools = [
   { key: 'settings', icon: 'evaluate', label: '評価設定' },
   { key: 'compare', icon: 'compare', label: '同種比較' },
   { key: 'trial', icon: 'party', label: '仮の編成' },
+  { key: 'items', icon: 'leaf', label: '育成アイテム候補' },
 ] as const
 
 export function RosterTools({ individuals, sortByRank, onSortChange }: Props) {
@@ -53,6 +55,7 @@ export function RosterTools({ individuals, sortByRank, onSortChange }: Props) {
       <div id="roster-tool-panel" className="panel" hidden={!panel}>
         {panel === 'settings' && <EvaluationSettingsPanel />}
         {panel === 'compare' && <SpeciesComparison individuals={individuals} />}
+        {panel === 'items' && <ItemRecommendationsPanel individuals={individuals} />}
         {hasIndividuals && (
           <TrialParty active={panel === 'trial'} individuals={individuals} />
         )}
