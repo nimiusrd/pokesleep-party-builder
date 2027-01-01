@@ -44,6 +44,8 @@ describe('cachePolicy', () => {
     expect(isShellPrecachePath('assets/.hidden/file.js')).toBe(false)
     expect(isShellPrecachePath('assets/index-abc.js')).toBe(true)
     expect(isShellPrecachePath('ocr/ingredient-features.json')).toBe(true)
+    expect(isShellPrecachePath('ocr/ingredient-partial-features.json')).toBe(false)
+    expect(isShellPrecachePath('ocr/ribbon-partial-features.json')).toBe(false)
     expect(isShellPrecachePath('ocr/models/PP-OCRv6_small_det_onnx_infer.tar')).toBe(false)
     expect(isShellPrecachePath('ocr/ort/ort-wasm-simd-threaded.wasm')).toBe(false)
     expect(isShellPrecachePath('ocr/paddleocr-worker.js')).toBe(false)

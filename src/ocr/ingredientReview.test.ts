@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { reviewIngredient } from './ingredientReview.ts'
-import { selectedSpecies, suggestSpeciesForms, type SpeciesEvidence } from './suggestSpecies.ts'
+import { inferClippedFirstIngredient, reviewIngredient } from './ingredientReview.ts'
+import { leadingSpecies, selectedSpecies, suggestSpeciesForms, type SpeciesEvidence } from './suggestSpecies.ts'
 import type { IngredientRanking } from './types.ts'
 
 function image(names: string[], state: IngredientRanking['state'] = 'unlocked', topScore = 0.97, margin = 0.01): IngredientRanking {
@@ -21,6 +21,54 @@ const evidence: SpeciesEvidence = {
     { name: null, count: 7, image: image([meat, 'リラックスカカオ', nut], 'locked') },
   ],
 }
+
+describe('first ingredient shared by independently inferred species', () => {
+  const mushroom = { name: 'あじわいキノコ', count: 2 }
+  const input: SpeciesEvidence = {
+    displayName: '', type: '', specialty: '', berryType: 'みず', mainSkill: 'げんきチャージS',
+    ingredients: [2, 5, 7].map((count) => ({ name: null, count })),
+  }
+
+  it('uses the common pair even when the species are tied and the first icon has no correct candidate', () => {
+    expect(leadingSpecies(suggestSpeciesForms(input)).map(({ entry }) => entry.species)).toEqual(['ウパー', 'ヌオー'])
+    const wrong = { ...image(['めざましコーヒー']), clipped: true }
+    for (const count of [2, null]) {
+      const evidence = { ...input, displayName: 'エルフーン',
+        ingredients: [{ name: null, count, image: wrong }, ...input.ingredients.slice(1)] }
+      expect(inferClippedFirstIngredient(evidence, undefined, false)).toEqual(mushroom)
+      expect(inferClippedFirstIngredient(evidence, selectedSpecies('ヌオー', ''), true)).toEqual(mushroom)
+    }
+  })
+
+  it('does not let the display name, first food or image break a tie between different first ingredients', () => {
+    const ambiguous = { ...input, berryType: null, displayName: 'ヌオー',
+      ingredients: [{ ...mushroom, image: { ...image([mushroom.name]), clipped: true } }, ...input.ingredients.slice(1)] }
+    expect(inferClippedFirstIngredient(ambiguous, undefined, false)).toBeNull()
+    expect(inferClippedFirstIngredient(ambiguous, selectedSpecies('ヌオー', ''), true)).toBeNull()
+    expect(inferClippedFirstIngredient({ ...input, ingredients: [], mainSkill: '', berryType: null }, undefined, false)).toBeNull()
+  })
+
+  it('holds the same food when even one tied leader has a different count', () => {
+    const milk = { ...input, mainSkill: '食材ゲットS', ingredients: [{ name: null, count: null }] }
+    // ゼニガメ系統はミルク2個、シャワーズはミルク1個。
+    const leaders = leadingSpecies(suggestSpeciesForms(milk))
+    expect(leaders.map(({ entry }) => entry.slots[0].known[0].count).sort()).toEqual([1, 2, 2, 2])
+    expect(inferClippedFirstIngredient(milk, undefined, false)).toBeNull()
+  })
+
+  it('recognizes ABB without copying B, and holds conflicts, an explicit hold or incompatible forms', () => {
+    const abb = { ...input, berryType: null, ingredients: [
+      { name: null, count: 2 }, { name: 'ほっこりポテト', count: 6 }, { name: 'ほっこりポテト', count: 10 },
+    ] }
+    expect(inferClippedFirstIngredient(abb, undefined, false)).toEqual(mushroom)
+    expect(inferClippedFirstIngredient(abb, undefined, true)).toBeNull()
+    for (const species of ['エルフーン', 'ミュウ', 'ダークライ']) {
+      expect(inferClippedFirstIngredient(abb, selectedSpecies(species, ''), true)).toBeNull()
+    }
+    abb.ingredients[0].count = 1
+    expect(inferClippedFirstIngredient(abb, undefined, false)).toBeNull()
+  })
+})
 
 describe('independent ingredient review', () => {
   it('compares tied scores within the highest supported group after reordering', () => {
@@ -82,7 +130,7 @@ describe('independent ingredient review', () => {
     for (const [i, slot] of evidence.ingredients.entries()) {
       const review = reviewIngredient(slot.image!, i, evidence, best.entry, false)
       expect(review.candidates[0].name).toBe(nut)
-      expect(review.automatic).toEqual(i === 0 ? [nut] : [])
+      expect(review.automatic).toEqual([])
     }
     expect(evidence.ingredients[2].image?.candidates[0].name).toBe(meat)
   })
@@ -97,26 +145,70 @@ describe('independent ingredient review', () => {
     expect(reviewIngredient(confident, 0, only, selectedSpecies('ミュウ', ''), true).automatic).toEqual([])
     const clipped = { ...image([nut]), clipped: true }
     expect(reviewIngredient(clipped, 0, only, selected, false).automatic).toEqual([])
-    expect(reviewIngredient(clipped, 0, only, selected, true).automatic).toEqual([nut])
+    expect(reviewIngredient(clipped, 0, only, selected, true).automatic).toEqual([])
   })
 
-  it('requires a single original image leader and unanimous, unambiguous counts for clipped slots', () => {
-    const clipped = { ...image([nut, meat]), clipped: true }
-    expect(reviewIngredient(clipped, 0, evidence, undefined, false).automatic).toEqual([nut])
-    expect(reviewIngredient(clipped, 0, evidence, undefined, true).automatic).toEqual([])
-    expect(reviewIngredient(clipped, 0, evidence, selectedSpecies('ヒトカゲ', ''), false).automatic).toEqual([])
-    expect(reviewIngredient(clipped, 0, evidence, selectedSpecies('ミュウ', ''), true).automatic).toEqual([])
+  it('never uses a clipped image as an automatic source even when the trial has unanimous support', () => {
+    const clipped = { ...image([nut, meat], 'unlocked', 0.97, 0.03), clipped: true, topClip: { height: 80, hiddenRows: 40 } }
+    expect(reviewIngredient(clipped, 0, evidence, undefined, false)).toMatchObject({ automatic: [], trialCandidate: nut })
+    expect(reviewIngredient(clipped, 0, evidence, undefined, true).trialCandidate).toBeNull()
+    expect(reviewIngredient(clipped, 0, evidence, selectedSpecies('ヒトカゲ', ''), false).trialCandidate).toBeNull()
+    expect(reviewIngredient(clipped, 0, evidence, selectedSpecies('ミュウ', ''), true).trialCandidate).toBeNull()
     const tied = { ...clipped, margin: 0, candidates: clipped.candidates.map((item) => ({ ...item, score: 1 })) }
-    expect(reviewIngredient(tied, 0, evidence, selected, true).automatic).toEqual([])
+    expect(reviewIngredient(tied, 0, evidence, selected, true)).toMatchObject({ automatic: [], trialCandidate: null })
     const reordered = reviewIngredient({ ...image([meat, nut]), clipped: true }, 0, evidence, selected, true)
-    expect(reordered.candidates[0].name).toBe(nut)
+    expect(reordered.candidates[0].name).toBe(meat)
     expect(reordered.automatic).toEqual([])
     // Lv.60 の7個はナッツとトマトの両方に一致する。
-    expect(reviewIngredient(clipped, 2, evidence, selected, true).automatic).toEqual([])
+    expect(reviewIngredient(clipped, 2, evidence, selected, true).trialCandidate).toBeNull()
     for (const count of [null, 99]) {
       const input = { ...evidence, ingredients: [{ name: null, count, image: clipped }] }
-      expect(reviewIngredient(clipped, 0, input, selected, true).automatic).toEqual([])
+      expect(reviewIngredient(clipped, 0, input, selected, true)).toMatchObject({ automatic: [], trialCandidate: null })
     }
+  })
+
+  it.each([
+    [0.94, 0.94 - 0.925, 75, true], [0.9399, 0.02, 75, false], [0.95, 0.0149, 75, false],
+    [0.99, 0.1, 76, false], [0.99, 0.1, 79, false], [0.99, 0.1, 80, false],
+  ] as const)('checks trial-only thresholds at %s, margin %s, top loss %i%%', (score, margin, hiddenRows, eligible) => {
+    const ranking = {
+      ...image([nut, meat], 'unlocked', score, margin), clipped: true, visibleRatio: 0.18, topClip: { height: 100, hiddenRows },
+    }
+    const result = reviewIngredient(ranking, 1, evidence, selected, true)
+    expect(result.automatic).toEqual([])
+    expect(result.trialCandidate).toBe(eligible ? nut : null)
+    expect(result.alternatives).toEqual([])
+  })
+
+  it('rejects a missing runner, unknown loss, exclusions and locked nuts even with a unique count', () => {
+    const ranking = {
+      ...image([nut, 'リラックスカカオ'], 'unlocked', 0.99, 0.1), clipped: true, topClip: { height: 80, hiddenRows: 45 },
+    }
+    for (const change of [
+      { candidates: ranking.candidates.slice(0, 1), margin: null }, { firstExcluded: true },
+      { topClip: undefined }, { topClip: { height: 0, hiddenRows: 0 } }, { outsideFrame: true },
+      { state: 'locked' as const }, { state: 'unknown' as const },
+    ]) {
+      const result = reviewIngredient({ ...ranking, ...change }, 1, evidence, selected, true)
+      expect(result).toMatchObject({ automatic: [], trialCandidate: null })
+    }
+    const mistaken = { ...ranking, ...image(['リラックスカカオ', nut], 'locked', 0.99, 0.1), clipped: true }
+    const review = reviewIngredient(mistaken, 1, evidence, selected, true)
+    expect(review.candidates.map(({ name }) => name)).toEqual(['リラックスカカオ', nut])
+    expect(review).toMatchObject({ automatic: [], trialCandidate: null })
+  })
+
+  it('keeps a close mushroom ahead of coffee in an ABB pattern and holds the trial', () => {
+    const mushroom = 'あじわいキノコ', potato = 'ほっこりポテト'
+    const ranking = { ...image([mushroom, 'めざましコーヒー', potato], 'unlocked', 0.99585, 0.00949),
+      clipped: true, topClip: { height: 100, hiddenRows: 60 } }
+    const input = { ...evidence, ingredients: [
+      { name: null, count: 2, image: ranking }, { name: potato, count: 6 }, { name: potato, count: 10 },
+    ] }
+    const result = reviewIngredient(ranking, 0, input, selectedSpecies('ヌオー', ''), true)
+    expect(result.candidates[0].name).toBe(mushroom)
+    expect(result.automatic).toEqual([])
+    expect(result.trialCandidate).toBeNull()
   })
 
   it.each(['locked', 'unknown', 'unlocked'] as const)(

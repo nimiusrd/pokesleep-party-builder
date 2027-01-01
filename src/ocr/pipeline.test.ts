@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ribbonHeader } from '../test/ribbonHeader.ts'
 import { rememberIngredientFeature } from './featureStore.ts'
-import { DEFAULT_BACKGROUND, extractIngredientFeature } from './ingredientIcon.ts'
+import { DEFAULT_BACKGROUND, extractIngredientFeature, quantizeFeature } from './ingredientIcon.ts'
 import { recognizeImage } from './engine.ts'
 import { cropCanvas, discardCanvas, loadImageFile } from './imageIo.ts'
 import { recognizeScreenshot } from './pipeline.ts'
@@ -117,6 +117,7 @@ describe('detail pipeline on synthetic pixels', () => {
       vi.stubGlobal('fetch', fetchDictionary)
       const { detail } = await recognizeScreenshot(new Blob(), { allowLocalFeatures: false })
       const skipped = ['no header', 'unearned', 'dialog'].includes(mode)
+      expect(fetchDictionary.mock.calls.some(([url]) => url.endsWith('-partial-features.json'))).toBe(false)
       expect(fetchDictionary.mock.calls.some(([url]) => url.endsWith('/ocr/ribbon-features.json'))).toBe(!skipped)
       if (mode === 'ok') expect(detail.ribbon).toEqual({ bonus: 8, reason: 'matched' })
       else expect(detail.ribbon).toEqual({ bonus: null, reason: mode === 'dialog' ? 'dialog' : skipped ? 'header' : 'dictionary' })
@@ -125,6 +126,30 @@ describe('detail pipeline on synthetic pixels', () => {
       expect(discardCanvas).toHaveBeenCalledOnce()
       expect(discardCanvas).toHaveBeenCalledBefore(fetchDictionary)
     })
+
+  it.each(['ok', 'invalid', 'missing'])('fetches only the partial ribbon dictionary for a clipped header (%s)', async (mode) => {
+    const { pixels, boxes } = ribbonHeader(1206, 1)
+    pixels.height = 247
+    const { width, height } = pixels
+    vi.mocked(loadImageFile).mockResolvedValueOnce({
+      canvas: document.createElement('canvas'), readPixels: () => pixels,
+    })
+    vi.mocked(recognizeImage).mockResolvedValueOnce({ size: { width, height }, boxes, backend: 'wasm', elapsedMs: 1 })
+    const fetchDictionary = vi.fn(async (url: string) => {
+      if (!url.endsWith('/ocr/ribbon-partial-features.json') || mode === 'missing') return new Response(null, { status: 404 })
+      if (mode === 'invalid') return Response.json({})
+      return new Response(readFileSync('public/ocr/ribbon-partial-features.json', 'utf8'))
+    })
+    vi.stubGlobal('fetch', fetchDictionary)
+    const { detail } = await recognizeScreenshot(new Blob(), { allowLocalFeatures: false })
+    expect(discardCanvas).toHaveBeenCalledBefore(fetchDictionary)
+    expect(fetchDictionary.mock.calls.filter(([url]) => url.includes('/ocr/ribbon'))).toEqual([
+      [expect.stringMatching(/\/ocr\/ribbon-partial-features\.json$/), expect.any(Object)],
+    ])
+    expect(detail.ribbon).toMatchObject(mode === 'ok'
+      ? { bonus: null, reason: 'partial', candidate: { hours: 200, bonus: 1, edge: 'top', fraction: 0.5 } }
+      : { bonus: null, reason: 'dictionary' })
+  })
 
   it.each([true, false])('reads the inventory crop unless overlapping values conflict (%s)', async (conflict) => {
     const size = { width: 600, height: 800 }
@@ -142,6 +167,51 @@ describe('detail pipeline on synthetic pixels', () => {
     const result = await recognizeScreenshot(new Blob())
     expect(recognizeImage).toHaveBeenCalledTimes(2)
     expect(result.detail.observedInventory.value).toBe(conflict ? null : 19)
+  })
+
+  function mockIngredientRow(cardBottom: number) {
+    const size = { width: 603, height: 350 }
+    const data = new Uint8ClampedArray(size.width * size.height * 4).fill(255)
+    const color = [180, 100, 50, 255]
+    for (let x = 0; x < 340; x++) data.set([240, 90, 50, 255], (cardBottom * size.width + x) * 4)
+    for (let y = cardBottom + 1; y < 210; y++) for (let x = 275; x < 320; x++) data.set(color, (y * size.width + x) * 4)
+    const boxes = [box('×2', 325, 225, 32), box('×5', 424, 225, 32), box('×7', 523, 225, 32)]
+    vi.mocked(loadImageFile).mockResolvedValueOnce({
+      canvas: document.createElement('canvas'), readPixels: () => ({ ...size, data }),
+    })
+    vi.mocked(recognizeImage).mockResolvedValueOnce({ size, boxes, backend: 'wasm', elapsedMs: 1 })
+    return color
+  }
+
+  it('keeps the count and clipping flag when the name card leaves too few pixels for a feature', async () => {
+    mockIngredientRow(210)
+    const fetch = vi.fn(async () => new Response(null, { status: 503 }))
+    vi.stubGlobal('fetch', fetch)
+    const { detail, features } = await recognizeScreenshot(new Blob(), { allowLocalFeatures: false })
+    expect(features[0]).toBeNull()
+    expect(detail.ingredients[0]).toMatchObject({ state: 'unlocked', clipped: true, count: { value: 2 } })
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the count and presents a new match below the name card without entering the name', async () => {
+    const color = mockIngredientRow(189)
+    const band = quantizeFeature(extractIngredientFeature({ data: Uint8Array.from(color), width: 1, height: 1 }))
+    const similar = [...band]
+    similar[similar.indexOf(0)] = 30
+    const whole = JSON.parse(readFileSync('public/ocr/ingredient-features.json', 'utf8'))
+    const partial = JSON.parse(readFileSync('public/ocr/ingredient-partial-features.json', 'utf8'))
+    whole.ingredients = { めざましコーヒー: [similar] }
+    partial.samples.あじわいキノコ.push({ state: 'unlocked', bands: [null, null, band, band] })
+    vi.stubGlobal('fetch', vi.fn(async (url: string) =>
+      Response.json(url.endsWith('/ocr/ingredient-partial-features.json') ? partial : whole)))
+    const { detail, dictionaryError } = await recognizeScreenshot(new Blob(), { allowLocalFeatures: false })
+    expect(dictionaryError).toBeNull()
+    const [first] = detail.ingredients
+    expect(first.count.value).toBe(2)
+    expect(first.name.value).toBeNull()
+    expect(first.image).toMatchObject({ clipped: true, accepted: false })
+    expect(first.image?.candidates[0]).toEqual({ name: 'あじわいキノコ', score: 1, matchedBands: 2 })
+    expect(first.image?.baseline?.candidates[0].name).toBe('めざましコーヒー')
   })
 
   it.each([true, false])('recovers a missing column from a crop when available (%s) and matches icons independently', async (success) => {

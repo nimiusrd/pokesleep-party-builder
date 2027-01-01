@@ -3,6 +3,7 @@ import type {
   IngredientCandidate,
   IngredientFeature,
   IngredientFeatureDictionary,
+  IngredientPartialDictionary,
   IngredientRanking,
   IngredientSample,
   IngredientFeatureVector,
@@ -115,9 +116,10 @@ export function planIngredientCrops(
     const centerY = labelY - 0.405 * pitch
     const x = Math.round(centerX - cropSize / 2)
     const y = Math.round(centerY - cropSize / 2)
-    if (cropSize < 8 || x < 0 || x + cropSize > size.width || y + cropSize > size.height) return null
+    if (cropSize < 8 || x + cropSize <= 0 || x >= size.width || y >= size.height) return null
     const limit = slotIndex === 0 ? headerLimit : 0
-    if (y + cropSize - limit < cropSize / 6) return null
+    // 初期枠は画像照合に必要な面積が残らなくても、見切れを種族からの補完に伝える。
+    if (slotIndex !== 0 && y + cropSize < cropSize / 6) return null
 
     const locks = slotIndex === 0 ? [] : labels.filter((box) => {
       const digits = normalizeOcrText(box.text).match(/(30|60)$/)
@@ -159,22 +161,28 @@ function inside(box: OcrBox, x: number, y: number) {
 
 export function cropIngredientPixels(image: PixelBuffer, crop: IngredientCrop) {
   const { x, y, size, locks, quantity } = crop
-  if (size < 8 || x < 0 || x + size > image.width || y + size > image.height) return null
+  if (size < 8 || x + size <= 0 || y + size <= 0 || x >= image.width || y >= image.height) return null
+  const outsideFrame = x < 0 || x + size > image.width || y + size > image.height
   const headerLimit = crop.slotIndex === 0 ? cardBottom(image, crop) : 0
   const data = new Uint8ClampedArray(size * size * 4)
-  let visible = 0
-  for (let row = 0; row < size; row++) {
-    for (let col = 0; col < size; col++) {
+  let visible = 0, hiddenRows = size
+  // 画面上端とカード下端のうち、下にある方までを一度だけ除く。
+  const startRow = Math.max(0, headerLimit - y)
+  // 画面外の画素は透明のままにし、元の正方形の帯位置を保つ。
+  for (let row = startRow; row < Math.min(size, image.height - y); row++) {
+    for (let col = Math.max(0, -x); col < Math.min(size, image.width - x); col++) {
       const left = x + col, top = y + row
-      const dest = (row * size + col) * 4
-      // 個数バッジの角と実際に重なる文字・鍵の枠だけを除く。上端全体を切り落とさない。
-      if (top < headerLimit || (col > size * 0.68 && row > size * 0.89) ||
-          (quantity && inside(quantity, left, top))) continue
       const source = (top * image.width + left) * 4
       if (!image.data[source + 3]) continue
+      // 上端の透明な行も含め、鍵・個数を除く前に最初の可視行を記録する。
+      if (hiddenRows === size) hiddenRows = row
+      // 個数バッジの角と実際に重なる文字・鍵の枠だけを除く。上端全体を切り落とさない。
+      if ((col > size * 0.68 && row > size * 0.89) ||
+          (quantity && inside(quantity, left, top))) continue
       // OCRが鍵とLvを1枠で囲むことがある。薄い絵に重なる濃い文字と鍵だけを除く。
       if (locks.some((box) => inside(box, left, top)) &&
           Math.min(image.data[source], image.data[source + 1], image.data[source + 2]) < 128) continue
+      const dest = (row * size + col) * 4
       data[dest] = image.data[source]
       data[dest + 1] = image.data[source + 1]
       data[dest + 2] = image.data[source + 2]
@@ -182,14 +190,15 @@ export function cropIngredientPixels(image: PixelBuffer, crop: IngredientCrop) {
       visible++
     }
   }
-  if (visible < size * size / 6) return null
-  return { width: size, height: size, data, clipped: y < headerLimit, visibleRatio: visible / (size * size) }
+  return {
+    width: size, height: size, data, outsideFrame, clipped: outsideFrame || hiddenRows > 0,
+    topClip: { height: size, hiddenRows }, visibleRatio: visible / (size * size),
+  }
 }
 
-export function readIngredientFeature(image: PixelBuffer, crop: IngredientCrop): IngredientFeature | null {
-  const pixels = cropIngredientPixels(image, crop)
-  if (!pixels) return null
-  const { width, height, data, visibleRatio } = pixels
+function featureFromCrop(pixels: NonNullable<ReturnType<typeof cropIngredientPixels>>, state: IngredientState): IngredientFeature | null {
+  const { width, height, data, visibleRatio, topClip, outsideFrame, clipped } = pixels
+  if (visibleRatio < 1 / 6) return null
   // 一様な背景や圧縮ノイズだけでは、正規化後に高い類似度になることがある。
   let foreground = 0
   const bands = Array.from({ length: 4 }, (_, i) => {
@@ -210,7 +219,16 @@ export function readIngredientFeature(image: PixelBuffer, crop: IngredientCrop):
   if (foreground < width * height / 50) return null
   const vector = extractIngredientFeature(pixels)
   if (!vector.some(Boolean)) return null
-  return { vector, bands, state: crop.state, clipped: pixels.clipped, visibleRatio }
+  return { vector, bands, state, clipped, outsideFrame, topClip, visibleRatio }
+}
+
+export function readIngredientSlot(image: PixelBuffer, crop: IngredientCrop) {
+  const pixels = cropIngredientPixels(image, crop)
+  return { clipped: pixels?.clipped ?? true, feature: pixels && featureFromCrop(pixels, crop.state) }
+}
+
+export function readIngredientFeature(image: PixelBuffer, crop: IngredientCrop): IngredientFeature | null {
+  return readIngredientSlot(image, crop).feature
 }
 
 // 端末に残る浮動小数と配信用の量子化ベクトルを同じ尺度で比較する。
@@ -225,34 +243,54 @@ function cosineSimilarity(left: number[], right: number[]) {
   return Math.min(1, dot / Math.sqrt(leftNorm * rightNorm))
 }
 
-function sampleSimilarity(query: IngredientFeature, sample: IngredientSample) {
-  if (query.state !== sample.state) return 0
-  if (!query.clipped && !sample.clipped) return cosineSimilarity(query.vector, sample.vector)
-  // 見切れた見本を通常枠の自動入力に使わない。
-  if (!query.clipped) return 0
-  const scores = query.bands.flatMap((band, i) => {
-    const other = sample.bands[i]
-    return band && other ? [cosineSimilarity(band, other)] : []
-  })
-  return scores.length ? scores.reduce((sum, score) => sum + score, 0) / scores.length : 0
+export function canMatchPartialIngredient(query: IngredientFeature) {
+  return query.clipped && query.state !== 'unknown' && query.bands.some(Boolean)
 }
 
-export function rankIngredientFeature(
-  query: IngredientFeature,
-  dictionary: IngredientFeatureDictionary,
-): IngredientCandidate[] {
-  const best = new Map<string, number>()
-  function compare(name: string, score: number) {
-    if (score > (best.get(name) ?? 0)) best.set(name, score)
+function bandSimilarity(query: IngredientFeature, sample: Pick<IngredientSample, 'state' | 'bands'>) {
+  if (!canMatchPartialIngredient(query) || query.state !== sample.state) return null
+  let sum = 0, matchedBands = 0
+  for (const [i, band] of query.bands.entries()) {
+    const other = sample.bands[i]
+    if (!band || !other) continue
+    sum += cosineSimilarity(band, other)
+    matchedBands++
   }
+  return matchedBands ? { score: sum / matchedBands, matchedBands } : null
+}
+
+function keepBest(scores: Map<string, IngredientCandidate>, candidate: IngredientCandidate) {
+  const previous = scores.get(candidate.name)
+  if (candidate.score > (previous?.score ?? 0) ||
+      (previous && candidate.score === previous.score && (candidate.matchedBands ?? 0) > (previous.matchedBands ?? 0))) {
+    scores.set(candidate.name, candidate)
+  }
+}
+
+function ingredientScores(query: IngredientFeature, dictionary: IngredientFeatureDictionary) {
+  const best = new Map<string, IngredientCandidate>()
   for (const [name, samples] of Object.entries(dictionary.samples ?? {})) {
-    for (const sample of samples) compare(name, sampleSimilarity(query, sample))
+    for (const sample of samples) {
+      if (query.state !== sample.state) continue
+      if (query.clipped) {
+        const match = bandSimilarity(query, sample)
+        if (match) keepBest(best, { name, ...match })
+      } else if (!sample.clipped) {
+        // 見切れた見本を通常枠の自動入力に使わない。
+        keepBest(best, { name, score: cosineSimilarity(query.vector, sample.vector) })
+      }
+    }
   }
   // 旧辞書から帯や表示状態は復元できない。見えている画素の全体特徴だけで比較する。
   for (const [name, vectors] of Object.entries(dictionary.ingredients)) {
-    for (const vector of vectors) compare(name, cosineSimilarity(query.vector, vector))
+    for (const vector of vectors) keepBest(best, { name, score: cosineSimilarity(query.vector, vector) })
   }
-  return [...best].map(([name, score]) => ({ name, score })).sort((a, b) => b.score - a.score).slice(0, 3)
+  return best
+}
+
+function topThree(scores: Map<string, IngredientCandidate>) {
+  const candidates = [...scores.values()].sort((a, b) => b.score - a.score).slice(0, 3)
+  return { candidates, margin: candidates[1] ? candidates[0].score - candidates[1].score : null }
 }
 
 export function hasSingleIngredientLeader(margin: number | null) {
@@ -262,12 +300,29 @@ export function hasSingleIngredientLeader(margin: number | null) {
 export function matchIngredientFeature(
   feature: IngredientFeature,
   dictionary: IngredientFeatureDictionary,
+  partial?: IngredientPartialDictionary,
 ): IngredientRanking {
-  const { state, clipped, visibleRatio } = feature
-  const candidates = rankIngredientFeature(feature, dictionary)
-  const [first, second] = candidates
-  const margin = second ? first.score - second.score : null
+  const { state, clipped, visibleRatio, topClip, outsideFrame } = feature
+  const scores = ingredientScores(feature, dictionary)
+  // 従来は左右・下端が欠けると画像の根拠がなかった。新たな候補は表示専用。
+  let baseline: IngredientRanking['baseline'] = feature.outsideFrame ? { candidates: [], margin: null } : undefined
+  if (partial && canMatchPartialIngredient(feature)) {
+    baseline ??= topThree(scores)
+    for (const [name, rows] of Object.entries(partial)) {
+      for (const row of rows) {
+        const match = bandSimilarity(feature, row)
+        if (match) keepBest(scores, { name, ...match })
+      }
+    }
+  }
+  const { candidates, margin } = topThree(scores)
+  const [first] = candidates
   const accepted = state === 'unlocked' && !clipped && !!first &&
     first.score >= dictionary.threshold && hasSingleIngredientLeader(margin)
-  return { candidates, margin, visibleRatio, clipped, state, accepted }
+  return { candidates, margin, visibleRatio, topClip, outsideFrame, clipped, state, accepted, baseline }
+}
+
+export function rankIngredientFeature(query: IngredientFeature, dictionary: IngredientFeatureDictionary,
+  partial?: IngredientPartialDictionary): IngredientCandidate[] {
+  return matchIngredientFeature(query, dictionary, partial).candidates
 }

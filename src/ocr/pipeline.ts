@@ -2,11 +2,14 @@ import { fillMissingFields, planDetailRegions } from './detailRegions.ts'
 import { suggestIngredients } from './ingredientDictionary.ts'
 import { extractDetail, findIngredientQuantityBoxes, readBerryCount } from './extractDetail.ts'
 import { findBerryRow } from './ingredientLayout.ts'
-import { berryDictionaryUrl, ribbonDictionaryUrl } from './assets.ts'
+import { berryDictionaryUrl, ribbonDictionaryUrl, ribbonPartialDictionaryUrl } from './assets.ts'
 import { berryAboveCard, berryByLabel, extractBerryFeature, matchBerryFeature, parseBerryDictionary, type BerryMatch } from './berryIcon.ts'
-import { extractRibbonFeature, findRibbonRegion, matchRibbonFeature, parseRibbonDictionary, type RibbonMatch } from './ribbonIcon.ts'
 import {
-  readIngredientFeature,
+  matchPartialRibbonFeature, matchRibbonFeature, parseRibbonDictionary, parseRibbonPartialDictionary,
+  readRibbonFeature, type RibbonMatch,
+} from './ribbonIcon.ts'
+import {
+  readIngredientSlot,
   planIngredientCrops,
 } from './ingredientIcon.ts'
 import { replaceBandBoxes } from './geometry.ts'
@@ -35,11 +38,16 @@ async function suggestBerry(feature: number[] | null, foundRegion: boolean, sign
   return { type: null, reason: 'dictionary' }
 }
 
-async function suggestRibbon(feature: number[] | 'header' | 'dialog' | null, signal?: AbortSignal): Promise<RibbonMatch> {
-  if (!Array.isArray(feature)) return { bonus: null, reason: feature ?? 'pixels' }
+async function suggestRibbon(feature: ReturnType<typeof readRibbonFeature>, signal?: AbortSignal): Promise<RibbonMatch> {
+  if (feature === null || typeof feature === 'string') return { bonus: null, reason: feature ?? 'pixels' }
   try {
-    const response = await fetch(ribbonDictionaryUrl(), { signal })
-    if (response.ok) return matchRibbonFeature(feature, parseRibbonDictionary(await response.json()))
+    const response = await fetch(Array.isArray(feature) ? ribbonDictionaryUrl() : ribbonPartialDictionaryUrl(), { signal })
+    if (response.ok) {
+      const dictionary = await response.json()
+      return Array.isArray(feature)
+        ? matchRibbonFeature(feature, parseRibbonDictionary(dictionary))
+        : matchPartialRibbonFeature(feature, parseRibbonPartialDictionary(dictionary))
+    }
   } catch {
     signal?.throwIfAborted()
   }
@@ -83,19 +91,21 @@ async function readScreenshot(file: Blob, options: RecognitionOptions) {
     const { label, quantity } = findBerryRow(allBoxes, ocr.size, card)
     const region = card ?? (label && berryByLabel(pixels, label, quantity))
     const berryFeature = region && extractBerryFeature(pixels, region, quantity)
-    const ribbon = findRibbonRegion(allBoxes, pixels)
-    const ribbonFeature = typeof ribbon === 'string' ? ribbon : extractRibbonFeature(pixels, ribbon)
+    const ribbonFeature = readRibbonFeature(allBoxes, pixels)
     detail.berryCount = readBerryCount(quantity)
     const level = detail.level.status === 'ok' ? detail.level.value : null
     const crops = planIngredientCrops(ocr.size, quantities, allBoxes, level)
     const features = crops.map((crop, i) => {
       detail.ingredients[i].state = crop?.state ?? 'unknown'
-      return crop && readIngredientFeature(pixels, crop)
+      if (!crop) return null
+      const { clipped, feature } = readIngredientSlot(pixels, crop)
+      detail.ingredients[i].clipped = clipped
+      return feature
     })
     return {
       detail, features, berryFeature, ribbonFeature, foundRegion: !!region,
       backend: ocr.backend, width: pixels.width, height: pixels.height,
-    }
+    } as const
   } finally {
     discardCanvas(canvas)
   }
@@ -108,7 +118,7 @@ export async function recognizeScreenshot(
   const started = performance.now()
   const { detail, features, berryFeature, ribbonFeature, foundRegion, backend, width, height } = await readScreenshot(file, options)
   const [{ matches, error }, berry, ribbon] = await Promise.all([
-    suggestIngredients(features, { allowLocalFeatures: options.allowLocalFeatures }),
+    suggestIngredients(features, { allowLocalFeatures: options.allowLocalFeatures, signal: options.signal }),
     suggestBerry(berryFeature, foundRegion, options.signal),
     suggestRibbon(ribbonFeature, options.signal),
   ])

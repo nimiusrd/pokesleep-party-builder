@@ -100,7 +100,7 @@ try {
   await expectOk('/ocr/placeholder-dict.txt', 'placeholder-dictionary')
   const dictionary = JSON.parse(await expectOk('/ocr/ingredient-features.json'))
   deepStrictEqual(dictionary, await buildIngredientDictionary(), 'Served OCR dictionary differs from validated source')
-  for (const name of ['berry', 'ribbon']) {
+  for (const name of ['berry', 'ribbon', 'ingredient-partial', 'ribbon-partial']) {
     const path = `/ocr/${name}-features.json`
     deepStrictEqual(JSON.parse(await expectOk(path)), JSON.parse(await readFile(`public${path}`, 'utf8')))
   }
@@ -154,6 +154,9 @@ try {
   }
 
   const precache = JSON.parse(await expectOk('/precache-manifest.json', 'pokesleep-shell-'))
+  if ([...precache.shell, ...precache.ocr].some((url) => url.endsWith('-partial-features.json'))) {
+    throw new Error('Partial dictionaries must be loaded on demand')
+  }
   for (const path of precache.shell) {
     if (!path.startsWith('/pokesleep-party-builder/') || path.split('/').some((part) => part.startsWith('.'))) {
       throw new Error(`Invalid Pages precache path: ${path}`)

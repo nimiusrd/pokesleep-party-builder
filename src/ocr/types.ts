@@ -30,6 +30,8 @@ export type IngredientDraft = {
   name: ExtractedText
   count: ExtractedNumber
   state?: IngredientState
+  // 有色画素が足りず、画像候補を作れない場合も保留を維持する。
+  clipped?: boolean
   image?: IngredientRanking
 }
 
@@ -67,14 +69,29 @@ export type IngredientSample = {
   bands: (IngredientFeatureVector | null)[]
 }
 
-export type IngredientFeature = IngredientSample & { visibleRatio: number }
-export type IngredientCandidate = { name: string; score: number }
-export type IngredientRanking = {
+export type IngredientPartialSample = {
+  state: Exclude<IngredientState, 'unknown'>
+  bands: IngredientSample['bands']
+}
+export type IngredientPartialDictionary = Record<string, IngredientPartialSample[]>
+type IngredientVisibility = {
+  visibleRatio: number
+  // カードと画面外の重複を除く。鍵・個数のマスクは含めない。
+  topClip?: { height: number; hiddenRows: number }
+  // 従来の照合で扱わなかった左右・下端の見切れ。
+  outsideFrame?: boolean
+}
+export type IngredientFeature = IngredientSample & IngredientVisibility
+export type IngredientCandidate = { name: string; score: number; matchedBands?: number }
+type IngredientScores = {
   candidates: IngredientCandidate[]
+  margin: number | null
+}
+export type IngredientRanking = IngredientScores & IngredientVisibility & {
+  // 追加辞書を使う前の順位。部分一致を種族の採点や新たな自動入力に戻さない。
+  baseline?: IngredientScores
   // 入力対象外の食材を除いたとき、繰り上がった候補を画像の首位として扱わない。
   firstExcluded?: boolean
-  margin: number | null
-  visibleRatio: number
   clipped: boolean
   state: IngredientState
   // 画像単独の採用条件。入力時には種族・個数との整合も検査する。

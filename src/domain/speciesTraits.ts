@@ -1,4 +1,6 @@
-import { findIngredientCount, findMasterPokemon, publishedMasterCatalog, type MasterIngredientSlot } from '../data/masterCatalog.ts'
+import {
+  findIngredientCount, findMasterPokemon, publishedMasterCatalog, type MasterIngredientCandidate, type MasterIngredientSlot,
+} from '../data/masterCatalog.ts'
 import { isChangeableMainSkill } from '../ocr/matchMainSkill.ts'
 import { blankToNull, numberToInput, parseOptionalNumber } from './text.ts'
 import type { Individual, IndividualDraft } from './types.ts'
@@ -23,6 +25,8 @@ export type SpeciesFields = {
   // 自動入力できる画像候補。保留中の枠は一意のマスター値でも埋めない。
   holdIngredients?: readonly boolean[]
   ingredientCandidates?: readonly (readonly string[])[]
+  // 見切れた初期枠について独立した種族推定で一致した組。観測値には戻さない。
+  firstIngredientFromSpecies?: MasterIngredientCandidate | null
 }
 
 export function changeSpecies(fields: SpeciesFields, species: string) {
@@ -72,10 +76,14 @@ export function resolveSpeciesTraits(fields: SpeciesFields, existing?: Individua
     // 個数を手で消した場合は枠内の画像候補だけを使い、マスターから補い直さない。
     const unique = !fields.holdIngredients?.[index] && !slot?.customizable && matching.length === 1 && (count === null || digits)
       ? matching[0] : null
-    const name = inputName ?? imageCandidate ?? unique?.name ?? ''
+    const pair = index === 0 ? fields.firstIngredientFromSpecies : null
+    const inferred = pair && (inputName === null || (inputName === pair.name && count === null)) &&
+      (count === null || digits === String(pair.count)) ? pair : null
+    const name = inputName ?? inferred?.name ?? imageCandidate ?? unique?.name ?? ''
     return {
       name,
-      count: count ?? numberToInput(findIngredientCount(master, index, blankToNull(name))),
+      count: count ?? numberToInput(inferred?.count ?? findIngredientCount(master, index, blankToNull(name))),
+      fromSpecies: !!inferred,
       imageCandidate,
       matching,
       filledPair: inputName === null && imageCandidate === null && count === null && unique !== null,

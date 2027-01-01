@@ -101,7 +101,8 @@ const manifest = {
   shellCache,
   ocrCache,
   indexUrl,
-  shell: shellFiles.map((item) => toUrl(item.relativePath)),
+  // 部分辞書はバージョンに含め、初回の見切れ時にだけ取得する。
+  shell: shellFiles.filter((item) => !item.relativePath.endsWith('-partial-features.json')).map((item) => toUrl(item.relativePath)),
   ocr: ocrUrls,
 }
 

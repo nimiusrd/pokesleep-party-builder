@@ -84,4 +84,54 @@ describe('ingredient visibility and unlock state', () => {
     expect(readIngredientFeature(image, { ...crop, x: -1 })).toBeNull()
     expect(readIngredientFeature(image, { ...crop, y: size.height })).toBeNull()
   })
+
+  it('counts overlapping off-screen and card rows once, independently of lock and count masks', () => {
+    const image = canvas()
+    const crop = { ...planIngredientCrops(size, counts)[0]!, size: 100, y: -30, quantity: null }
+    image.paint(crop.x, 0, 100, 70, [115, 70, 35, 255])
+    image.paint(0, 44, crop.x + 100, 1, [250, 90, 50, 255])
+    const masked = { ...crop, locks: [box('鍵', crop.x + 5, 48, 10, 6)],
+      quantity: box('×2', crop.x + 50, 47, 20, 4) }
+    const pixels = cropIngredientPixels(image, masked)!
+    expect(pixels.topClip).toEqual({ height: 100, hiddenRows: 75 })
+    expect(pixels.visibleRatio).toBeLessThan(cropIngredientPixels(image, crop)!.visibleRatio)
+    expect(pixels.visibleRatio).toBeLessThan(0.25)
+    expect(readIngredientFeature(image, masked)?.bands.map(Boolean)).toEqual([false, false, false, true])
+    expect(readIngredientFeature(image, { ...masked, headerLimit: 50 })?.topClip).toEqual({ height: 100, hiddenRows: 80 })
+  })
+
+  it.each([75, 80])('measures %i%% transparent top loss before masking the corner badge', (hiddenRows) => {
+    const image = canvas()
+    const crop = { ...planIngredientCrops(size, counts)[0]!, size: 100, quantity: null }
+    image.paint(crop.x, crop.y, 100, hiddenRows, [0, 0, 0, 0])
+    image.paint(crop.x, crop.y + hiddenRows, 100, 100 - hiddenRows, [120, 60, 30, 255])
+    const feature = readIngredientFeature(image, crop)!
+    expect(feature.clipped).toBe(true)
+    expect(feature.topClip).toEqual({ height: 100, hiddenRows })
+    expect(feature.visibleRatio).toBeLessThan(1 - hiddenRows / 100)
+    expect(feature.bands.map(Boolean)).toEqual([false, false, false, true])
+  })
+
+  it('preserves the original band positions across every image boundary without wrapping columns', () => {
+    const image = canvas()
+    const first = { ...planIngredientCrops(size, counts)[0]!, size: 80, quantity: null }
+    image.paint(0, 0, size.width, size.height, [110, 100, 30, 255])
+    for (const [y, expected] of [
+      [-40, [false, false, true, true]],
+      [size.height - 40, [true, true, false, false]],
+    ] as const) {
+      const feature = readIngredientFeature(image, { ...first, y })!
+      expect(feature.clipped).toBe(true)
+      expect(feature.bands.map(Boolean)).toEqual(expected)
+    }
+    for (const x of [-41, size.width - 39]) {
+      const feature = readIngredientFeature(image, { ...first, x })!
+      expect(feature.visibleRatio).toBeLessThan(0.5)
+      expect(feature.bands.every((band) => band === null)).toBe(true)
+    }
+    // 1%だけ有色の帯は、他の帯に十分な色があっても使わない。
+    image.paint(first.x, first.y, 80, 20, [...DEFAULT_BACKGROUND, 255])
+    image.paint(first.x, first.y, 4, 4, [180, 100, 50, 255])
+    expect(readIngredientFeature(image, first)?.bands.map(Boolean)).toEqual([false, true, true, true])
+  })
 })
