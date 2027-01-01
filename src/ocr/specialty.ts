@@ -68,6 +68,10 @@ export function inferSpecialty(input: Observation) {
 
 export type SpecialtyInference = ReturnType<typeof inferSpecialty>
 
+export function narrowsSpecialty(inferred: SpecialtyInference) {
+  return inferred.candidates.length < production.length
+}
+
 // 初期食材を既に照合した場合と、変更可能・未登録のオールでは、きのみだけを独立に照合する。
 export function specialtyAgreement(inferred: SpecialtyInference, specialty: string, counted: boolean) {
   if (!production.some((item) => item.name === specialty)) return null

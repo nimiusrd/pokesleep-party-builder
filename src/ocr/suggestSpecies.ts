@@ -4,7 +4,7 @@ import { isIdentifiedMainSkill } from './mainSkill.ts'
 import { isChangeableMainSkill, skillsMatch } from './matchMainSkill.ts'
 import type { IngredientRanking } from './types.ts'
 import { normalizeOcrText } from './normalize.ts'
-import { specialtyAgreement, type SpecialtyInference } from './specialty.ts'
+import { narrowsSpecialty, specialtyAgreement, type SpecialtyInference } from './specialty.ts'
 
 // マスターは候補の比較と手動入力に使い、個体の種族やすがたを自動確定しない。
 const catalog = [...publishedMasterCatalog.pokemonById.values()].map((entry) => ({
@@ -42,6 +42,19 @@ export function selectedSpecies(species: string, form: string) {
   return catalog.find((entry) => entry.species === species.trim() && (entry.form ?? '') === form.trim())
 }
 
+function observedFood({ name, image }: SpeciesEvidence['ingredients'][number]) {
+  const first = image?.accepted ? image.candidates[0]?.name : undefined
+  return normalizeOcrText(name ?? first ?? '')
+}
+
+// 最大所持数は同順位の比較専用。全区分が残る得意の推定も手掛かりにならない。
+export function hasSpeciesEvidence(input: SpeciesEvidence) {
+  const inferred = input.inferredSpecialty
+  return Boolean(input.displayName.trim() || input.mainSkill.trim() || input.type.trim() || input.berryType?.trim() ||
+    input.specialty.trim() || (inferred && narrowsSpecialty(inferred)) ||
+    input.ingredients.some((item) => item.count != null || observedFood(item)))
+}
+
 export function suggestSpeciesForms(input: SpeciesEvidence, bases: ReadonlyMap<string, number | null> = inventoryBases) {
   const name = input.displayName.trim()
   const skill = input.mainSkill.trim()
@@ -50,9 +63,9 @@ export function suggestSpeciesForms(input: SpeciesEvidence, bases: ReadonlyMap<s
   const type = manualType || input.berryType || ''
   const knownType = types.has(type)
   const specialty = input.specialty.trim()
-  const ingredients = input.ingredients.map(({ name, count, image }) => {
-    const first = image?.accepted ? image.candidates[0]?.name : undefined
-    const food = normalizeOcrText(name ?? first ?? '')
+  const ingredients = input.ingredients.map((item) => {
+    const { name, count, image } = item
+    const food = observedFood(item)
     return { food: foods.has(food) ? food : '', count, image: name == null ? image : undefined }
   })
   const initialFood = ingredients[0]?.food
