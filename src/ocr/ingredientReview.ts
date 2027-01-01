@@ -27,7 +27,7 @@ export function reviewIngredient(
 ) {
   const { candidates } = image
   const count = evidence.ingredients[index]?.count
-  if (count == null || !candidates.length) return { candidates, automatic: [] }
+  if (count == null || !candidates.length) return { candidates, automatic: [], alternatives: [] }
   const species = explicit ? (selected ? [selected] : []) : independentSpecies(evidence, index)
   const matchingNames = (entry: Species) => {
     const slot = entry.slots[index]
@@ -39,13 +39,16 @@ export function reviewIngredient(
   const ordered = [...candidates].sort((a, b) => Number(supported(b.name)) - Number(supported(a.name)))
   const first = candidates[0].name
   const selectedNames = selected && matchingNames(selected)
+  const currentMatches = selectedNames ? [selectedNames] : leaders.map(matchingNames)
   // 見切れ時は種族が同率首位でも、全候補で個数から画像の単独首位に絞れる枠だけ補う。
   const uniqueMatch = (names: string[]) => names.length === 1 && names[0] === first
-  const compatible = selectedNames ? selectedNames.includes(first)
-    : leaders.length > 1 && leaders.every((entry) => matchingNames(entry).includes(first))
-  const automatic = image.clipped
-    ? !image.firstExcluded && hasSingleIngredientLeader(image.margin) && matches.length > 0 &&
-      matches.every(uniqueMatch) && (!selectedNames || uniqueMatch(selectedNames))
-    : image.accepted && compatible && supported(first)
-  return { candidates: ordered, automatic: automatic ? [first] : [] }
+  const compatible = (!!selected || leaders.length > 1) && currentMatches.every((names) => names.includes(first))
+  const single = !image.firstExcluded && hasSingleIngredientLeader(image.margin)
+  const automatic = single && (image.clipped
+    ? matches.length > 0 && matches.every(uniqueMatch) && (!selectedNames || uniqueMatch(selectedNames))
+    : image.accepted && compatible && supported(first))
+  // 画像の順位表にない食材も含める。種族が同率なら首位全件で成立し得る名前を重複なく数える。
+  const alternatives = automatic && !image.clipped
+    ? [...new Set(currentMatches.flat())].filter((name) => name !== first) : []
+  return { candidates: ordered, automatic: automatic ? [first] : [], alternatives }
 }

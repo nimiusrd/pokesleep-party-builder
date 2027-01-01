@@ -1042,6 +1042,29 @@ details > .item-recommendation {
   padding-right: 0;
 }
 
+.ingredient-alternatives {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px 12px;
+  background: #fff7e6;
+  border-radius: 10px;
+}
+
+.review-sheet .ingredient-alternatives {
+  margin: 0 var(--gutter) 12px;
+}
+
+.ingredient-alternatives .hint {
+  width: 100%;
+  color: #70440b;
+}
+
+.ingredient-alternatives .secondary-button {
+  font-size: .85rem;
+  padding: 8px 10px;
+}
+
 .ingredient-pattern {
   padding: 2px 7px;
   border-radius: 6px;

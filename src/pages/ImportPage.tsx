@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { IndividualForm } from '../components/IndividualForm.tsx'
 import { IndividualRating } from '../components/IndividualRating.tsx'
 import { TrainingPreview } from '../components/TrainingPreview.tsx'
-import { evaluateTrainingPreview } from '../domain/evaluation.ts'
+import { evaluateTrainingPreview, INGREDIENT_UNLOCK_LEVELS } from '../domain/evaluation.ts'
 import { rankEvaluated } from '../domain/rankEvaluation.ts'
 import { useEvaluation } from '../evaluation/EvaluationContext.tsx'
 import { TrainingComparison } from './ComparePage.tsx'
@@ -64,6 +64,10 @@ type DetailForm = IndividualInput & {
   action: 'create' | 'link'
   linkedId: string
   notes: string[]
+}
+
+function ingredientSlotLabel(index: number) {
+  return index === 0 ? '初期' : `Lv.${INGREDIENT_UNLOCK_LEVELS[index]}`
 }
 
 function knownImage(image?: IngredientRanking | null): IngredientRanking | null {
@@ -820,6 +824,31 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
         <a href="#review-ingredients" onClick={openReviewNotes}>食材の候補を確認</a>
       </div>
     ),
+    ingredientChoices: traits.ingredientSlots.map(({ imageCandidate, count }, index) => {
+      const result = reviews?.[index]
+      if (detailForm.ingredientSources[index] !== 'unconfirmed' || !imageCandidate || !result?.alternatives.length) return null
+      const slot = ingredientSlotLabel(index)
+      return (
+        <div key={index} className="ingredient-alternatives" role="group" aria-label={`${slot}の食材候補`}>
+          <p className="hint">
+            <strong>{slot}</strong>　{!selected && '同率首位のすがた全体で'}×{count}に合う食材は{result.alternatives.length + 1}種類です。
+            画像の一致度が最も高い「{imageCandidate}」を自動入力しました。
+          </p>
+          {result.alternatives.map((name) => {
+            const inRanking = result.candidates.some((item) => item.name === name)
+            return (
+              <button key={name} type="button" className="secondary-button"
+                onClick={() => setIngredient(index, name, inRanking ? 'manual' : 'master')}>
+                「{name}」に変更
+              </button>
+            )
+          })}
+          <button type="button" className="secondary-button" onClick={() => setIngredient(index, '', 'manual')}>
+            食材名を保留
+          </button>
+        </div>
+      )
+    }),
     inventory: (
       <label className="ability-row">
         <span className="ability-label">最大所持数<span className="visually-hidden">（表示値）</span></span>
@@ -866,11 +895,15 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
             const slot = selected?.slots[index]
             const options = slot?.known ?? []
             let hint = candidate || matching.length ? '候補あり・未採用' : '候補なし・要確認'
-            if (source === 'unconfirmed' && candidate) hint = `画像候補「${candidate}」を自動入力・要確認`
-            else if (source === 'unconfirmed' && proposed) hint = `画像候補「${proposed}」・要確認`
+            if (source === 'unconfirmed' && candidate) {
+              const others = reviews?.[index]?.alternatives.length
+              hint = `画像候補「${candidate}」を自動入力・要確認`
+              if (others) hint += `（同じ個数の候補は${others + 1}種類）`
+            } else if (source === 'unconfirmed' && proposed) hint = `画像候補「${proposed}」・要確認`
             else if (filledPair) hint = `唯一の候補「${name} ×${count}」を自動入力・要確認`
             else if (source === 'unconfirmed' && name) hint = `個数から「${name}」を自動入力・要確認`
             else if (source === 'linked') hint = '既存個体から入力・要確認'
+            else if (source === 'manual' && !name.trim()) hint = '食材名を保留中'
             else if (name.trim()) hint = '確認済み'
             const status = (
               <>
@@ -913,7 +946,7 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
                 )}
                 {options.length > 0 && (
                   <p className="hint">
-                    {selected?.species}の{index === 0 ? '初期' : `Lv.${index * 30}`}候補{slot?.customizable && '（変更可能）'}　
+                    {selected?.species}の{ingredientSlotLabel(index)}候補{slot?.customizable && '（変更可能）'}　
                     {options.map((option) => `${option.name} ×${option.count}`).join('、')}
                     {!matching.length && '（入力した個数と不一致）'}
                   </p>

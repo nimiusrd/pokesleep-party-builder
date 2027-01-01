@@ -88,6 +88,7 @@ describe('OCR derivation model against the application', () => {
         candidates, accepted: !clipped, clipped, state: 'unlocked', visibleRatio: 1, margin: 0.1,
       }, 1, evidence, selected, true)
       expect(result.automatic).toEqual(clipped ? [] : [candidates[0].name])
+      expect(result.alternatives).toEqual(clipped ? [] : [candidates[1].name])
     }
   })
 
