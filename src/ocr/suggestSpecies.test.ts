@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { inferSpecialty } from './specialty.ts'
 import {
-  hasSpeciesEvidence, orderSpeciesSuggestions, selectedSpecies, speciesToPrefill, suggestSpeciesForms, trainingCandidateIds,
-  type SpeciesEvidence,
+  hasSpeciesEvidence, leadingSpecies, orderSpeciesSuggestions, selectedSpecies, speciesTieHints, speciesToPrefill,
+  suggestSpeciesForms, trainingCandidateIds, type SpeciesEvidence,
 } from './suggestSpecies.ts'
 
 const empty: SpeciesEvidence = { displayName: '', mainSkill: '', type: '', specialty: '', ingredients: [] }
@@ -48,6 +48,71 @@ describe('evidence for species suggestions', () => {
     const unmatched = { ...empty, ingredients: [{ name: null, count: null }, { name: null, count: 10 }] }
     expect(hasSpeciesEvidence(unmatched)).toBe(true)
     expect(suggestSpeciesForms(unmatched)).toEqual([])
+  })
+})
+
+describe('checks for tied species', () => {
+  const input = { ...wooper, ingredients: [{ name: null, count: 2 }] }
+  const leaders = leadingSpecies(suggestSpeciesForms(input))
+
+  it('shows only unread differences, keeping the original scores and both forms', () => {
+    const { fields, details } = speciesTieHints(leaders, input)
+    expect(fields).toEqual(['タイプ', '初期食材名', 'Lv.30の食材名・個数', 'Lv.60の食材名・個数', '最大所持数'])
+    expect(details.get('0194')).toEqual(['タイプ　みず', '初期食材名　あじわいキノコ'])
+    expect(details.get('0194-paldea')).toEqual(['タイプ　どく', '初期食材名　リラックスカカオ'])
+    expect(leaders.map(({ score }) => score)).toEqual([6, 6])
+    expect(speciesToPrefill(leaders, false)).toBeUndefined()
+    for (const [type, first] of [['みず', '0194'], ['どく', '0194-paldea']]) {
+      const corrected = { ...input, type }
+      const ranked = suggestSpeciesForms(corrected)
+      expect(ranked.filter((item) => item.sameName).map(({ score }) => score)).toEqual([9, 3])
+      expect(speciesToPrefill(ranked, false)?.id).toBe(first)
+      expect(speciesTieHints(leadingSpecies(ranked), corrected).fields).toEqual([])
+    }
+  })
+
+  it('does not suggest re-reading an inferred type or accepted food when they disagree', () => {
+    const image = {
+      candidates: [{ name: 'リラックスカカオ', score: 1 }],
+      accepted: true, state: 'unlocked' as const, clipped: false, visibleRatio: 1, margin: null,
+    }
+    const scan = { ...input, berryType: 'みず', ingredients: [{ name: null, count: null, image }] }
+    const tied = leadingSpecies(suggestSpeciesForms(scan))
+    expect(tied).toHaveLength(2)
+    expect(speciesTieHints(tied, scan).fields).toEqual(['Lv.30の食材名・個数', 'Lv.60の食材名・個数', '最大所持数'])
+  })
+
+  it('restricts each fixed slot to the observed part of the pair and ignores option order', () => {
+    const a = leaders[0]
+    const options = a.entry.slots[1].known
+    const second = (known: typeof options, name: string | null = null, count: number | null = null) => {
+      const slots = a.entry.slots.map((slot, i) => i === 1 ? { ...slot, known } : slot)
+      const b = { ...a, entry: { ...a.entry, id: 'other', slots } }
+      return speciesTieHints([a, b], { ...input, ingredients: [...input.ingredients, { name, count }] }).fields
+    }
+    const swapped = [{ ...options[0], count: 6 }, { ...options[1], count: 5 }]
+    expect(second([...options].reverse())).toEqual([])
+    expect(second(swapped)).toEqual(['Lv.30の食材名と個数の組み合わせ'])
+    expect(second(swapped, null, 5)).toEqual(['Lv.30の食材名'])
+    expect(second(swapped, options[0].name)).toEqual(['Lv.30の食材の個数'])
+    expect(second(swapped, options[0].name, 5)).toEqual([])
+    expect(second(swapped, null, 7)).toEqual([])
+    expect(second([])).toEqual([])
+  })
+
+  it('skips unregistered or customizable slots and changeable or equivalent skills', () => {
+    const all = { ...empty, specialty: 'オール' }
+    expect(speciesTieHints(leadingSpecies(suggestSpeciesForms(all)), all).fields).toEqual(['タイプ', '最大所持数'])
+    const [first, second] = leaders
+    const common = { ...first, entry: { ...first.entry, mainSkill: '食材ゲットS' } }
+    for (const skill of [null, 'ゆびをふる', 'プラス(食材ゲットS)']) {
+      const other = { ...second, entry: { ...second.entry, mainSkill: skill } }
+      const hints = speciesTieHints([common, other], empty)
+      expect(hints.fields).not.toContain('メインスキル')
+    }
+    const variable = { ...second, entry: { ...second.entry, baseInventory: null,
+      slots: second.entry.slots.map((slot) => ({ ...slot, customizable: true })) } }
+    expect(speciesTieHints([first, variable], input).fields).toEqual(['タイプ'])
   })
 })
 

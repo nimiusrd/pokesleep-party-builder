@@ -4,12 +4,14 @@ import { SPECIES } from '../ocr/dictionaries.ts'
 import type { BerryMatch } from '../ocr/berryIcon.ts'
 import { narrowsSpecialty } from '../ocr/specialty.ts'
 import {
-  hasSpeciesEvidence, orderSpeciesSuggestions, type SpeciesEvidence, type SpeciesSuggestion, type SuggestionPurpose,
+  hasSpeciesEvidence, orderSpeciesSuggestions, speciesTieHints,
+  type SpeciesEvidence, type SpeciesSuggestion, type SuggestionPurpose,
 } from '../ocr/suggestSpecies.ts'
 
 type Props = {
   evidence: SpeciesEvidence
   ranked: readonly SpeciesSuggestion[]
+  leaders: readonly SpeciesSuggestion[]
   conflictingSpecies?: string
   purpose: SuggestionPurpose
   onPurposeChange: (purpose: SuggestionPurpose) => void
@@ -38,15 +40,20 @@ function emptySuggestionMessage(evidence: SpeciesEvidence) {
 }
 
 export function SpeciesSuggestions({
-  evidence, ranked, conflictingSpecies, purpose, onPurposeChange, berry, onSelect, species, form, autoFilled,
+  evidence, ranked, leaders, conflictingSpecies, purpose, onPurposeChange, berry, onSelect, species, form, autoFilled,
 }: Props) {
   const { inferredSpecialty: inferred } = evidence
   const [limit, setLimit] = useState(3)
+  const { fields, details } = speciesTieHints(leaders, evidence)
   const candidates = orderSpeciesSuggestions(ranked, purpose)
   const nameOnly = SPECIES.includes(evidence.displayName.trim()) && !candidates.some((item) => item.sameName)
   const visible = candidates.filter(({ sameName, entry }, index) =>
     index < limit || sameName || entry.species === conflictingSpecies ||
     (entry.species === species && (entry.form ?? '') === form))
+  const message = autoFilled
+    ? `第一候補「${species}（${form || '通常'}）」を自動入力しました。変更や保留ができます。`
+    : candidates.length ? '読み取り結果と入力内容に基づく候補です。選択しても表示名は変わりません。'
+      : emptySuggestionMessage(evidence)
   return (
     <fieldset className="stack-form">
       <legend>種族・すがたの候補（推定）</legend>
@@ -72,10 +79,15 @@ export function SpeciesSuggestions({
         </p>
       ) : evidence.specialty && <p className="hint">選択した得意を優先しています。</p>}
       <p className="hint" aria-live="polite">
-        {autoFilled
-          ? `第一候補「${species}（${form || '通常'}）」を自動入力しました。変更や保留ができます。`
-          : candidates.length ? '読み取り結果と入力内容に基づく候補です。選択しても表示名は変わりません。'
-            : emptySuggestionMessage(evidence)}
+        {leaders.length > 1 ? (
+          <>
+            <strong>同率首位は{leaders.length}件です。</strong>
+            <br />
+            {fields.length
+              ? `${fields.join('、')}を確認すると、候補を絞れる場合があります。`
+              : '比較できる未読項目に違いが見つかりません。種族・すがたを手動で選ぶか、空欄で保留できます。'}
+          </>
+        ) : message}
       </p>
       {nameOnly && (
         <p className="hint">表示名は辞書の種族名と一致しますが、公開マスターには未登録です。該当する種族がなければ空欄で保留できます。</p>
@@ -101,6 +113,7 @@ export function SpeciesSuggestions({
         const stage = evolutionStage(publishedMasterCatalog, entry.id)
         const label = `${entry.species}（${entry.form ?? '通常'}）`
         const selected = entry.species === species && (entry.form ?? '') === form
+        const differences = details.get(entry.id)
         return (
           <div key={entry.id}>
             <button
@@ -114,6 +127,7 @@ export function SpeciesSuggestions({
             {entry.species === conflictingSpecies && (
               <p className="hint">タイプ　{entry.type}　初期食材　{entry.slots[0].known.map((item) => item.name).join('・')}</p>
             )}
+            {differences && <p className="hint">{differences.join('　')}</p>}
             <p className="hint">{matches.join('、')}</p>
             {stage != null && <p className="hint">進化系列の第{stage}段階</p>}
             {inventoryRank && inventoryRank !== 'unknown' && (

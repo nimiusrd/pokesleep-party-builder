@@ -1878,6 +1878,94 @@ describe('Import page', () => {
     })
   })
 
+  describe('tied species guidance', () => {
+    async function openSuggestions(detail: DetailExtraction) {
+      const user = userEvent.setup()
+      recognizeScreenshot.mockResolvedValue(detailResult(detail))
+      renderImport()
+      await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), new File(['test'], 'detail.png', { type: 'image/png' }))
+      await user.click(await screen.findByText('基本情報を編集'))
+      await user.click(screen.getByRole('link', { name: '種族の候補を確認' }))
+      return user
+    }
+
+    it('keeps the tie for common evidence, updates on corrections and respects a manual choice', async () => {
+      const detail = wooperExtraction()
+      for (const slot of detail.ingredients.slice(1)) {
+        slot.count = { raw: null, value: null, status: 'unread', score: null }
+      }
+      const user = await openSuggestions(detail)
+      const species = screen.getByLabelText('種族')
+      const type = screen.getByLabelText('タイプ')
+      const tied = '同率首位は2件です。'
+      expect(screen.getByText(tied)).toBeVisible()
+      expect(screen.getByText(/タイプ、初期食材名.*確認すると/)).toBeVisible()
+      expect(screen.getByText('タイプ みず 初期食材名 あじわいキノコ')).toBeVisible()
+      expect(screen.getByText('タイプ どく 初期食材名 リラックスカカオ')).toBeVisible()
+      expect(species).toHaveValue('')
+      expect(type).toHaveValue('')
+      expect(screen.getByLabelText('食材1')).toHaveValue('')
+
+      await user.type(screen.getByLabelText('得意'), '食材{Enter}')
+      expect(screen.getByText(tied)).toBeVisible()
+      expect(species).toHaveValue('')
+      await user.type(type, 'みず{Enter}')
+      expect(screen.queryByText(tied)).not.toBeInTheDocument()
+      expect(species).toHaveValue('ウパー')
+      expect(screen.getByLabelText('フォルム')).toHaveValue('')
+      await user.clear(type)
+      expect(screen.getByText(tied)).toBeVisible()
+      await user.type(screen.getByLabelText('食材1'), 'リラックスカカオ{Enter}')
+      expect(screen.queryByText(tied)).not.toBeInTheDocument()
+      expect(screen.getByLabelText('フォルム')).toHaveValue('パルデア')
+      await user.clear(screen.getByLabelText('食材1'))
+      expect(screen.getByText(tied)).toBeVisible()
+      await user.click(screen.getByRole('button', { name: 'ウパー（通常）を選択' }))
+      await user.type(type, 'どく{Enter}')
+      expect(screen.queryByText(tied)).not.toBeInTheDocument()
+      expect(screen.getByLabelText('フォルム')).toHaveValue('')
+      expect(recognizeScreenshot).toHaveBeenCalledOnce()
+    })
+
+    it('uses differences beyond the visible three before reordering or expanding the list', async () => {
+      const detail = detailExtraction({
+        mainSkill: { raw: 'きのみバースト', value: 'きのみバースト', status: 'ok', score: 1 },
+      })
+      for (const slot of detail.ingredients) slot.count = { raw: null, value: null, status: 'unread', score: null }
+      const user = await openSuggestions(detail)
+      const group = within(screen.getByRole('group', { name: '種族・すがたの候補（推定）' }))
+      const summary = () => group.getByText('同率首位は10件です。').parentElement!.textContent
+      const original = summary()
+      expect(original).toContain('タイプ、初期食材名')
+      expect(group.getAllByText('タイプ くさ 初期食材名 とくせんエッグ')).toHaveLength(3)
+      await user.selectOptions(group.getByLabelText('用途（同順位の表示順）'), '育成済み')
+      expect(group.getByRole('button', { name: 'ラティオス（通常）を選択' })).toBeVisible()
+      expect(summary()).toBe(original)
+      await user.click(group.getByRole('button', { name: /ほかの候補を表示/ }))
+      expect(group.getAllByRole('button', { name: /を選択/ }).length).toBeGreaterThan(3)
+      expect(summary()).toBe(original)
+      expect(screen.getByLabelText('種族')).toHaveValue('')
+    })
+
+    it('offers selection or deferral for indistinguishable forms after inventory ranking', async () => {
+      const detail = detailExtraction({
+        nickname: { raw: 'ピカチュウ', value: 'ピカチュウ', status: 'ok', score: 1 },
+        mainSkill: { raw: 'エナジーチャージS', value: 'エナジーチャージS', status: 'ok', score: 1 },
+        level: { raw: '5', value: 5, status: 'ok', score: 1 },
+        observedInventory: { raw: '18', value: 18, status: 'ok', score: 1 },
+      })
+      for (const slot of detail.ingredients) slot.count = { raw: null, value: null, status: 'unread', score: null }
+      const user = await openSuggestions(detail)
+      expect(screen.getByText('同率首位は2件です。')).toBeVisible()
+      expect(screen.getByText(/違いが見つかりません.*手動で選ぶ.*空欄で保留/)).toBeVisible()
+      expect(screen.getByLabelText('種族')).toHaveValue('')
+      await user.click(screen.getByRole('button', { name: 'ピカチュウ（ハロウィン・パープル）を選択' }))
+      expect(screen.getByLabelText('フォルム')).toHaveValue('ハロウィン・パープル')
+      await user.click(screen.getByRole('button', { name: '種族・すがたを保留' }))
+      expect(screen.getByLabelText('種族')).toHaveValue('')
+    })
+  })
+
   describe('species suggestion purpose', () => {
     function scan(mainSkill: string, food: string, inventory?: number) {
       const extraction = detailExtraction({

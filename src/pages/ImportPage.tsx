@@ -986,6 +986,7 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
             berry={detailForm.berry}
             evidence={evidence}
             ranked={ranked}
+            leaders={leaders}
             conflictingSpecies={conflict ? leaders[0].entry.species : undefined}
             purpose={detailForm.suggestionPurpose}
             onPurposeChange={(suggestionPurpose) => setDetailForm({ ...detailForm, suggestionPurpose })}
