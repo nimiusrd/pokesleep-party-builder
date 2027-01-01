@@ -1,14 +1,96 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import * as worker from '../pwa/register.ts'
+import * as status from '../pwa/status.ts'
 import { OfflineStatus } from './OfflineStatus.tsx'
 
+function renderWithUpdate() {
+  const serviceWorker = Object.assign(document.createDocumentFragment(), { controller: { postMessage: vi.fn() } })
+  vi.stubGlobal('navigator', { userAgent: 'test', serviceWorker, onLine: true })
+  const waiting = { postMessage: vi.fn() }
+  const registration = Object.assign(new EventTarget(), { waiting }) as unknown as ServiceWorkerRegistration
+  vi.spyOn(worker, 'registerAppServiceWorker').mockResolvedValue({ registration, error: null })
+  vi.spyOn(status, 'readPrecacheManifest').mockResolvedValue(null)
+  vi.spyOn(status, 'inspectOfflineReadiness').mockResolvedValue({
+    supported: true, online: true, controlled: true, shellReady: true, ocrReady: false,
+    quotaExceeded: false, updateWaiting: true, error: null,
+  })
+  render(<MemoryRouter><OfflineStatus /></MemoryRouter>)
+  return { serviceWorker, waiting }
+}
+
 describe('OfflineStatus', () => {
+  beforeAll(() => {
+    // jsdom は dialog の open 属性だけを実装している。
+    if (typeof HTMLDialogElement.prototype.showModal === 'function') return
+    Object.assign(HTMLDialogElement.prototype, {
+      showModal(this: HTMLDialogElement) { this.open = true },
+      close(this: HTMLDialogElement) { this.open = false },
+    })
+    return () => {
+      Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal')
+      Reflect.deleteProperty(HTMLDialogElement.prototype, 'close')
+    }
+  })
+
   afterEach(() => {
     vi.restoreAllMocks()
     vi.unstubAllGlobals()
+  })
+
+  it('warns about unsaved edits and lets users update without downloading OCR files', async () => {
+    const download = vi.spyOn(status, 'prepareOcrAssets')
+    const { waiting } = renderWithUpdate()
+    const dialog = await screen.findByRole('dialog', { name: 'アプリを更新しますか？' })
+    expect(dialog).toHaveAccessibleDescription(/保存済みの手持ちと編成は残ります。.*未保存の変更は失われます/)
+    expect(dialog).not.toHaveTextContent('ダウンロード')
+    expect(screen.getByTitle('保存状態・バックアップ').closest('details')).not.toHaveAttribute('open')
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'アプリを更新する' }))
+    expect(waiting.postMessage).toHaveBeenCalledWith({ type: 'SKIP_WAITING' })
+    expect(download).not.toHaveBeenCalled()
+  })
+
+  it('lets users defer the update, use the storage menu, and reopen the prompt', async () => {
+    const { waiting } = renderWithUpdate()
+    fireEvent.click(await screen.findByRole('button', { name: 'あとで' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    fireEvent(window, new Event('online'))
+    fireEvent.click(screen.getByTitle('保存状態・バックアップ'))
+    const prepare = screen.getByRole('button', { name: 'オフライン用のOCRツールをダウンロード' })
+    expect(prepare).toHaveAccessibleDescription(/スクショ読み取りの準備（任意）.*スクショの文字を読み取ります/)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '更新あり' }))
+    expect(screen.getByRole('dialog', { name: 'アプリを更新しますか？' })).toBeVisible()
+    expect(waiting.postMessage).not.toHaveBeenCalled()
+  })
+
+  it('replaces a pending update with a reload when another tab updates first', async () => {
+    const { serviceWorker } = renderWithUpdate()
+    await screen.findByRole('button', { name: 'アプリを更新する' })
+    fireEvent(serviceWorker, new Event('controllerchange'))
+    const dialog = await screen.findByRole('dialog', { name: '画面を再読み込みしますか？' })
+    expect(dialog).toHaveAccessibleDescription(/別の画面でアプリを更新しました。.*未保存の変更は失われます/)
+    expect(within(dialog).getByRole('button', { name: '画面を再読み込みする' })).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'アプリを更新する' })).not.toBeInTheDocument()
+  })
+
+  it('ignores the first install but offers to reload on the next activation in the same tab', async () => {
+    const serviceWorker = document.createDocumentFragment()
+    vi.stubGlobal('navigator', { userAgent: 'test', serviceWorker, onLine: true })
+    vi.spyOn(status, 'readPrecacheManifest').mockResolvedValue(null)
+    render(<MemoryRouter><OfflineStatus /></MemoryRouter>)
+    const controller = { postMessage: vi.fn() }
+    Object.assign(serviceWorker, { controller })
+    fireEvent(serviceWorker, new Event('controllerchange'))
+    fireEvent(serviceWorker, Object.assign(new Event('message'), { data: { type: 'APP_UPDATED' }, source: controller }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+    Object.assign(serviceWorker, { controller: { postMessage: vi.fn() } })
+    fireEvent(serviceWorker, new Event('controllerchange'))
+    expect(await screen.findByRole('dialog', { name: '画面を再読み込みしますか？' })).toBeVisible()
   })
 
   it('offers Android installation only while the share handler is verified', async () => {
