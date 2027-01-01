@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { evolutionStage, publishedMasterCatalog } from '../data/masterCatalog.ts'
 import { SPECIES } from '../ocr/dictionaries.ts'
 import type { BerryMatch } from '../ocr/berryIcon.ts'
@@ -12,6 +11,8 @@ type Props = {
   evidence: SpeciesEvidence
   ranked: readonly SpeciesSuggestion[]
   leaders: readonly SpeciesSuggestion[]
+  limit: number
+  onShowMore: () => void
   conflictingSpecies?: string
   purpose: SuggestionPurpose
   onPurposeChange: (purpose: SuggestionPurpose) => void
@@ -40,10 +41,9 @@ function emptySuggestionMessage(evidence: SpeciesEvidence) {
 }
 
 export function SpeciesSuggestions({
-  evidence, ranked, leaders, conflictingSpecies, purpose, onPurposeChange, berry, onSelect, species, form, autoFilled,
+  evidence, ranked, leaders, limit, onShowMore, conflictingSpecies, purpose, onPurposeChange, berry, onSelect, species, form, autoFilled,
 }: Props) {
   const { inferredSpecialty: inferred } = evidence
-  const [limit, setLimit] = useState(3)
   const { fields, details } = speciesTieHints(leaders, evidence)
   const candidates = orderSpeciesSuggestions(ranked, purpose)
   const nameOnly = SPECIES.includes(evidence.displayName.trim()) && !candidates.some((item) => item.sameName)
@@ -138,7 +138,7 @@ export function SpeciesSuggestions({
         )
       })}
       {visible.length < candidates.length && (
-        <button type="button" className="secondary-button" onClick={() => setLimit(limit + 10)}>
+        <button type="button" className="secondary-button" onClick={onShowMore}>
           ほかの候補を表示（残り{candidates.length - visible.length}件）
         </button>
       )}

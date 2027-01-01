@@ -669,7 +669,7 @@ details > .item-recommendation {
   align-content: stretch;
 }
 
-.ingredient-slot > .search-select:last-child {
+.ingredient-slot > .search-select + .search-select {
   display: flex;
   align-items: center;
   justify-self: end;
@@ -678,11 +678,11 @@ details > .item-recommendation {
   color: var(--muted);
 }
 
-.ingredient-slot > .search-select:last-child::before {
+.ingredient-slot > .search-select + .search-select::before {
   content: "×";
 }
 
-.ingredient-slot > .search-select:last-child .search-control {
+.ingredient-slot > .search-select + .search-select .search-control {
   flex: 1;
 }
 
@@ -1148,6 +1148,108 @@ details > .item-recommendation {
   padding-bottom: 0;
 }
 
+.identity-fields.review-species {
+  padding-top: 0;
+  gap: 6px;
+}
+
+.review-species:has(.ocr-suggestion):has(.species-row > :only-child) .suggestion-link {
+  grid-area: 1 / 1;
+  place-self: start end;
+  z-index: 1;
+  font-size: .8rem;
+}
+
+.review-species:has(.ocr-suggestion) .species-row:has(> :only-child) {
+  grid-area: 1 / 1;
+}
+
+.ocr-suggestion {
+  display: flex;
+  align-items: center;
+  gap: 4px 9px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 7px 11px;
+  border: 1px solid #8bccc0;
+  border-radius: 11px;
+  background: #f0fbf8;
+  color: #086f69;
+  font-family: inherit;
+  font-size: .8rem;
+  font-weight: 600;
+  line-height: 1.45;
+  text-align: left;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.ocr-suggestion strong {
+  font-size: .9rem;
+  text-wrap: balance;
+}
+
+.suggestion-action {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: auto;
+}
+
+.ocr-suggestion.is-undo {
+  border-color: transparent;
+  background: none;
+  gap: 5px;
+  padding-inline: 5px;
+}
+
+.ocr-suggestion:hover {
+  background: var(--mint);
+}
+
+/* 1枠だけに候補があるときも、3列の食材名と個数を同じ高さに揃える。 */
+.review-sheet .ingredient-grid:has(.ocr-suggestion) {
+  row-gap: 5px;
+}
+
+.review-sheet .ingredient-grid:has(.ocr-suggestion) .ingredient-slot {
+  grid-row: span 4;
+  grid-template-rows: subgrid;
+}
+
+.ingredient-slot .ocr-suggestion {
+  grid-column: 1 / -1;
+  justify-content: center;
+  gap: 2px 4px;
+  text-align: center;
+  font-size: .75rem;
+  padding: 5px 3px;
+  text-wrap: balance;
+}
+
+.ingredient-slot button.ocr-suggestion:not(.is-undo) {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-content: center;
+}
+
+.ingredient-slot .ocr-suggestion strong {
+  grid-area: 2 / 1 / 3 / -1;
+  font-size: .85rem;
+}
+
+.ingredient-slot .ocr-suggestion > span:first-child {
+  justify-self: end;
+}
+
+.ingredient-slot .suggestion-action {
+  margin-left: 0;
+}
+
+.ingredient-slot .suggestion-action span {
+  display: none;
+}
+
 .ingredients-heading {
   background: var(--mint);
   padding-right: var(--gutter);
@@ -1267,9 +1369,10 @@ details > .item-recommendation {
     grid-template-columns: minmax(0, 1fr) 5.25rem;
     grid-template-rows: auto 1fr;
   }
+  .review-sheet .ingredient-grid:has(.ocr-suggestion) .ingredient-slot { grid-row: span 3; }
   .review-sheet .ingredient-slot .slot-level { grid-column: 1/-1; }
   .review-sheet .ingredient-slot .search-control input { padding-inline: 8px 24px; }
-  .review-sheet .ingredient-slot > .search-select:last-child { gap: 3px; }
+  .review-sheet .ingredient-slot > .search-select + .search-select { gap: 3px; }
 }
 
 @media (max-width: 599px) {
@@ -1398,7 +1501,7 @@ details > .item-recommendation {
   .record-body .ingredient-grid > div { padding: 8px 5px; }
   .nature-row { grid-template-columns: 42% minmax(0, 1fr); }
   .nature-effects { font-size: .83rem; }
-  .ingredient-slot > .search-select:last-child { gap: 2px; }
+  .ingredient-slot > .search-select + .search-select { gap: 2px; }
   .record-body { font-size: .85rem; }
   .welcome-body { padding: 18px 14px; }
   .welcome-body p { font-size: .88rem; }

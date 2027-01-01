@@ -17,6 +17,7 @@ import { blankToNull, numberToInput, textToInput } from '../domain/text.ts'
 import { SUBSKILL_UNLOCK_LEVELS, type Individual, type IndividualDraft } from '../domain/types.ts'
 import { Icon } from '../components/Icon.tsx'
 import { IndividualFields } from '../components/IndividualFields.tsx'
+import { OcrSuggestion } from '../components/OcrSuggestion.tsx'
 import { SearchSelect } from '../components/SearchSelect.tsx'
 import { ScreenshotGuide, ScreenshotInput } from '../components/ScreenshotInput.tsx'
 import { SpeciesSuggestions } from '../components/SpeciesSuggestions.tsx'
@@ -48,7 +49,7 @@ type ScreenshotBatch = {
 }
 
 type DetailForm = IndividualInput & {
-  speciesEdited: boolean
+  speciesChoice?: 'manual' | 'suggestion'
   previewTargetId?: string
   suggestionPurpose: SuggestionPurpose
   observedInventory: string
@@ -65,7 +66,7 @@ type DetailForm = IndividualInput & {
   subskillLocks?: DetailExtraction['subskillLocks']
   ingredientImages: (IngredientRanking | null)[]
   ingredientStates: (IngredientState | undefined)[]
-  ingredientSources: Array<'unconfirmed' | 'manual' | 'master' | 'linked'>
+  ingredientSources: Array<'unconfirmed' | 'manual' | 'suggestion' | 'master' | 'linked'>
   rawName: string | null
   acceptedSkillFor?: string
   ocrMainSkillRaw: string | null
@@ -73,6 +74,11 @@ type DetailForm = IndividualInput & {
   action: 'create' | 'link'
   linkedId: string
   notes: string[]
+}
+
+// 第一候補を押した食材も、詳細の画像候補を選んだときと同じ手動確認として扱う。
+function confirmedIngredient(source: DetailForm['ingredientSources'][number]) {
+  return source === 'manual' || source === 'suggestion'
 }
 
 function ingredientSlotLabel(index: number) {
@@ -118,7 +124,6 @@ function detailFormFromExtraction(extraction: DetailExtraction): DetailForm {
   return {
     species: '',
     form: '',
-    speciesEdited: false,
     suggestionPurpose: 'none',
     nickname: extraction.nickname.value ?? '',
     rawName: extraction.nickname.raw,
@@ -157,7 +162,6 @@ function emptyDetailForm(): DetailForm {
   return {
     species: '',
     form: '',
-    speciesEdited: false,
     suggestionPurpose: 'none',
     nickname: '',
     rawName: null,
@@ -227,8 +231,8 @@ function speciesEvidence(form: DetailForm): SpeciesEvidence {
     inferredSpecialty: form.specialty === undefined ? inferred : undefined,
     ingredients: form.ingredientCounts.map((count, i) => ({
       // 選択中の種族で絞り込む前の画像候補を使い、推定結果を根拠に戻さない。
-      name: form.ingredientSources[i] === 'manual' ? form.ingredientNames[i] : null,
-      image: form.ingredientSources[i] === 'manual' ? undefined : form.ingredientImages[i] ?? undefined,
+      name: confirmedIngredient(form.ingredientSources[i]) ? form.ingredientNames[i] : null,
+      image: confirmedIngredient(form.ingredientSources[i]) ? undefined : form.ingredientImages[i] ?? undefined,
       count: i === 0 ? inferred.food : form.trustedCounts[i] && count && /^[1-9]\d?$/.test(count.trim()) ? Number(count) : null,
     })),
   }
@@ -241,12 +245,12 @@ function prefillSpecies(form: DetailForm): DetailForm {
 }
 
 function refreshSuggestion(form: DetailForm): DetailForm {
-  return form.speciesEdited || form.linkedId ? form : prefillSpecies(form)
+  return form.speciesChoice || form.linkedId ? form : prefillSpecies(form)
 }
 
 function speciesFields(form: DetailForm, baseline: DetailForm, linked?: Individual | null) {
   // 通常のすがたは空欄。種族とすがたは必ず同じ入力元から引き継ぐ。
-  if (form.speciesEdited) return { species: form.species, form: form.form }
+  if (form.speciesChoice) return { species: form.species, form: form.form }
   if (linked?.species || linked?.form) return { species: linked.species ?? '', form: linked.form ?? '' }
   return { species: baseline.species, form: baseline.form }
 }
@@ -345,9 +349,9 @@ function applyLinkedIndividual(
     sp: pickLinkedText(form.sp, baseline.sp, numberToInput(previous?.sp ?? null), numberToInput(existing.sp)),
     nature: pickLinkedText(form.nature, baseline.nature, previous?.nature, existing.nature),
     ingredientSources: form.ingredientSources.map((source, i) =>
-      source === 'manual' || source === 'master' ? source : existing.ingredients[i].name ? 'linked' : 'unconfirmed'),
+      confirmedIngredient(source) || source === 'master' ? source : existing.ingredients[i].name ? 'linked' : 'unconfirmed'),
     ingredientNames: form.ingredientNames.map((name, index) =>
-      form.ingredientSources[index] === 'manual' || form.ingredientSources[index] === 'master'
+      confirmedIngredient(form.ingredientSources[index]) || form.ingredientSources[index] === 'master'
         ? name : existing.ingredients[index].name,
     ) as DetailForm['ingredientNames'],
     mainSkillLevel: pickLinkedText(
@@ -405,7 +409,7 @@ function clearLinkedAutofill(form: DetailForm, baseline: DetailForm, previous: I
 function mergeLinkedDraft(existing: Individual, draft: IndividualDraft, input: DetailForm): IndividualDraft {
   const species = draft.species ?? existing.species
   // 明示的に選んだ通常のすがたは null。既存の地方のすがたで補わない。
-  const form = input.speciesEdited && draft.species ? draft.form : draft.form ?? existing.form
+  const form = input.speciesChoice && draft.species ? draft.form : draft.form ?? existing.form
   const sameSpeciesForm = species === existing.species && form === existing.form
   function ingredient(index: number) {
     const previous = existing.ingredients[index]
@@ -461,6 +465,7 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
   } | null>(null)
   const [individuals, setIndividuals] = useState<Individual[]>([])
   const [detailForm, setDetailForm] = useState<DetailForm | null>(null)
+  const [speciesLimit, setSpeciesLimit] = useState(3)
   const [features, setFeatures] = useState<RecognitionOutput['features']>([])
   const [dictionaryError, setDictionaryError] = useState<string | null>(null)
   const [retrying, setRetrying] = useState(false)
@@ -550,6 +555,7 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
     setState(file ? 'running' : 'idle')
     setSaveError(null)
     setDetailForm(null)
+    setSpeciesLimit(3)
     detailBaselineRef.current = null
     lastLinkedRef.current = null
     setFeatures([])
@@ -709,7 +715,7 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
           await Promise.all(
             detailForm.ingredientNames.map(async (name, index) => {
               const feature = features[index]
-              if (detailForm.ingredientSources[index] === 'manual' && name?.trim() && feature) {
+              if (confirmedIngredient(detailForm.ingredientSources[index]) && name?.trim() && feature) {
                 await rememberIngredientFeature(name, feature)
               }
             }),
@@ -733,11 +739,11 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
     setDetailForm((current) => current && refreshSuggestion({ ...current, ...changes }))
   }
 
-  function selectSpecies(species: string, form: string) {
-    setDetailForm((current) => current && { ...current, species, form, speciesEdited: true, previewTargetId: undefined })
+  function selectSpecies(species: string, form: string, speciesChoice: 'manual' | 'suggestion') {
+    setDetailForm((current) => current && { ...current, species, form, speciesChoice, previewTargetId: undefined })
   }
 
-  function setIngredient(index: number, value: string, source: 'manual' | 'master') {
+  function setIngredient(index: number, value: string | null, source: DetailForm['ingredientSources'][number]) {
     if (!detailForm) return
     const ingredientNames = [...detailForm.ingredientNames] as DetailForm['ingredientNames']
     const ingredientSources = [...detailForm.ingredientSources]
@@ -766,11 +772,11 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
   const evidence = detailForm && speciesEvidence(detailForm)
   const ranked = evidence ? suggestSpeciesForms(evidence) : []
   const leaders = leadingSpecies(ranked)
-  const conflict = detailForm && !detailForm.speciesEdited && !detailForm.linkedId &&
+  const conflict = detailForm && !detailForm.speciesChoice && !detailForm.linkedId &&
     leaders.every((item) => item.typeFoodConflict) && leaders[0]?.typeFoodConflict
   const candidates = saved?.candidates ?? trainingCandidateIds(leaders)
   const reviews = detailForm?.ingredientImages.map((image, index) => image && evidence &&
-    reviewIngredient(image, index, evidence, selected || undefined, detailForm.speciesEdited || !!linked,
+    reviewIngredient(image, index, evidence, selected || undefined, !!detailForm.speciesChoice || !!linked,
       leaders.map(({ entry }) => entry)))
   const traits = detailForm && resolveSpeciesTraits({
     ...detailForm,
@@ -820,12 +826,36 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
     if (reviewNotes.current) reviewNotes.current.open = true
   }
 
+  const canSuggestSpecies = meta && detailForm && !detailForm.speciesChoice && !detailForm.species && !detailForm.form
+  function chooseSpeciesCandidate(species: string, form: string) {
+    selectSpecies(species, form, canSuggestSpecies && species ? 'suggestion' : 'manual')
+  }
+
+  function speciesSuggestion() {
+    if (!meta || !detailForm) return null
+    if (detailForm.speciesChoice === 'suggestion') {
+      return <OcrSuggestion label="種族" onUndo={() => editEvidence({
+        speciesChoice: undefined, species: linked?.species ?? '', form: linked?.form ?? '', previewTargetId: undefined,
+      })} />
+    }
+    if (!canSuggestSpecies || !leaders.length) return null
+    if (leaders.length > 1) {
+      return <OcrSuggestion label="種族" tied={leaders.length} href="#review-species" onCompare={() => {
+        setSpeciesLimit((limit) => Math.max(limit, leaders.length))
+        openReviewNotes()
+      }} />
+    }
+    const { entry } = leaders[0]
+    return <OcrSuggestion label="種族" value={displaySpecies(entry)}
+      onAccept={() => chooseSpeciesCandidate(entry.species, entry.form ?? '')} />
+  }
+
   const speciesInfo = detailForm && (
     <div className="suggestion-link" aria-live="polite">
       {conflict && (
         <span>首位候補はタイプ「{conflict.type}」と初期食材「{conflict.food}」の組み合わせに合わないため、種族の自動入力を保留しました。</span>
       )}
-      {!detailForm.speciesEdited && !detailForm.linkedId && detailForm.species && (
+      {!detailForm.speciesChoice && !detailForm.linkedId && detailForm.species && (
         <span>種族を自動入力しました。すがたも確認してください。</span>
       )}
       <a href="#review-species" onClick={openReviewNotes}>種族の候補を確認</a>
@@ -833,6 +863,7 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
   )
   const review = detailForm && traits ? {
     compact: !!meta,
+    speciesSuggestion: speciesSuggestion(),
     speciesInfo: !conflict && speciesInfo,
     berryHint: detailForm.berryCount === null && (
       <p className="hint">
@@ -861,6 +892,27 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
         <a href="#review-ingredients" onClick={openReviewNotes}>食材の候補を確認</a>
       </div>
     ),
+    ingredientSuggestions: traits.ingredientSlots.map(({ name }, index) => {
+      const source = detailForm.ingredientSources[index]
+      const label = `${ingredientSlotLabel(index)}の食材`
+      if (source === 'suggestion') {
+        const previous = linked?.ingredients[index].name
+        return <OcrSuggestion label={label} onUndo={() =>
+          setIngredient(index, previous ?? null, previous ? 'linked' : 'unconfirmed')} />
+      }
+      const result = reviews?.[index]
+      if (!meta || name || source !== 'unconfirmed' || !result?.leaderCount) return null
+      if (result.leaderCount > 1) {
+        const id = `review-ingredient-${index}`
+        return <OcrSuggestion label={label} tied={result.leaderCount} href={`#${id}`} onCompare={() => {
+          openReviewNotes()
+          const options = document.getElementById(id)
+          if (options instanceof HTMLDetailsElement) options.open = true
+        }} />
+      }
+      const first = result.candidates[0].name
+      return <OcrSuggestion label={label} value={first} onAccept={() => setIngredient(index, first, 'suggestion')} />
+    }),
     ingredientChoices: traits.ingredientSlots.map(({ imageCandidate, count }, index) => {
       const result = reviews?.[index]
       if (detailForm.ingredientSources[index] !== 'unconfirmed' || !imageCandidate || !result?.alternatives.length) return null
@@ -927,6 +979,7 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
             const source = detailForm.ingredientSources[index]
             const image = detailForm.ingredientImages[index]
             const candidates = reviews?.[index]?.candidates ?? []
+            const leaderCount = reviews?.[index]?.leaderCount ?? 0
             const proposed = candidates[0]?.name
             const state = image?.state ?? detailForm.ingredientStates[index]
             const slot = selected?.slots[index]
@@ -936,7 +989,8 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
               const others = reviews?.[index]?.alternatives.length
               hint = `画像候補「${candidate}」を自動入力・要確認`
               if (others) hint += `（同じ個数の候補は${others + 1}種類）`
-            } else if (source === 'unconfirmed' && proposed) hint = `画像候補「${proposed}」・要確認`
+            } else if (source === 'unconfirmed' && leaderCount > 1) hint = `画像候補は同率1位が${leaderCount}件・要確認`
+            else if (source === 'unconfirmed' && proposed) hint = `画像候補「${proposed}」・要確認`
             else if (filledPair) hint = `唯一の候補「${name} ×${count}」を自動入力・要確認`
             else if (source === 'unconfirmed' && name) hint = `個数から「${name}」を自動入力・要確認`
             else if (source === 'linked') hint = '既存個体から入力・要確認'
@@ -959,7 +1013,7 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
               return <div className="review-row" key={index}>{status}</div>
             }
             return (
-              <details className="ingredient-options" key={index}>
+              <details className="ingredient-options" id={`review-ingredient-${index}`} key={index}>
                 <summary className="review-row">
                   {status}
                   <span>候補<Icon name="down" size={16} /></span>
@@ -971,12 +1025,12 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
                       {image.margin != null && `　画像の上位2件の差 ${image.margin.toFixed(4)}`}
                       {image.candidates[0]?.name !== proposed && '　種族と個数で並べ替え'}
                     </p>
-                    {candidates.map((item) => (
+                    {candidates.map((item, rank) => (
                       <button type="button" className="secondary-button" key={item.name}
                         aria-label={`候補「${item.name}」を使う`}
-                        disabled={item.name === name && source === 'manual'}
-                        onClick={() => setIngredient(index, item.name, 'manual')}>
-                        {item.name}（類似度 {item.score.toFixed(4)}）
+                        disabled={item.name === name && confirmedIngredient(source)}
+                        onClick={() => setIngredient(index, item.name, !name && source === 'unconfirmed' ? 'suggestion' : 'manual')}>
+                        {leaderCount > 1 && rank < leaderCount && '同率1位　'}{item.name}（類似度 {item.score.toFixed(4)}）
                       </button>
                     ))}
                   </>
@@ -1057,13 +1111,15 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
             evidence={evidence}
             ranked={ranked}
             leaders={leaders}
+            limit={speciesLimit}
+            onShowMore={() => setSpeciesLimit(speciesLimit + 10)}
             conflictingSpecies={conflict ? leaders[0].entry.species : undefined}
             purpose={detailForm.suggestionPurpose}
             onPurposeChange={(suggestionPurpose) => setDetailForm({ ...detailForm, suggestionPurpose })}
             species={detailForm.species}
             form={detailForm.form}
-            autoFilled={!detailForm.speciesEdited && !detailForm.linkedId && !!detailForm.species}
-            onSelect={selectSpecies}
+            autoFilled={!detailForm.speciesChoice && !detailForm.linkedId && !!detailForm.species}
+            onSelect={chooseSpeciesCandidate}
           />
         </div>
         {meta && (
@@ -1191,7 +1247,7 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
               else if (key === 'nickname' || key === 'type' || key === 'specialty') editEvidence({ [key]: value })
               else setDetailForm({ ...detailForm, [key]: value })
             }}
-            onSpeciesChange={({ species, form }) => selectSpecies(species, form)}
+            onSpeciesChange={({ species, form }) => selectSpecies(species, form, 'manual')}
             onIngredientName={(index, value) => setIngredient(index, value, 'manual')}
             onIngredientCount={(index, value) => {
               const next = [...detailForm.ingredientCounts] as DetailForm['ingredientCounts']

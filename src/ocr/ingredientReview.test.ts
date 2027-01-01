@@ -23,6 +23,19 @@ const evidence: SpeciesEvidence = {
 }
 
 describe('independent ingredient review', () => {
+  it('compares tied scores within the highest supported group after reordering', () => {
+    const ranking = image([meat, nut, 'あんみんトマト'], 'locked', 0.9, 0)
+    const input = { ...evidence, ingredients: [2, 5, 7].map((count) => ({ name: null, count })) }
+    const first = reviewIngredient(ranking, 0, input, selected, true)
+    expect(first.candidates[0].name).toBe(nut)
+    expect(first.leaderCount).toBe(1)
+    const third = reviewIngredient(ranking, 2, input, selected, true)
+    expect(third.leaderCount).toBe(2)
+    expect(third.automatic).toEqual([])
+    expect(reviewIngredient(ranking, 2, input, undefined, true).leaderCount).toBe(3)
+    expect(reviewIngredient(image([]), 2, input, selected, true).leaderCount).toBe(0)
+  })
+
   it('counts distinct same-quantity names across tied forms, including names outside the image ranking', () => {
     const apple = 'とくせんリンゴ'
     const ginger = 'あったかジンジャー'
