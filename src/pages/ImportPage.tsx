@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { IndividualForm } from '../components/IndividualForm.tsx'
 import { IndividualRating } from '../components/IndividualRating.tsx'
 import { displayName, displaySpecies, shortId } from '../domain/individual.ts'
@@ -11,6 +11,7 @@ import { SUBSKILL_UNLOCK_LEVELS, type Individual, type IndividualDraft } from '.
 import { Icon } from '../components/Icon.tsx'
 import { IndividualFields } from '../components/IndividualFields.tsx'
 import { SearchSelect } from '../components/SearchSelect.tsx'
+import { ScreenshotGuide, ScreenshotInput } from '../components/ScreenshotInput.tsx'
 import { SpeciesSuggestions } from '../components/SpeciesSuggestions.tsx'
 import { INGREDIENTS, NATURES, SUBSKILLS } from '../ocr/dictionaries.ts'
 import { selectedSpecies, suggestSpeciesForms, type SpeciesEvidence } from '../ocr/suggestSpecies.ts'
@@ -24,6 +25,7 @@ import { estimateBerryCount, inferSpecialty } from '../ocr/specialty.ts'
 import { inventoryAfterSkills, RIBBON_BONUSES, type InventoryObservation } from '../ocr/inventory.ts'
 import type { DetailExtraction, FieldStatus, IngredientRanking, IngredientState } from '../ocr/types.ts'
 import { useStorage } from '../storage/StorageContext.tsx'
+import { readClipboardScreenshot, takeSharedScreenshot } from '../pwa/screenshots.ts'
 
 type ProcessState = 'idle' | 'running' | 'review' | 'error'
 
@@ -403,6 +405,7 @@ function mergeLinkedDraft(existing: Individual, draft: IndividualDraft, input: D
 export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean }) {
   const storage = useStorage()
   const navigate = useNavigate()
+  const { hash, pathname, search } = useLocation()
   const heading = useRef<HTMLHeadingElement>(null)
   const abortRef = useRef<AbortController | null>(null)
   const generationRef = useRef(0)
@@ -411,6 +414,8 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
   const detailBaselineRef = useRef<DetailForm | null>(null)
   const lastLinkedRef = useRef<Individual | null>(null)
   const [fileName, setFileName] = useState('')
+  const [receiving, setReceiving] = useState(false)
+  const [sourceError, setSourceError] = useState('')
   const [state, setState] = useState<ProcessState>('idle')
   const [message, setMessage] = useState('')
   const [saved, setSaved] = useState<Individual | null>(null)
@@ -439,6 +444,37 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
     })
   }, [storage])
 
+  async function receiveScreenshot(source: Promise<File>) {
+    const generation = generationRef.current
+    setReceiving(true)
+    setSourceError('')
+    try {
+      const file = await source
+      if (generation === generationRef.current) void processFile(file)
+    } catch (error) {
+      if (generation === generationRef.current) {
+        setSourceError(error instanceof Error ? error.message : '画像を受け取れませんでした。')
+      }
+    } finally {
+      setReceiving(false)
+    }
+  }
+
+  const openShare = useEffectEvent((id: string) => {
+    void navigate({ pathname, search }, { replace: true })
+    void receiveScreenshot(takeSharedScreenshot(id))
+  })
+
+  useEffect(() => {
+    if (!hash.startsWith('#share=')) return
+    // StrictMode の初回再マウント後に一度だけ共有画像を受け取る。
+    let active = true
+    queueMicrotask(() => {
+      if (active) openShare(hash.slice('#share='.length))
+    })
+    return () => { active = false }
+  }, [hash])
+
   async function refreshIndividualsAfterSave() {
     try {
       setIndividuals(await storage.listIndividuals())
@@ -457,6 +493,7 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
     const generation = generationRef.current + 1
     generationRef.current = generation
     fileRef.current = file
+    setSourceError('')
     setFileName(file.name)
     setSaved(null)
     setState('running')
@@ -509,6 +546,7 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
   }
 
   function resetImport() {
+    setSourceError('')
     abortRef.current?.abort()
     generationRef.current += 1
     fileRef.current = null
@@ -551,6 +589,7 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
   }
 
   function startManual() {
+    setSourceError('')
     fileRef.current = null
     setFeatures([])
     const nextForm = emptyDetailForm()
@@ -568,7 +607,7 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
   }
 
   async function save(draft: IndividualDraft) {
-    if (savingRef.current) return
+    if (savingRef.current || receiving) return
     const generation = generationRef.current
     savingRef.current = true
     setSaving(true)
@@ -864,36 +903,18 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
         <h2><Link to="/roster" aria-label="手持ち一覧に戻る">手持ち</Link></h2>
         <h3 tabIndex={-1} ref={heading}>個体を追加</h3>
       </div>
-      <div className="file-field">
-        <input
-          id="import-file"
-          aria-label="PNG / JPEG を選ぶ"
-          aria-describedby="import-description"
-          className="visually-hidden"
-          type="file"
-          accept="image/png,image/jpeg"
-          disabled={state === 'running' || saving}
-          onChange={(event) => {
-            const file = event.target.files?.[0]
-            event.target.value = ''
-            if (file) {
-              void processFile(file)
-            }
-          }}
-        />
-        <label className="secondary-button file-button" htmlFor="import-file">
-          <Icon name="import" size={25} />
-          <span>
-            <strong>スクショから取り込む</strong>
-            PNG / JPEG を選ぶ
-          </span>
-        </label>
-      </div>
-      <p className="hint" id="import-description">個体詳細のスクリーンショットを端末内で読み取り、すぐに評価します。画像は外部へ送らず、処理後に破棄します。</p>
+      <ScreenshotInput
+        disabled={receiving || state === 'running' || saving}
+        onFile={processFile}
+        onPaste={() => void receiveScreenshot(readClipboardScreenshot())}
+      />
+      <p className="hint" id="import-description">個体詳細のスクリーンショット（PNG / JPEG）を1枚ずつ端末内で読み取ります。画像は処理後に破棄します。</p>
+      <ScreenshotGuide />
+      {sourceError && <p role="alert" className="status status-error">{sourceError}</p>}
       {fileName ? <p className="hint">選択中: {fileName}</p> : null}
 
       <p className={`status status-${state === 'error' ? 'error' : state === 'review' || saved ? 'ok' : 'idle'}`} role="status">
-        {message}
+        {receiving ? '画像を受け取っています…' : message}
       </p>
       {meta ? (
         <p className="hint">
@@ -917,7 +938,7 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
       <IndividualForm
         active={state === 'idle' && !saved}
         submitLabel="保存"
-        busy={saving}
+        busy={saving || receiving}
         error={saveError}
         onSubmit={save}
         onCancel={() => navigate('/roster', { replace: true })}
@@ -929,7 +950,7 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
         </button>
       ) : null}
 
-      {state === 'error' ? (
+      {state === 'error' && !receiving ? (
         <div className="button-row">
           <button
             type="button"
@@ -1058,7 +1079,7 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
           <button
             type="button"
             className="primary-button"
-            disabled={saving || !input?.draft}
+            disabled={receiving || saving || !input?.draft}
             onClick={() => input?.draft && void save(input.draft)}
           >
             <Icon name="check" />{saving ? '保存しています…' : '保存'}

@@ -654,23 +654,69 @@
   margin: 12px 4px 6px;
 }
 
-.file-field:has(#import-file) .file-button {
-  gap: 14px;
+.import-panel .file-field {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-bottom: 8px;
+}
+
+.import-panel .file-button {
+  gap: 8px;
   min-height: 64px;
+  padding: 8px 4px;
   border: 2px dashed #88c8be;
   background: #f2fcfa;
   color: var(--accent);
 }
 
-.import-panel .file-button span {
-  font-size: .78rem;
-  font-weight: 400;
+.import-panel .file-button:hover {
+  background: var(--mint);
 }
 
-.import-panel .file-button strong {
-  display: block;
-  font-size: 1rem;
-  margin-bottom: 2px;
+@media (max-width: 440px) {
+  .import-panel .file-button {
+    flex-direction: column;
+    gap: 4px;
+    font-size: .9rem;
+  }
+}
+
+.screenshot-guide {
+  margin: 0 4px 10px;
+  font-size: .88rem;
+}
+
+.screenshot-guide summary {
+  color: var(--accent);
+  font-weight: 700;
+  padding: 8px 0;
+}
+
+.screenshot-guide > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  gap: 14px;
+  background: #fff;
+  border-radius: 14px;
+  padding: 14px;
+}
+
+.screenshot-guide h4 {
+  margin: 0;
+}
+
+.screenshot-guide ol {
+  margin: 0;
+  padding-left: 1.5em;
+}
+
+.screenshot-guide li,
+.screenshot-guide p {
+  margin: 6px 0 0;
+}
+
+.screenshot-guide li::marker {
+  color: var(--accent);
+  font-weight: 700;
 }
 
 .saved-review {

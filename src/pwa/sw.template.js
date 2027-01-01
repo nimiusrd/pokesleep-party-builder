@@ -140,6 +140,38 @@ async function putIfOk(cacheName, request, response) {
 
 const clientCaches = new Map()
 
+// 共有のたびに別のキーを発行し、起動した追加画面にだけ一度渡す。
+// 画像はキャッシュや IndexedDB に書かず、画面が開かなかった場合も破棄する。
+const sharedScreenshots = new Map()
+
+async function receiveScreenshot(request) {
+  const target = new URL(`${scopePrefix()}roster/add`, self.location.origin)
+  target.hash = 'share=invalid'
+  try {
+    const form = await request.formData()
+    const files = form.getAll('screenshot')
+    const file = files[0]
+    if (files.length === 1 && file instanceof File && file.size > 0 &&
+        (file.type === 'image/png' || file.type === 'image/jpeg')) {
+      const id = crypto.randomUUID()
+      target.hash = `share=${id}`
+      const consumed = new Promise((resolve) => {
+        const release = () => {
+          clearTimeout(timer)
+          sharedScreenshots.delete(id)
+          resolve()
+        }
+        const timer = setTimeout(release, 60000)
+        sharedScreenshots.set(id, { file, release })
+      })
+      return { target, consumed }
+    }
+  } catch {
+    // 解析できない POST もネットワークへ転送せず、追加画面で選び直せるようにする。
+  }
+  return { target }
+}
+
 async function notifyClientsOfUpdate() {
   const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
   for (const client of clients) {
@@ -205,6 +237,14 @@ self.addEventListener('activate', (event) => {
 })
 
 self.addEventListener('message', (event) => {
+  if (event.data?.type === 'TAKE_SCREENSHOT' && event.ports[0]) {
+    const url = event.source?.url && new URL(event.source.url)
+    const share = url && isInsideScope(url) && relativePath(url) === 'roster/add'
+      ? sharedScreenshots.get(event.data.id) : undefined
+    share?.release()
+    event.ports[0].postMessage(share?.file ?? null)
+    return
+  }
   if (event.data && event.data.type === 'SKIP_WAITING') {
     self.skipWaiting()
   }
@@ -219,17 +259,19 @@ self.addEventListener('message', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const request = event.request
-  if (request.method !== 'GET') {
-    return
-  }
-
   const url = new URL(request.url)
   if (!isInsideScope(url)) {
     return
   }
 
   const path = relativePath(url) ?? ''
-  if (url.protocol === 'blob:' || url.protocol === 'data:') {
+  if (request.method === 'POST' && path === 'share-target') {
+    const share = receiveScreenshot(request)
+    event.respondWith(share.then(({ target }) => Response.redirect(target.href, 303)))
+    event.waitUntil(share.then(({ consumed }) => consumed))
+    return
+  }
+  if (request.method !== 'GET' || url.protocol === 'blob:' || url.protocol === 'data:') {
     return
   }
 
