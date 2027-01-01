@@ -9,13 +9,14 @@ import {
   type SeedPeriod,
   type SeedPlan,
   type SeedTarget,
+  type Upgrade,
 } from '../domain/subskillSeed.ts'
 
-function rangeLabel({ start, end }: { start: number; end: number }) {
+export function rangeLabel({ start, end }: { start: number; end: number }) {
   return start === end ? `Lv.${start}` : `Lv.${start}〜${end}`
 }
 
-function targetLabel(target: SeedTarget | SeedOutcome) {
+export function targetLabel(target: Upgrade) {
   return `Lv.${target.unlockLevel}枠　${target.from} → ${target.to.at(-1)}`
 }
 
@@ -24,11 +25,11 @@ function costLabel({ minimum, guaranteed }: SeedTarget) {
   return `最少${minimum}個・${guaranteed == null ? '保証なし' : `最大${guaranteed}個で確定`}`
 }
 
-function resultLabel(result: RankResult) {
+export function resultLabel(result: RankResult) {
   return `${result.rank} ${formatPoints(result.score!)}`
 }
 
-function deltaLabel(delta: number) {
+export function deltaLabel(delta: number) {
   return delta === 0 ? '点数不変' : `${delta > 0 ? '+' : ''}${formatPoints(delta)}`
 }
 
@@ -124,7 +125,7 @@ function ResultRow({ label, results, before, mode, sharedCap, draw }: {
   )
 }
 
-function PeriodResults({ period, target, mode }: { period: SeedPeriod; target?: SeedTarget; mode: RankMode }) {
+export function PeriodResults({ period, target, mode }: { period: SeedPeriod; target?: Upgrade; mode: RankMode }) {
   const cost = target && period.targets.find((item) => seedTargetKey(item) === seedTargetKey(target))
   const { before, mint, outcomes, sameResult, guaranteedRankUp, combined } = period
   const status = !outcomes.length ? 'たねは使用不可' : outcomes.length === 1 ? '強化先確定' : '強化先は抽選'

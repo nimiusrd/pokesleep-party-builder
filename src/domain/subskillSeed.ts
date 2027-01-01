@@ -2,7 +2,7 @@ import { compareRanked, rankEvaluated, readSubskills, type RankedIndividual, typ
 import { compareRanks, RANK_MODES, type RankMode } from './rankTable.ts'
 import { SUBSKILL_UNLOCK_LEVELS, type SubskillSlot } from './types.ts'
 
-const LAST_USE_LEVEL = 70
+export const LAST_USE_LEVEL = 70
 const upgrades = new Map([
   ['おてつだいスピードS', 'おてつだいスピードM'],
   ['食材確率アップS', '食材確率アップM'],
@@ -12,8 +12,8 @@ const upgrades = new Map([
   ['最大所持数アップM', '最大所持数アップL'],
 ])
 
-type Upgrade = { unlockLevel: number; from: string; to: string }
-type LevelRange = { start: number; end: number }
+export type Upgrade = { unlockLevel: number; from: string; to: string }
+export type LevelRange = { start: number; end: number }
 type Results = RankedIndividual['results']
 type SeedCost = { minimum: number; guaranteed: number | null }
 
@@ -179,14 +179,14 @@ export function seedTargetKey(target: Upgrade) {
 }
 
 // 解放で抽選、必要個数、または評価が変わる境界は残す。
+export function sameItemResult(left: Results[RankMode], right: Results[RankMode]) {
+  return compareRanked(left, right) === 0 && left.chance === right.chance &&
+    left.caps.length === right.caps.length && left.caps.every((cap, i) => cap.reason === right.caps[i].reason)
+}
+
 function sameResults(a: Results | null, b: Results | null) {
   if (!a || !b) return a === b
-  return RANK_MODES.every((mode) => {
-    const left = a[mode]
-    const right = b[mode]
-    return compareRanked(left, right) === 0 && left.chance === right.chance &&
-      left.caps.length === right.caps.length && left.caps.every((cap, i) => cap.reason === right.caps[i].reason)
-  })
+  return RANK_MODES.every((mode) => sameItemResult(a[mode], b[mode]))
 }
 
 function samePeriod(a: SeedPeriod, b: SeedPeriod) {
@@ -246,7 +246,9 @@ export function simulateSubskillSeed(ranked: RankedIndividual) {
   // たねの抽選対象には使用時点の解放判定が必要。実用評価の仮定は使わない。
   const { missing, slots } = ranked.results.practical
   const periods: SeedPeriod[] = []
-  if (currentLevel == null) return { missing: [...missing, '現在Lv'], periods, plans: [] }
+  if (currentLevel == null || !Number.isInteger(currentLevel) || currentLevel < 1) {
+    return { missing: [...missing, '現在Lv'], periods, plans: [] }
+  }
   if (!missing.length) {
     const skills = slots.map(({ unlockLevel, name }) => ({ unlockLevel, name }))
     for (const range of seedLevelRanges(currentLevel)) {
