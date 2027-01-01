@@ -10,7 +10,7 @@ import { createIndexedDbRepository, type AppRepository } from '../storage/reposi
 import * as dictionary from '../ocr/ingredientDictionary.ts'
 import { loadLocalIngredientFeatures } from '../ocr/featureStore.ts'
 import type { RecognitionOutput } from '../ocr/pipeline.ts'
-import type { DetailExtraction } from '../ocr/types.ts'
+import type { DetailExtraction, IngredientRanking } from '../ocr/types.ts'
 
 const recognizeScreenshot = vi.fn()
 const rememberIngredientFeatureMock = vi.hoisted(() => vi.fn())
@@ -36,6 +36,13 @@ function renderImport(repository?: AppRepository) {
   )
 }
 
+function ranked(...names: string[]): IngredientRanking {
+  return {
+    candidates: names.map((name, i) => ({ name, score: 1 - i * 0.005 })),
+    visibleRatio: 1, state: 'unlocked', clipped: false, margin: names.length > 1 ? 0.005 : null, accepted: true,
+  }
+}
+
 function detailExtraction(overrides: Partial<DetailExtraction> = {}): DetailExtraction {
   return {
     nickname: { raw: 'すず', value: 'すず', status: 'ok', score: 0.9 },
@@ -50,20 +57,14 @@ function detailExtraction(overrides: Partial<DetailExtraction> = {}): DetailExtr
       {
         name: { raw: null, value: null, status: 'needs-review', score: null },
         count: { raw: 'x2', value: 2, status: 'ok', score: 0.9 },
-        candidate: null,
-        candidateScore: null,
       },
       {
         name: { raw: null, value: null, status: 'needs-review', score: null },
         count: { raw: 'x1', value: 1, status: 'ok', score: 0.9 },
-        candidate: null,
-        candidateScore: null,
       },
       {
         name: { raw: null, value: null, status: 'needs-review', score: null },
         count: { raw: 'x4', value: 4, status: 'ok', score: 0.9 },
-        candidate: null,
-        candidateScore: null,
       },
     ],
     subskills: [
@@ -92,7 +93,7 @@ function detailResult(
     [1, 0, 0],
     [0, 1, 0],
     [0, 0, 1],
-  ],
+  ].map((vector) => ({ vector, bands: [null, null, null, null], visibleRatio: 1, state: 'unlocked', clipped: false })),
 ): RecognitionOutput {
   return {
     dictionaryError: null,
@@ -201,7 +202,7 @@ describe('Import page', () => {
     })
     extraction.subskills[0] = { raw: '候補外', value: '候補外', status: 'needs-review', score: 0.6 }
     extraction.ingredients.forEach((slot) => { slot.count.value = null })
-    extraction.ingredients[0].candidate = '古い端末辞書の値'
+    extraction.ingredients[0].image = ranked('古い端末辞書の値')
     recognizeScreenshot.mockResolvedValue(detailResult(extraction))
     renderImport(repository)
     await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), new File(['test'], 'detail.png', { type: 'image/png' }))
@@ -296,12 +297,46 @@ describe('Import page', () => {
     expect(await repository.listParties()).toHaveLength(0)
   })
 
-  it('drops a mismatched single image candidate, fills a unique count and keeps a compatible match', async () => {
+  it.each(['エルフーン', 'リザードン'])('offers three review choices with the original counts and lock for nickname %s', async (nickname) => {
+    const user = userEvent.setup()
+    const extraction = wooperExtraction()
+    extraction.nickname = { value: nickname, raw: nickname, score: 1, status: 'ok' }
+    const nut = 'ひとくちナッツ'
+    const [first, second, third] = extraction.ingredients
+    first.image = { ...ranked(nut, 'マメミート'), clipped: true, visibleRatio: 0.4, accepted: false }
+    second.image = { ...ranked(nut), accepted: false }
+    third.image = { ...ranked('マメミート', 'リラックスカカオ', nut), state: 'locked', accepted: false }
+    recognizeScreenshot.mockResolvedValue(detailResult(extraction))
+    renderImport()
+    await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), new File(['test'], 'detail.png', { type: 'image/png' }))
+    expect(await screen.findByLabelText('表示名')).toHaveValue(nickname)
+    if (nickname === 'リザードン') expect(screen.getByLabelText('種族')).toHaveValue('')
+    const rows = ['食材1', '食材2', '食材3'].map((label) => {
+      expect(screen.getByLabelText(label)).toHaveValue('')
+      const row = screen.getByText(label, { selector: 'strong' }).closest('summary')!
+      expect(row).toHaveTextContent('画像候補「ひとくちナッツ」・要確認')
+      return row
+    })
+    expect(rows[0]).toHaveTextContent('見切れ')
+    expect(rows[2]).toHaveTextContent('未解放')
+    expect(screen.getByText(/種族と個数で並べ替え/)).toBeInTheDocument()
+    for (const [i, row] of rows.entries()) {
+      await user.click(row)
+      const button = within(row.parentElement!).getAllByRole('button')[0]
+      expect(button).toHaveAccessibleName('候補「ひとくちナッツ」を使う')
+      await user.click(button)
+      expect(screen.getByLabelText(`食材${i + 1}`)).toHaveValue(nut)
+      expect(screen.getAllByLabelText('個数')[i]).toHaveValue(['2', '5', '7'][i])
+    }
+    expect(rows[2]).toHaveTextContent('未解放')
+  })
+
+  it('holds a contradictory image, and uses a compatible match after species selection', async () => {
     const user = userEvent.setup()
     const extraction = detailExtraction()
     extraction.nickname = { raw: 'マンキー', value: 'マンキー', status: 'ok', score: 1 }
-    extraction.ingredients[0].candidate = 'マメミート'
-    extraction.ingredients[2].candidate = 'あまいミツ'
+    extraction.ingredients[0].image = ranked('マメミート')
+    extraction.ingredients[2].image = ranked('あまいミツ')
     recognizeScreenshot.mockResolvedValue(detailResult(extraction))
     const repository = createIndexedDbRepository()
     renderImport(repository)
@@ -309,11 +344,12 @@ describe('Import page', () => {
     await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), new File(['test'], 'detail.png', { type: 'image/png' }))
     expect(await screen.findByLabelText('種族')).toHaveValue('マンキー')
     expect(screen.getByLabelText('食材1')).toHaveValue('')
-    expect(screen.queryByText(/画像候補「マメミート」/)).not.toBeInTheDocument()
+    expect(screen.getByText(/画像候補「マメミート」・要確認/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'マンキー（通常）を選択中' }))
     expect(screen.getByLabelText('食材2')).toHaveValue('あじわいキノコ')
     expect(screen.getByText('個数から「あじわいキノコ」を自動入力・要確認')).toBeInTheDocument()
     expect(screen.getByLabelText('食材3')).toHaveValue('あまいミツ')
-    expect(screen.queryByRole('button', { name: '候補「マメミート」を使う' })).not.toBeInTheDocument()
+    expect(screen.getByLabelText('食材1')).toHaveValue('')
     await user.click(screen.getByRole('button', { name: '保存' }))
     await screen.findByText('個体を保存しました。')
     const [saved] = await repository.listIndividuals()
@@ -325,47 +361,45 @@ describe('Import page', () => {
     expect(rememberIngredientFeatureMock).not.toHaveBeenCalled()
   })
 
-  it('uses the highest ranked image match allowed in each slot of the selected form', async () => {
+  it('reorders the top three on form or count changes and leaves conflicts for manual review', async () => {
     const user = userEvent.setup()
     const extraction = wooperExtraction()
     const [first, second, third] = extraction.ingredients
-    first.candidate = 'リラックスカカオ'
+    first.image = ranked('リラックスカカオ')
     second.count = { raw: null, value: null, status: 'unread', score: null }
-    second.candidate = 'めざましコーヒー'
-    second.alternatives = ['マメミート', 'ほっこりポテト', 'あじわいキノコ']
-    third.candidate = 'ほっこりポテト'
-    third.alternatives = ['とくせんリンゴ', 'あじわいキノコ', 'めざましコーヒー', 'リラックスカカオ']
+    second.image = ranked('めざましコーヒー', 'ほっこりポテト', 'あじわいキノコ')
+    third.image = ranked('ほっこりポテト', 'あじわいキノコ', 'めざましコーヒー')
     recognizeScreenshot.mockResolvedValue(detailResult(extraction))
     renderImport()
     await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), new File(['test'], 'detail.png', { type: 'image/png' }))
     expect(await screen.findByLabelText('フォルム')).toHaveValue('パルデア')
     const counts = screen.getAllByLabelText('個数')
-    expect(screen.getByLabelText('食材2')).toHaveValue('めざましコーヒー')
-    expect(counts[1]).toHaveValue('4')
-    expect(screen.getByLabelText('食材3')).toHaveValue('めざましコーヒー')
-    expect(screen.queryByText(/画像候補「ほっこりポテト」/)).not.toBeInTheDocument()
-    expect(screen.queryByText(/候補「とくせんリンゴ」/)).not.toBeInTheDocument()
+    expect(screen.getByLabelText('食材2')).toHaveValue('')
+    expect(counts[1]).toHaveValue('')
+    expect(screen.getByLabelText('食材3')).toHaveValue('')
     const paldea = screen.getByRole('button', { name: 'ウパー（パルデア）を選択中' })
-    expect(paldea.parentElement).toHaveTextContent('Lv.60の食材と個数が不一致')
-
+    expect(paldea.parentElement).toHaveTextContent('Lv.60の画像候補と個数が一致')
+    await user.click(paldea)
+    const thirdRow = screen.getByText('食材3', { selector: 'strong' }).closest('summary')!
+    expect(thirdRow).toHaveTextContent('画像候補「めざましコーヒー」・要確認')
     await user.clear(counts[2])
     expect(counts[2]).toHaveValue('')
-    expect(screen.getByLabelText('食材3')).toHaveValue('ほっこりポテト')
+    expect(thirdRow).toHaveTextContent('画像候補「ほっこりポテト」・要確認')
     await user.type(counts[2], '8{Enter}')
     expect(screen.getByLabelText('食材3')).toHaveValue('')
     expect(screen.getByText(/Lv.60候補.*入力した個数と不一致/)).toBeInTheDocument()
     await user.clear(counts[2])
     await user.type(counts[2], '7{Enter}')
-    expect(screen.getByLabelText('食材3')).toHaveValue('めざましコーヒー')
-
+    expect(thirdRow).toHaveTextContent('画像候補「めざましコーヒー」・要確認')
     await user.click(screen.getByRole('button', { name: 'ウパー（通常）を選択' }))
-    expect(screen.getByLabelText('食材2')).toHaveValue('ほっこりポテト')
-    expect(screen.getByText('画像候補「ほっこりポテト」を自動入力・要確認')).toBeInTheDocument()
-    expect(counts[1]).toHaveValue('6')
-    expect(screen.getByLabelText('食材3')).toHaveValue('あじわいキノコ')
+    expect(thirdRow).toHaveTextContent('画像候補「あじわいキノコ」・要確認')
     await user.click(screen.getByRole('button', { name: '種族・すがたを保留' }))
-    expect(screen.getByLabelText('食材3')).toHaveValue('ほっこりポテト')
+    expect(thirdRow).toHaveTextContent('画像候補「ほっこりポテト」・要確認')
     await user.click(screen.getByRole('button', { name: 'ウパー（パルデア）を選択' }))
+    await user.type(counts[1], '4{Enter}')
+    expect(screen.getByLabelText('食材2')).toHaveValue('めざましコーヒー')
+    await user.click(thirdRow)
+    await user.click(within(thirdRow.parentElement!).getByRole('button', { name: '候補「めざましコーヒー」を使う' }))
     await user.click(screen.getByRole('button', { name: '保存' }))
     await screen.findByText('個体を保存しました。')
     const [saved] = await createIndexedDbRepository().listIndividuals()
@@ -374,11 +408,11 @@ describe('Import page', () => {
       { name: 'めざましコーヒー', count: 4 },
       { name: 'めざましコーヒー', count: 7 },
     ])
-    expect(rememberIngredientFeatureMock).not.toHaveBeenCalled()
+    expect(rememberIngredientFeatureMock).toHaveBeenCalledExactlyOnceWith('めざましコーヒー', detailResult().features[2])
     expect(recognizeScreenshot).toHaveBeenCalledOnce()
   })
 
-  it('uses the unique count match if no image matches and keeps linked names', async () => {
+  it('keeps linked names and requires confirmation when the image disagrees with a unique count match', async () => {
     const user = userEvent.setup()
     const existing = await seedIndividual({
       species: 'ウパー',
@@ -390,15 +424,17 @@ describe('Import page', () => {
     })
     const extraction = wooperExtraction()
     extraction.ingredients[0].count.value = null
-    extraction.ingredients[1].candidate = 'ほっこりポテト'
+    extraction.ingredients[1].image = ranked('ほっこりポテト')
     recognizeScreenshot.mockResolvedValue(detailResult(extraction))
     renderImport()
     await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), new File(['test'], 'detail.png', { type: 'image/png' }))
     await user.selectOptions(await screen.findByLabelText('保存方法'), 'link')
     await user.selectOptions(screen.getByLabelText('既存個体'), existing.id)
     expect(screen.getByLabelText('食材1')).toHaveValue('あじわいキノコ')
-    expect(screen.getByLabelText('食材2')).toHaveValue('あじわいキノコ')
-    expect(screen.queryByText(/画像候補「ほっこりポテト」/)).not.toBeInTheDocument()
+    expect(screen.getByLabelText('食材2')).toHaveValue('')
+    expect(screen.getByText(/画像候補「ほっこりポテト」・要確認/)).toBeInTheDocument()
+    const slot = screen.getByText('食材2', { selector: 'strong' }).closest('details')!
+    await user.click(within(slot).getByRole('button', { name: '種族候補から「あじわいキノコ」を使う' }))
     expect(screen.getByLabelText('食材3')).toHaveValue('マメミート')
     await user.click(screen.getByRole('button', { name: '保存' }))
     await screen.findByText('個体を保存しました。')
@@ -447,11 +483,11 @@ describe('Import page', () => {
     expect(rememberIngredientFeatureMock).not.toHaveBeenCalled()
   })
 
-  it('fills missing counts by slot without using master counts as species evidence', async () => {
+  it('fills missing counts after the user chooses a name without scoring master counts', async () => {
     const user = userEvent.setup()
     const extraction = wooperExtraction()
     for (const slot of extraction.ingredients) {
-      slot.candidate = 'リラックスカカオ'
+      slot.image = ranked('リラックスカカオ')
       slot.count = { raw: null, value: null, status: 'unread', score: null }
     }
     recognizeScreenshot.mockResolvedValue(detailResult(extraction))
@@ -459,6 +495,10 @@ describe('Import page', () => {
     await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), new File(['test'], 'detail.png', { type: 'image/png' }))
     expect(await screen.findByLabelText('フォルム')).toHaveValue('パルデア')
     const counts = screen.getAllByLabelText('個数')
+    expect(counts.map((item) => (item as HTMLInputElement).value)).toEqual(['', '', ''])
+    for (const button of screen.getAllByRole('button', { name: '候補「リラックスカカオ」を使う' })) {
+      await user.click(button)
+    }
     expect(counts[0]).toHaveValue('2')
     expect(counts[1]).toHaveValue('5')
     expect(counts[2]).toHaveValue('7')
@@ -466,10 +506,9 @@ describe('Import page', () => {
     await user.click(screen.getByRole('button', { name: '種族候補から「ほっこりポテト」を使う' }))
     expect(counts[2]).toHaveValue('9')
     await user.click(screen.getByRole('button', { name: 'ウパー（通常）を選択' }))
-    expect(screen.queryByText(/画像候補「リラックスカカオ」/)).not.toBeInTheDocument()
-    expect(screen.getByLabelText('食材1')).toHaveValue('あじわいキノコ')
-    expect(counts[0]).toHaveValue('2')
-    expect(screen.getByLabelText('食材2')).toHaveValue('')
+    expect(screen.getByLabelText('食材1')).toHaveValue('リラックスカカオ')
+    expect(counts[0]).toHaveValue('')
+    expect(screen.getByLabelText('食材2')).toHaveValue('リラックスカカオ')
     expect(counts[1]).toHaveValue('')
     expect(counts[2]).toHaveValue('10')
     await user.click(screen.getByRole('button', { name: 'ウパー（パルデア）を選択' }))
@@ -486,7 +525,7 @@ describe('Import page', () => {
   it('preserves read counts, manual changes and deliberately cleared counts', async () => {
     const user = userEvent.setup()
     const extraction = wooperExtraction()
-    extraction.ingredients.forEach((slot) => { slot.candidate = 'あじわいキノコ' })
+    extraction.ingredients.forEach((slot) => { slot.image = ranked('あじわいキノコ') })
     extraction.ingredients[0].count.value = 8
     extraction.ingredients[1].count.value = null
     extraction.ingredients[2].count.value = null
@@ -495,6 +534,10 @@ describe('Import page', () => {
     await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), new File(['test'], 'detail.png', { type: 'image/png' }))
     const counts = await screen.findAllByLabelText('個数')
     expect(counts[0]).toHaveValue('8')
+    expect(counts[1]).toHaveValue('')
+    for (const button of screen.getAllByRole('button', { name: '候補「あじわいキノコ」を使う' }).slice(1)) {
+      await user.click(button)
+    }
     expect(counts[1]).toHaveValue('5')
     await user.clear(counts[1])
     await user.type(counts[1], '3{Enter}')
@@ -735,10 +778,9 @@ describe('Import page', () => {
       ],
     })
     const extraction = wooperExtraction()
-    extraction.ingredients[0].candidate = 'リラックスカカオ'
-    extraction.ingredients[2].candidate = 'めざましコーヒー'
+    extraction.ingredients[0].image = ranked('リラックスカカオ')
+    extraction.ingredients[2].image = ranked('めざましコーヒー', 'モーモーミルク', 'マメミート')
     extraction.ingredients[2].count = { raw: null, value: null, status: 'unread', score: null }
-    extraction.ingredients[2].alternatives = ['モーモーミルク', 'マメミート']
     recognizeScreenshot.mockResolvedValue(detailResult(extraction))
     renderImport()
 
@@ -759,15 +801,15 @@ describe('Import page', () => {
     expect(screen.getByLabelText('フォルム')).toHaveValue('')
     expect(screen.getByLabelText('食材1')).toHaveValue('とくせんリンゴ')
     expect(screen.getByLabelText('食材3')).toHaveValue('')
-    expect(screen.queryByText(/候補「めざましコーヒー」/)).not.toBeInTheDocument()
+    expect(screen.getByText(/画像候補「めざましコーヒー」・要確認/)).toBeInTheDocument()
 
     await user.selectOptions(select, '')
     expect(screen.getByLabelText('種族')).toHaveValue('ウパー')
     expect(screen.getByLabelText('フォルム')).toHaveValue('パルデア')
     expect(screen.getByLabelText('タイプ')).toHaveValue('どく')
     expect(screen.getByLabelText('得意')).toHaveValue('食材')
-    expect(screen.getByLabelText('食材1')).toHaveValue('リラックスカカオ')
-    expect(screen.getByLabelText('食材3')).toHaveValue('めざましコーヒー')
+    expect(screen.getByText(/画像候補「リラックスカカオ」/)).toBeInTheDocument()
+    expect(screen.getByLabelText('食材3')).toHaveValue('')
 
     await user.selectOptions(select, second.id)
     expect(screen.getByLabelText('種族')).toHaveValue('イーブイ')
@@ -775,9 +817,10 @@ describe('Import page', () => {
     expect(screen.getByLabelText('得意')).toHaveValue('スキル')
     expect(screen.getByLabelText('食材1')).toHaveValue('モーモーミルク')
     expect(screen.getByLabelText('食材2')).toHaveValue('あじわいキノコ')
-    expect(screen.getByLabelText('食材3')).toHaveValue('マメミート')
+    expect(screen.getByLabelText('食材3')).toHaveValue('')
     expect(screen.getAllByLabelText('個数')[2]).toHaveValue('3')
-    expect(screen.getByText('画像候補「マメミート」を自動入力・要確認')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '候補「マメミート」を使う' }))
+    expect(screen.getByLabelText('食材3')).toHaveValue('マメミート')
 
     await user.click(screen.getByRole('button', { name: '保存' }))
     expect(await screen.findByText('個体を保存しました。')).toBeInTheDocument()
@@ -1013,6 +1056,8 @@ describe('Import page', () => {
     renderImport()
     await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), new File(['test'], 'detail.png', { type: 'image/png' }))
     const skill = await screen.findByLabelText('メインスキル')
+    expect(skill).toHaveValue('')
+    await user.click(screen.getByRole('button', { name: 'ピカチュウ（通常）を選択' }))
     expect(skill).toHaveValue('エナジーチャージS')
     expect(screen.queryByText(/メインスキルが一致/)).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: '種族・すがたを保留' }))
@@ -1186,7 +1231,7 @@ describe('Import page', () => {
       observedInventory: { raw: '25個', value: 25, status: 'ok', score: 1 },
     })
     extraction.ingredients.forEach((slot, i) => {
-      slot.candidate = 'とくせんエッグ'
+      slot.image = ranked('とくせんエッグ')
       slot.count.value = [1, 2, 4][i]
     })
     extraction.subskills[0] = { raw: 'きのみの数S', value: 'きのみの数S', status: 'ok', score: 1 }
@@ -1228,8 +1273,8 @@ describe('Import page', () => {
     const user = userEvent.setup()
     const extraction = wooperExtraction()
     extraction.nickname = { raw: 'すず', value: 'すず', score: 1, status: 'ok' }
-    extraction.ingredients[0].candidate = 'リラックスカカオ'
-    extraction.ingredients[2].candidate = 'めざましコーヒー'
+    extraction.ingredients[0].image = ranked('リラックスカカオ')
+    extraction.ingredients[2].image = ranked('めざましコーヒー')
     recognizeScreenshot.mockResolvedValue(detailResult(extraction))
     renderImport()
     await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), new File(['test'], 'detail.png', { type: 'image/png' }))
@@ -1250,7 +1295,7 @@ describe('Import page', () => {
     const user = userEvent.setup()
     const existing = await seedIndividual({ species: 'イーブイ' })
     const extraction = wooperExtraction()
-    extraction.ingredients[0].candidate = 'リラックスカカオ'
+    extraction.ingredients[0].image = ranked('リラックスカカオ')
     recognizeScreenshot.mockResolvedValue(detailResult(extraction))
     renderImport()
     await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), new File(['test'], 'detail.png', { type: 'image/png' }))
@@ -1393,7 +1438,7 @@ describe('Import page', () => {
     })
   })
 
-  it('refreshes the automatic species, derived traits and saved values when the name changes', async () => {
+  it('offers a species matching just the nickname without filling it until selection', async () => {
     const user = userEvent.setup()
     const extraction = detailExtraction({
       nickname: { raw: 'ウパー', value: 'ウパー', score: 1, status: 'ok' },
@@ -1403,12 +1448,14 @@ describe('Import page', () => {
     renderImport()
     await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), new File(['test'], 'detail.png', { type: 'image/png' }))
     const nickname = await screen.findByLabelText('表示名')
-    expect(screen.getByLabelText('種族')).toHaveValue('ウパー')
+    expect(screen.getByLabelText('種族')).toHaveValue('')
+    expect(screen.getByRole('button', { name: 'ウパー（通常）を選択' })).toBeInTheDocument()
     await user.clear(nickname)
     expect(screen.getByLabelText('種族')).toHaveValue('')
     expect(screen.getByLabelText('タイプ')).toHaveValue('')
     await user.type(nickname, 'リザードン')
-    expect(screen.getByText(/第一候補「リザードン（通常）」を自動入力/)).toBeInTheDocument()
+    expect(screen.getByLabelText('種族')).toHaveValue('')
+    await user.click(screen.getByRole('button', { name: 'リザードン（通常）を選択' }))
     expect(screen.getByLabelText('タイプ')).toHaveValue('ほのお')
     expect(screen.getByLabelText('メインスキル')).toHaveValue('食材ゲットS')
     await user.click(screen.getByRole('button', { name: '保存' }))
@@ -1463,7 +1510,7 @@ describe('Import page', () => {
     const extraction = detailExtraction({
       mainSkill: { raw: '料理パワーアップSS', value: '料理パワーアップS', score: 0.84, status: 'corrected' },
     })
-    extraction.ingredients[0].candidate = 'マメミート'
+    extraction.ingredients[0].image = ranked('マメミート')
     recognizeScreenshot.mockResolvedValue(detailResult(extraction))
     renderImport()
     await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), new File(['test'], 'detail.png', { type: 'image/png' }))
@@ -1486,7 +1533,7 @@ describe('Import page', () => {
     const user = userEvent.setup()
     recognizeScreenshot.mockResolvedValue({ ...detailResult(wooperExtraction()), dictionaryError: '辞書の読み込み失敗' })
     const retry = vi.spyOn(dictionary, 'suggestIngredients').mockResolvedValue({
-      matches: [{ name: 'リラックスカカオ', score: 1 }, null, null], error: null,
+      matches: [ranked('リラックスカカオ'), null, null], error: null,
     })
     try {
       renderImport()
@@ -1495,7 +1542,8 @@ describe('Import page', () => {
       expect(screen.getByLabelText('フォルム')).toHaveValue('')
       if (deferred) await user.click(screen.getByRole('button', { name: '種族・すがたを保留' }))
       await user.click(screen.getByRole('button', { name: '食材辞書を再試行' }))
-      expect(screen.getByLabelText('食材1')).toHaveValue('リラックスカカオ')
+      expect(screen.getByLabelText('食材1')).toHaveValue('')
+      expect(screen.getByText('画像候補「リラックスカカオ」・要確認')).toBeInTheDocument()
       expect(screen.getByLabelText('食材2')).toHaveValue(deferred ? '' : 'リラックスカカオ')
       expect(screen.getByLabelText('種族')).toHaveValue(deferred ? '' : 'ウパー')
       if (deferred) expect(screen.queryByLabelText('フォルム')).not.toBeInTheDocument()
@@ -1515,14 +1563,14 @@ describe('Import page', () => {
     const user = userEvent.setup()
     const extraction = detailExtraction()
     extraction.ingredients[1].count = { raw: null, value: null, status: 'unread', score: null }
-    extraction.ingredients[2].candidate = 'あまいミツ'
+    extraction.ingredients[2].image = ranked('あまいミツ')
     extraction.ingredients[2].count.value = 7
     recognizeScreenshot.mockResolvedValue({ ...detailResult(extraction), dictionaryError: '配信された食材辞書が空です。' })
     const retry = vi.spyOn(dictionary, 'suggestIngredients').mockResolvedValue({
       matches: [
-        { name: 'あまいミツ', score: 1 },
-        { name: 'マメミート', score: 1, alternatives: ['あまいミツ', 'あんみんトマト'] },
-        { name: 'とくせんリンゴ', score: 1, alternatives: ['ほっこりポテト', 'あんみんトマト'] },
+        ranked('あまいミツ'),
+        ranked('あんみんトマト', 'あまいミツ', 'マメミート'),
+        ranked('とくせんリンゴ', 'ほっこりポテト', 'あんみんトマト'),
       ],
       error: null,
     })
@@ -1544,8 +1592,8 @@ describe('Import page', () => {
       expect(screen.getAllByLabelText('個数')[1]).toHaveValue('4')
       expect(screen.queryByText(/候補「マメミート」/)).not.toBeInTheDocument()
       expect(screen.getByLabelText('食材3')).toHaveValue('')
-      expect(screen.queryByRole('button', { name: '候補「ほっこりポテト」を使う' })).not.toBeInTheDocument()
-      expect(screen.getByRole('button', { name: '候補「あんみんトマト」を使う' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: '候補「ほっこりポテト」を使う' })).toBeInTheDocument()
+      expect(screen.getAllByRole('button', { name: '候補「あんみんトマト」を使う' })).toHaveLength(2)
       expect(screen.queryByRole('alert')).not.toBeInTheDocument()
       expect(recognizeScreenshot).toHaveBeenCalledOnce()
       expect(retry).toHaveBeenCalledWith(detailResult().features, { retry: true, allowLocalFeatures: true })
@@ -1553,7 +1601,7 @@ describe('Import page', () => {
       await screen.findByText('個体を保存しました。')
       const [saved] = await createIndexedDbRepository().listIndividuals()
       expect(saved.ingredients.map((slot) => slot.name)).toEqual(['モーモーミルク', 'あんみんトマト', null])
-      expect(rememberIngredientFeatureMock).toHaveBeenCalledExactlyOnceWith('モーモーミルク', [1, 0, 0])
+      expect(rememberIngredientFeatureMock).toHaveBeenCalledExactlyOnceWith('モーモーミルク', detailResult().features[0])
     } finally {
       retry.mockRestore()
     }

@@ -5,9 +5,8 @@ import {
   INGREDIENT_FEATURE_SIZE,
   INGREDIENT_MATCH_THRESHOLD,
   matchIngredientFeature,
-  mergeIngredientDictionaries,
 } from './ingredientIcon.ts'
-import type { IngredientFeatureDictionary, IngredientFeatureVector } from './types.ts'
+import type { IngredientFeature, IngredientFeatureDictionary, IngredientSample } from './types.ts'
 
 const format: Omit<IngredientFeatureDictionary, 'ingredients'> = {
   version: 1,
@@ -15,6 +14,18 @@ const format: Omit<IngredientFeatureDictionary, 'ingredients'> = {
   background: DEFAULT_BACKGROUND,
   binsPerChannel: 5,
   threshold: INGREDIENT_MATCH_THRESHOLD,
+}
+
+function validVector(value: unknown, quantized: boolean) {
+  return Array.isArray(value) && value.length === INGREDIENT_FEATURE_SIZE &&
+    value.every((v) => Number.isFinite(v) && v >= 0 && (quantized ? Number.isInteger(v) && v <= 255 : v <= 1)) &&
+    value.some((v) => v > 0)
+}
+
+function validSample(sample: IngredientSample, quantized: boolean) {
+  return ['locked', 'unlocked', 'unknown'].includes(sample?.state) && typeof sample.clipped === 'boolean' &&
+    validVector(sample.vector, quantized) && Array.isArray(sample.bands) && sample.bands.length === 4 &&
+    sample.bands.every((band) => band === null || validVector(band, quantized))
 }
 
 export function parseIngredientDictionary(value: unknown): IngredientFeatureDictionary {
@@ -31,12 +42,40 @@ export function parseIngredientDictionary(value: unknown): IngredientFeatureDict
   }
   for (const [name, vectors] of Object.entries(items)) {
     if (!name.trim() || !Array.isArray(vectors) || !vectors.length ||
-        !vectors.every((vector) => Array.isArray(vector) && vector.length === INGREDIENT_FEATURE_SIZE &&
-          vector.every((v) => Number.isInteger(v) && v >= 0 && v <= 255) && vector.some((v) => v > 0))) {
+        !vectors.every((vector) => validVector(vector, true))) {
       throw new Error('食材辞書の特徴量が不正です。')
     }
   }
-  return { ...format, ingredients: items }
+  const { samples } = data
+  if (samples !== undefined && (!samples || typeof samples !== 'object' || Array.isArray(samples) ||
+      Object.entries(samples).some(([name, rows]) => !Object.hasOwn(items, name) ||
+        !Array.isArray(rows) || !rows.length || !rows.every((sample) => validSample(sample, true))))) {
+    throw new Error('食材辞書の表示状態別の特徴量が不正です。')
+  }
+  return { ...format, ingredients: items, samples }
+}
+
+function mergeIngredientDictionaries(
+  shipped: IngredientFeatureDictionary,
+  local: Awaited<ReturnType<typeof loadLocalIngredientFeatures>>,
+): IngredientFeatureDictionary {
+  const ingredients: IngredientFeatureDictionary['ingredients'] = Object.create(null)
+  const samples: Record<string, IngredientSample[]> = Object.create(null)
+  for (const [name, record] of Object.entries(local)) {
+    if (Array.isArray(record.vectors)) {
+      ingredients[name] = record.vectors.filter((v) => validVector(v, false) || validVector(v, true)).slice(-2)
+    }
+    if (Array.isArray(record.samples)) {
+      samples[name] = record.samples.filter((s) => validSample(s, false))
+    }
+  }
+  for (const [name, vectors] of Object.entries(shipped.ingredients)) {
+    ingredients[name] = [...(ingredients[name] ?? []), ...vectors]
+  }
+  for (const [name, rows] of Object.entries(shipped.samples ?? {})) {
+    samples[name] = [...(samples[name] ?? []), ...rows]
+  }
+  return { ...shipped, ingredients, samples }
 }
 
 export async function loadShippedDictionary(retry = false) {
@@ -47,7 +86,7 @@ export async function loadShippedDictionary(retry = false) {
 
 // 再試行にも画像は不要。取得できた辞書だけでも照合を続ける。
 export async function suggestIngredients(
-  features: Array<IngredientFeatureVector | null>,
+  features: Array<IngredientFeature | null>,
   { retry = false, allowLocalFeatures = true }: { retry?: boolean; allowLocalFeatures?: boolean } = {},
 ) {
   const [shipped, local] = await Promise.allSettled([

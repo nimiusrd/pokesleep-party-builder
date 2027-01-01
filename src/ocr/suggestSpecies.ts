@@ -2,6 +2,7 @@ import master from '../data/pokemon-master.json' with { type: 'json' }
 import { matchInventory, prioritizeInventoryMatches, type InventoryObservation, type InventoryVerdict } from './inventory.ts'
 import { isIdentifiedMainSkill } from './mainSkill.ts'
 import { isChangeableMainSkill, skillsMatch } from './matchMainSkill.ts'
+import type { IngredientRanking } from './types.ts'
 import { normalizeOcrText } from './normalize.ts'
 import { specialtyAgreement, type SpecialtyInference } from './specialty.ts'
 
@@ -33,7 +34,7 @@ export type SpeciesEvidence = {
   specialty: string
   berryType?: string | null
   inferredSpecialty?: SpecialtyInference
-  ingredients: Array<{ name: string | null; count: number | null }>
+  ingredients: Array<{ name: string | null; count: number | null; image?: IngredientRanking }>
   inventory?: InventoryObservation
 }
 
@@ -48,9 +49,10 @@ export function suggestSpeciesForms(input: SpeciesEvidence, bases: ReadonlyMap<s
   const manualType = input.type.trim()
   const type = manualType || input.berryType || ''
   const specialty = input.specialty.trim()
-  const ingredients = input.ingredients.map(({ name, count }) => {
-    const food = normalizeOcrText(name ?? '')
-    return { food: foods.has(food) ? food : '', count }
+  const ingredients = input.ingredients.map(({ name, count, image }) => {
+    const first = image?.accepted ? image.candidates[0]?.name : undefined
+    const food = normalizeOcrText(name ?? first ?? '')
+    return { food: foods.has(food) ? food : '', count, image: name == null ? image : undefined }
   })
   const results = []
   const inferred = !specialty && input.inferredSpecialty
@@ -85,11 +87,20 @@ export function suggestSpeciesForms(input: SpeciesEvidence, bases: ReadonlyMap<s
       if (customizable) return
       const item = ingredients[i]
       if (!item || !known.length) return
-      const { food, count } = item
+      const { food, count, image } = item
       if (!food && count == null) return
-      const same = known.some((option) =>
-        (!food || option.name === food) && (count == null || option.count === count))
       const slot = unlockLevel === 1 ? '初期' : `Lv.${unlockLevel}`
+      const options = known.filter((option) => count == null || option.count === count)
+      const same = options.some((option) => !food || option.name === food)
+      // 同じ枠は一度だけ採点する。要確認の画像は読めた個数に合うときだけ弱い手掛かりにする。
+      if (image && count != null && (!food || !same)) {
+        const match = image.candidates.find(({ name }) => options.some((option) => option.name === name))
+        if (match) {
+          const rank = image.candidates.findIndex(({ score }) => Math.abs(score - match.score) <= 1e-12) + 1
+          compare(`${slot}の画像候補と個数`, true, 1 + 2 * match.score / rank)
+          return
+        }
+      }
       const field = !food ? '個数' : count == null ? '食材' : '食材と個数'
       compare(`${slot}の${field}`, same, !food ? 1 : count == null ? 3 : 4)
     })
