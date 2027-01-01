@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PAGES_BASE_PATH } from '../lib/assetPaths.ts'
 import { serviceWorkerUrls } from './cachePolicy.ts'
-import { registerAppServiceWorker, watchForWaitingWorker } from './register.ts'
+import { canReceiveShare, registerAppServiceWorker, watchForWaitingWorker } from './register.ts'
 
 class FakeWorker extends EventTarget {
   state: ServiceWorkerState = 'installing'
@@ -34,6 +34,58 @@ describe('registerAppServiceWorker', () => {
       registration: null,
       error: null,
     })
+  })
+})
+
+describe('canReceiveShare', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.useRealTimers()
+  })
+
+  function installController() {
+    const controller = { state: 'activated', postMessage: vi.fn() }
+    const getRegistration = vi.fn().mockResolvedValue({ active: controller })
+    const workers = { controller, getRegistration }
+    vi.stubGlobal('navigator', { serviceWorker: workers })
+    const close = vi.fn()
+    vi.stubGlobal('MessageChannel', class {
+      port1 = { close, onmessage: (_event: { data: string }) => {} }
+      port2 = { postMessage: (data: string) => this.port1.onmessage({ data }) }
+    })
+    return { workers, controller, close }
+  }
+
+  it('requires the exact action and an unchanged controller', async () => {
+    const { workers, controller, close } = installController()
+    const action = location.origin + '/share-target'
+    controller.postMessage.mockImplementationOnce((message, ports) => {
+      expect(message).toEqual({ type: 'CHECK_SHARE_TARGET' })
+      ports[0].postMessage(action)
+    })
+    expect(await canReceiveShare()).toBe(true)
+    expect(workers.getRegistration).toHaveBeenCalledWith(action)
+    controller.postMessage.mockImplementationOnce((_, ports) => ports[0].postMessage(action + '-other'))
+    expect(await canReceiveShare()).toBe(false)
+    controller.postMessage.mockImplementationOnce((_, ports) => {
+      ports[0].postMessage(action)
+      workers.controller = { ...controller }
+    })
+    expect(await canReceiveShare()).toBe(false)
+    expect(await canReceiveShare()).toBe(false)
+    expect(controller.postMessage).toHaveBeenCalledTimes(3)
+    expect(close).toHaveBeenCalledTimes(4)
+  })
+
+  it('fails closed if there is no worker or an old worker never responds', async () => {
+    stubController(null)
+    expect(await canReceiveShare()).toBe(false)
+    vi.useFakeTimers()
+    const { close } = installController()
+    const check = canReceiveShare()
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(await check).toBe(false)
+    expect(close).toHaveBeenCalledOnce()
   })
 })
 

@@ -22,10 +22,10 @@ export async function readClipboardScreenshot(): Promise<File> {
 
 export async function takeSharedScreenshot(id: string): Promise<File> {
   if (id === 'invalid') {
-    throw new Error(`PNG または JPEG のスクショを1枚だけ共有してください。${chooseFile}`)
+    throw new Error('共有画像を読み取れませんでした。「スクショを選ぶ」から PNG または JPEG を1枚選んでください。')
   }
   const worker = navigator.serviceWorker?.controller
-  const failed = new Error(`共有画像を受け取れませんでした。もう一度共有してください。${chooseFile}`)
+  const failed = new Error('共有画像を受け取れませんでした。「スクショを選ぶ」から取り込んでください。')
   if (!worker || !id || typeof MessageChannel === 'undefined') throw failed
 
   const { port1, port2 } = new MessageChannel()

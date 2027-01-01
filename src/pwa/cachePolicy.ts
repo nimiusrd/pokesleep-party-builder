@@ -155,7 +155,8 @@ export function shouldCacheDistributedAsset(relativePath: string): boolean {
 
 export function isShellPrecachePath(relativePath: string): boolean {
   const cleaned = relativePath.replace(/^\.\//, '').replace(/^\//, '')
-  if (!cleaned || cleaned === 'sw.js' || cleaned === 'precache-manifest.json') {
+  if (!cleaned || cleaned.split('/').some((part) => part.startsWith('.')) ||
+      cleaned === 'sw.js' || cleaned === 'precache-manifest.json') {
     return false
   }
 

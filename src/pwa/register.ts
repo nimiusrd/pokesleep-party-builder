@@ -1,5 +1,11 @@
-import { normalizeBaseUrl } from '../lib/assetPaths.ts'
+import { normalizeBaseUrl, resolvePublicAsset } from '../lib/assetPaths.ts'
 import { serviceWorkerUrls } from './cachePolicy.ts'
+
+declare global {
+  interface Window {
+    appWorkerRegistration?: Promise<ServiceWorkerRegistration | null>
+  }
+}
 
 export type ServiceWorkerRegistrationResult = {
   registration: ServiceWorkerRegistration | null
@@ -21,13 +27,45 @@ export async function registerAppServiceWorker(
   const { scriptUrl, scope } = serviceWorkerUrls(normalizeBaseUrl(baseUrl), origin)
 
   try {
-    const registration = await navigator.serviceWorker.register(scriptUrl, { scope })
+    const started = await window.appWorkerRegistration
+    // 画面を開いたまま登録が消えた場合、起動時のオブジェクトを再利用しない。
+    const registration = started?.scope === origin + scope && started === await navigator.serviceWorker.getRegistration(scope)
+      ? started
+      : await navigator.serviceWorker.register(scriptUrl, { scope, updateViaCache: 'none' })
     return { registration, error: null }
   } catch (error) {
     return {
       registration: null,
       error: error instanceof Error ? error.message : 'オフライン準備を開始できませんでした。',
     }
+  }
+}
+
+// キャッシュの有無では判定できない。実際の共有先を担当する Worker に、画像や POST を使わずに問い合わせる。
+export async function canReceiveShare(): Promise<boolean> {
+  const workers = navigator.serviceWorker
+  const controller = workers?.controller
+  if (!controller || typeof MessageChannel === 'undefined') return false
+
+  const action = resolvePublicAsset('share-target')
+  const { port1, port2 } = new MessageChannel()
+  let timer: number | undefined
+  try {
+    const registration = await workers.getRegistration(action)
+    if (registration?.active !== controller) return false
+    const matches = await new Promise<boolean>((resolve) => {
+      timer = window.setTimeout(() => resolve(false), 3000)
+      port1.onmessage = ({ data }) => resolve(data === action)
+      port1.onmessageerror = () => resolve(false)
+      controller.postMessage({ type: 'CHECK_SHARE_TARGET' }, [port2])
+    })
+    return matches && controller.state === 'activated' &&
+      workers.controller === controller && registration.active === controller
+  } catch {
+    return false
+  } finally {
+    window.clearTimeout(timer)
+    port1.close()
   }
 }
 

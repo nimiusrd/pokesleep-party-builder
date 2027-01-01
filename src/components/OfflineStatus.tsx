@@ -2,8 +2,10 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Icon } from './Icon.tsx'
 import { InstallAppButton } from './InstallAppButton.tsx'
+import { resolvePublicAsset } from '../lib/assetPaths.ts'
 import {
   applyWaitingWorker,
+  canReceiveShare,
   registerAppServiceWorker,
   watchForWaitingWorker,
 } from '../pwa/register.ts'
@@ -86,6 +88,8 @@ export function StorageMenu({ summary, children, autoOpen = false }: {
 }
 
 export function OfflineStatus() {
+  const android = /Android/.test(navigator.userAgent)
+  const [shareReady, setShareReady] = useState<boolean | null>(null)
   const [readiness, setReadiness] = useState<OfflineReadiness>(EMPTY_READINESS)
   const [registrationError, setRegistrationError] = useState<string | null>(null)
   const [waitingWorker, setWaitingWorker] = useState<ServiceWorker | null>(null)
@@ -105,9 +109,13 @@ export function OfflineStatus() {
     })
   }
 
-  async function refresh(registration?: ServiceWorkerRegistration | null) {
-    setReadiness(await inspectOfflineReadiness(registration))
+  async function refresh(registration?: ServiceWorkerRegistration | null, prepare = true) {
+    const status = await inspectOfflineReadiness(registration)
+    setReadiness(status)
     setChecking(false)
+    if (prepare && status.controlled && status.online && !status.shellReady && !status.error) {
+      navigator.serviceWorker.controller?.postMessage({ type: 'PREPARE_SHELL' })
+    }
     await reportClientCache()
   }
 
@@ -116,6 +124,16 @@ export function OfflineStatus() {
     let stopWatching: (() => void) | undefined
     let registration: ServiceWorkerRegistration | null = null
     const hadController = Boolean(navigator.serviceWorker?.controller)
+    let checkId = 0
+
+    async function checkShare(recover = false) {
+      if (!android) return
+      const id = ++checkId
+      const ready = await canReceiveShare()
+      if (cancelled || id !== checkId) return
+      setShareReady(ready)
+      if (recover && !ready && navigator.onLine && !registration?.waiting) void start()
+    }
 
     async function start() {
       const result = await registerAppServiceWorker()
@@ -125,26 +143,31 @@ export function OfflineStatus() {
       registration = result.registration
       registrationRef.current = registration
       setRegistrationError(result.error)
+      stopWatching?.()
       if (registration) {
         stopWatching = watchForWaitingWorker(registration, (worker) => {
           if (!cancelled) {
             setWaitingWorker(worker)
           }
         })
-        await registration.update().catch(() => undefined)
+        if (registration.active && !registration.installing && !registration.waiting) {
+          void registration.update().catch(() => undefined)
+        }
       }
-      if (!cancelled) {
-        await refresh(registration)
-      }
+      void checkShare()
+      await refresh(registration)
     }
 
     void start()
 
-    const onOnline = () => {
-      void refresh(registration)
+    const onResume = (event: Event) => {
+      if (document.visibilityState === 'hidden') return
+      void checkShare(true)
+      if (event.type !== 'visibilitychange') void refresh(registration)
     }
-    window.addEventListener('online', onOnline)
-    window.addEventListener('offline', onOnline)
+    window.addEventListener('online', onResume)
+    window.addEventListener('offline', onResume)
+    document.addEventListener('visibilitychange', onResume)
 
     const onControllerChange = () => {
       if (reloadAfterUpdate.current) {
@@ -154,9 +177,14 @@ export function OfflineStatus() {
       if (hadController) {
         setUpdatedElsewhere(true)
       }
+      setShareReady(null)
+      void checkShare()
       void refresh(registration)
     }
     const onWorkerMessage = (event: MessageEvent<{ type?: string }>) => {
+      if (event.data?.type === 'SHELL_READY' || event.data?.type === 'SHELL_UNAVAILABLE') {
+        void refresh(registration, false)
+      }
       if (event.data?.type === 'APP_UPDATED' && !reloadAfterUpdate.current && hadController) {
         setUpdatedElsewhere(true)
       }
@@ -167,12 +195,13 @@ export function OfflineStatus() {
     return () => {
       cancelled = true
       stopWatching?.()
-      window.removeEventListener('online', onOnline)
-      window.removeEventListener('offline', onOnline)
+      window.removeEventListener('online', onResume)
+      window.removeEventListener('offline', onResume)
+      document.removeEventListener('visibilitychange', onResume)
       navigator.serviceWorker?.removeEventListener('controllerchange', onControllerChange)
       navigator.serviceWorker?.removeEventListener('message', onWorkerMessage)
     }
-  }, [])
+  }, [android])
 
   async function onPrepareOcr() {
     setPreparingOcr(true)
@@ -193,16 +222,25 @@ export function OfflineStatus() {
   }
 
   const warning = registrationError || readiness.error || readiness.quotaExceeded || ocrMessage
+  const canInstall = !android || shareReady === true
+  const checkingShare = checking || shareReady === null
   const notice = waitingWorker || updatedElsewhere ? '更新あり'
     : warning ? '保存状態を確認'
-      : !readiness.online ? 'オフライン'
-        : readiness.shellReady ? 'オフライン対応済み' : '端末内保存'
+      : !canInstall ? (checkingShare ? '共有準備中' : '共有未確認')
+        : !readiness.online ? 'オフライン'
+          : readiness.shellReady ? 'オフライン対応済み' : '端末内保存'
 
   return (
     <StorageMenu
       autoOpen={!!(warning || waitingWorker || updatedElsewhere)}
       summary={<><Icon name="lock" size={16} /><span aria-live="polite">{notice}</span></>}
     >
+      {canInstall && <link rel="manifest" href={resolvePublicAsset('manifest.webmanifest')} />}
+      {android && (
+        <p>{shareReady ? '共有の受け取りを確認しました。'
+          : checkingShare ? '共有の受け取りを確認中です。確認が終わるまで共有は使わないでください。'
+          : '共有を使わないでください。画像が配信サーバーに送られるおそれがあります。オンラインでアプリを開き直すか、「スクショを選ぶ」を使ってください。'}</p>
+      )}
       <p>{statusMessage(readiness, registrationError, checking)}</p>
       {readiness.error ? <p className="status-error">{readiness.error}</p> : null}
       {ocrMessage ? <p className="status-error">{ocrMessage}</p> : null}
@@ -239,7 +277,7 @@ export function OfflineStatus() {
             保存してから再読み込みする
           </button>
         ) : null}
-        <InstallAppButton />
+        {canInstall && <InstallAppButton />}
       </div>
     </StorageMenu>
   )

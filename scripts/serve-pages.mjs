@@ -23,6 +23,7 @@ const mimeTypes = {
 
 function safeFile(urlPath) {
   const relative = decodeURIComponent(urlPath).replace(/^\/+/, '')
+  if (relative.split('/').some((part) => part.startsWith('.'))) return null
   const resolved = normalize(join(distDir, relative))
   if (!resolved.startsWith(distDir)) {
     return null
@@ -33,6 +34,12 @@ function safeFile(urlPath) {
 const server = createServer((req, res) => {
   const url = new URL(req.url ?? '/', `http://127.0.0.1:${port}`)
   let pathname = url.pathname
+
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    res.writeHead(405, { Allow: 'GET, HEAD' })
+    res.end()
+    return
+  }
 
   if (pathname === '/') {
     res.writeHead(302, { Location: `${basePath}/` })

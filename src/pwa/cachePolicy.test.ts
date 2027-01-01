@@ -40,6 +40,8 @@ describe('cachePolicy', () => {
 
   it('precaches shell assets and leaves OCR models for later', () => {
     expect(isShellPrecachePath('index.html')).toBe(true)
+    expect(isShellPrecachePath('.nojekyll')).toBe(false)
+    expect(isShellPrecachePath('assets/.hidden/file.js')).toBe(false)
     expect(isShellPrecachePath('assets/index-abc.js')).toBe(true)
     expect(isShellPrecachePath('ocr/ingredient-features.json')).toBe(true)
     expect(isShellPrecachePath('ocr/models/PP-OCRv6_small_det_onnx_infer.tar')).toBe(false)

@@ -1,10 +1,46 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import * as worker from '../pwa/register.ts'
 import { OfflineStatus } from './OfflineStatus.tsx'
 
 describe('OfflineStatus', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  })
+
+  it('offers Android installation only while the share handler is verified', async () => {
+    const serviceWorker = document.createDocumentFragment()
+    vi.stubGlobal('navigator', { userAgent: 'Android', serviceWorker, onLine: true })
+    const register = vi.spyOn(worker, 'registerAppServiceWorker')
+    const check = vi.spyOn(worker, 'canReceiveShare').mockResolvedValue(false)
+    render(<MemoryRouter><OfflineStatus /></MemoryRouter>)
+    const manifest = () => document.head.querySelector('link[rel="manifest"]')
+    const install = () => screen.queryByText('ホーム画面に追加')
+    expect(manifest()).toBeNull()
+    await screen.findByText(/共有を使わないでください/)
+    expect(install()).toBeNull()
+    expect(manifest()).toBeNull()
+
+    check.mockResolvedValue(true)
+    fireEvent(serviceWorker, new Event('controllerchange'))
+    await screen.findByText('共有の受け取りを確認しました。')
+    expect(install()).toBeInTheDocument()
+    expect(manifest()).toHaveAttribute('href', location.origin + '/manifest.webmanifest')
+
+    check.mockResolvedValue(false)
+    fireEvent(document, new Event('visibilitychange'))
+    await waitFor(() => expect(manifest()).toBeNull())
+    expect(install()).toBeNull()
+    expect(register).toHaveBeenCalledTimes(2)
+    check.mockResolvedValueOnce(false).mockResolvedValue(true)
+    fireEvent(window, new Event('online'))
+    await waitFor(() => expect(install()).toBeInTheDocument())
+    expect(register).toHaveBeenCalledTimes(3)
+  })
+
   it('keeps manual use available when offline support cannot be confirmed', async () => {
     render(
       <MemoryRouter>

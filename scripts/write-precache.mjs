@@ -35,6 +35,8 @@ async function walk(dir) {
   const entries = await readdir(dir, { withFileTypes: true })
   const files = []
   for (const entry of entries) {
+    // Pages の配布物には .nojekyll などの隠しファイル・ディレクトリが含まれない。
+    if (entry.name.startsWith('.')) continue
     const full = join(dir, entry.name)
     if (entry.isDirectory()) {
       files.push(...(await walk(full)))
