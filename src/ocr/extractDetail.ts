@@ -43,46 +43,31 @@ function stripLabelPunctuation(value: string): string {
   return value.replace(/^[.．。:：、,\s]+/, '').replace(/[.．。:：、,\s]+$/, '')
 }
 
-function hasLabeledValue(value: string): boolean {
-  return /[\p{L}\p{N}]/u.test(value)
-}
-
-function findLabeledValue(boxes: OcrBox[], labels: string[]): OcrBox | null {
+function readNature(boxes: OcrBox[]): ExtractedText {
   const ordered = sortReadingOrder(boxes)
-  for (const box of ordered) {
-    const text = normalizeOcrText(box.text)
-    if (labels.some((label) => text === label || text.startsWith(label))) {
-      const remainder = stripLabelPunctuation(labels.reduce((current, label) => current.replace(label, ''), text))
-      if (hasLabeledValue(remainder) && remainder !== text) {
-        return { ...box, text: remainder }
-      }
-      const neighbor = ordered.find(
-        (candidate) => candidate !== box && sameRow(candidate, box) && boxCenter(candidate).x > boxCenter(box).x,
-      )
-      if (neighbor) {
-        return neighbor
-      }
+  const prefix = /^(性格|せいかく)/
+  const label = ordered.find((box) => prefix.test(normalizeOcrText(box.text)))
+  const candidates = ordered.filter((box) => {
+    if (!label) return true
+    // ラベルと同じ行の右側には補正対象の能力名もある。下段も含めて性格辞書で照合する。
+    if (sameRow(label, box)) return boxCenter(box).x > boxCenter(label).x
+    return box.y > label.y && box.y < label.y + 3 * label.height
+  })
+
+  if (label) {
+    const text = stripLabelPunctuation(normalizeOcrText(label.text).replace(prefix, ''))
+    if (!looksLikeIconOnly(text)) candidates.unshift({ ...label, text })
+  }
+  let fallback = unreadText()
+  for (const box of candidates) {
+    const field = correctedText(box, NATURES, { ignoreDakuten: true })
+    if (NATURES.some((nature) => nature === field.value)) return field
+    // ラベルに続く未知の読みは確認用に残し、離れた別の列は再読み取りを妨げないよう除く。
+    if (label && !fallback.raw && sameRow(label, box) && box.x - label.x - label.width < label.height) {
+      fallback = field
     }
   }
-  return null
-}
-
-function findByDictionary(boxes: OcrBox[], dictionary: readonly string[]): OcrBox | null {
-  const ordered = sortReadingOrder(boxes)
-  for (const box of ordered) {
-    const normalized = normalizeOcrText(box.text)
-    if (dictionary.some((entry) => normalizeOcrText(entry) === normalized)) {
-      return box
-    }
-    const correction = correctAgainstDictionary(box.text, dictionary, {
-      ignoreDakuten: true,
-      allowExtraChar: true,
-    })
-    if (correction.corrected) {
-      return box
-    }
-  }
-  return null
+  return fallback
 }
 
 function correctedMainSkill(box: OcrBox | null): ExtractedText {
@@ -149,7 +134,6 @@ export function extractDetail(input: OcrBox[], size: ImageSize): DetailExtractio
   const slots = assignSubskillBoxesToSlots(candidates, size, labels, anchors.status)
   const quantities = findIngredientQuantityBoxes(boxes, size)
   const natureBoxes = anchors.status ? boxes.filter((box) => box.y > anchors.status!.y) : boxes
-  const nature = findLabeledValue(natureBoxes, ['性格', 'せいかく']) ?? findByDictionary(natureBoxes, NATURES)
   const nickname = name
     ? textField(name.text, name.text.trim(), looksLikeIconOnly(name.text) ? 'needs-review' : reviewIfLowScore(name.score, 'ok'), name.score)
     : unreadText()
@@ -163,7 +147,7 @@ export function extractDetail(input: OcrBox[], size: ImageSize): DetailExtractio
     observedInventory: readInventory(input, size),
     berryCount: readBerryCount(findBerryRow(input, size).quantity),
     subskillLocks: readSubskillLocks(boxes),
-    nature: correctedText(nature, NATURES, { ignoreDakuten: true }),
+    nature: readNature(natureBoxes),
     mainSkill: correctedMainSkill(skill),
     mainSkillLevel: numeric(skillLevel, parseSkillLevel),
     ingredients: quantities.map(extractIngredient) as DetailExtraction['ingredients'],
