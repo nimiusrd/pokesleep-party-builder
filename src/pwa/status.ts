@@ -134,7 +134,7 @@ export async function inspectOfflineReadiness(
       quotaExceeded,
       updateWaiting: waiting,
       error: quotaExceeded
-        ? '保存領域が不足しているため、オフライン用の資産をすべて残せませんでした。手入力と保存は続けられます。'
+        ? '空き容量が不足しているため、オフライン用のファイルをすべて保存できませんでした。手入力と保存は続けられます。'
         : error instanceof Error
           ? error.message
           : 'オフライン準備の状態を確認できませんでした。',
@@ -156,7 +156,7 @@ export async function prepareOcrAssets(): Promise<{ ok: boolean; quotaExceeded: 
         return {
           ok: false,
           quotaExceeded: false,
-          error: `読み取り用の資産を取得できませんでした (${response.status})。手入力と保存は続けられます。`,
+          error: `オフライン用のOCRツールをダウンロードできませんでした (${response.status})。手入力と保存は続けられます。`,
         }
       }
       if (cache) {
@@ -168,8 +168,8 @@ export async function prepareOcrAssets(): Promise<{ ok: boolean; quotaExceeded: 
             ok: false,
             quotaExceeded,
             error: quotaExceeded
-              ? '保存領域が不足しているため、読み取り用の資産を保存できませんでした。手入力と保存は続けられます。'
-              : '読み取り用の資産を保存できませんでした。手入力と保存は続けられます。',
+              ? '空き容量が不足しているため、オフライン用のOCRツールを保存できませんでした。手入力と保存は続けられます。'
+              : 'オフライン用のOCRツールを保存できませんでした。手入力と保存は続けられます。',
           }
         }
       }
@@ -181,8 +181,8 @@ export async function prepareOcrAssets(): Promise<{ ok: boolean; quotaExceeded: 
       ok: false,
       quotaExceeded,
       error: quotaExceeded
-        ? '保存領域が不足しているため、読み取り用の資産を保存できませんでした。手入力と保存は続けられます。'
-        : '読み取り用の資産を取得できませんでした。手入力と保存は続けられます。',
+        ? '空き容量が不足しているため、オフライン用のOCRツールを保存できませんでした。手入力と保存は続けられます。'
+        : 'オフライン用のOCRツールをダウンロードできませんでした。手入力と保存は続けられます。',
     }
   }
 }

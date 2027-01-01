@@ -158,6 +158,27 @@ svg {
   margin: 0 0 6px;
 }
 
+.update-trigger {
+  margin-left: auto;
+  padding: 8px 12px;
+  border: 1px solid #74c4b6;
+  border-radius: 12px;
+  background: var(--mint);
+  color: var(--accent);
+  font-size: .85rem;
+  font-weight: 700;
+}
+
+.offline-download {
+  margin: 12px 0;
+}
+
+.offline-download button {
+  width: 100%;
+  padding-inline: 8px;
+  word-break: keep-all;
+}
+
 .offline-status-actions {
   display: grid;
   gap: 8px;
@@ -977,6 +998,10 @@ input::placeholder {
   display: grid;
   place-items: end center;
   padding: 12px;
+}
+
+.dialog-backdrop,
+.update-dialog::backdrop {
   background: rgb(29 36 31 / 45%);
 }
 
@@ -992,6 +1017,20 @@ input::placeholder {
 .dialog h3,
 .dialog p {
   margin: 0 0 8px;
+}
+
+.update-dialog {
+  width: 440px;
+  max-width: calc(100% - 24px);
+  padding: 20px 16px;
+  border: 0;
+  color: var(--ink);
+  box-shadow: 0 12px 40px #213b5833;
+  overscroll-behavior: contain;
+}
+
+.update-dialog .button-row {
+  margin-top: 18px;
 }
 
 .status {
@@ -1021,6 +1060,7 @@ input::placeholder {
 @media (max-width: 680px) {
   .app-shell { padding: 6px 10px 20px; }
   .app-header { margin: 0 2px 6px; }
+  .app-header:has(.update-trigger) h1 { flex-basis: 100%; }
   .app-header h1 {
     flex: 1 1 10rem;
     gap: 6px;
