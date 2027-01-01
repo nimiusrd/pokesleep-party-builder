@@ -1497,6 +1497,42 @@ describe('Import page', () => {
     expect(screen.getAllByText('進化系列の第2段階').length).toBeGreaterThan(0)
   })
 
+  it('breaks an inventory tie using locked slots without filling or saving a guessed level', async () => {
+    const user = userEvent.setup()
+    const repository = createIndexedDbRepository()
+    const extraction = detailExtraction({
+      level: { raw: null, value: null, status: 'unread', score: null },
+      observedInventory: { raw: '36個', value: 36, status: 'ok', score: 1 },
+      mainSkill: { raw: '料理パワーアップS', value: '料理パワーアップS', status: 'ok', score: 1 },
+      subskillLocks: [false, false, false, true, true],
+    })
+    const skills = ['睡眠EXPボーナス', '食材確率アップS', 'きのみの数S', null, '最大所持数アップL']
+    skills.forEach((name, i) => {
+      if (name) extraction.subskills[i] = { raw: name, value: name, status: 'ok', score: 1 }
+    })
+    const names = ['ほっこりポテト', 'モーモーミルク', 'あったかジンジャー']
+    extraction.ingredients.forEach((slot, i) => {
+      slot.count.value = [2, 6, 8][i]
+      slot.image = { ...ranked(names[i]), clipped: true, state: 'unknown', accepted: false }
+    })
+    recognizeScreenshot.mockResolvedValue(detailResult(extraction))
+    renderImport(repository)
+    await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), new File(['test'], 'detail.png', { type: 'image/png' }))
+    const species = await screen.findByLabelText('種族')
+    expect(species).toHaveValue('マスカーニャ')
+    expect(screen.getByLabelText('Lv')).toHaveValue('')
+    expect(screen.getByText(/ロック表示.*36個/)).toBeInTheDocument()
+    expect(screen.getByText('最大所持数が一致（基準28個）')).toBeInTheDocument()
+    const ribbon = screen.getByLabelText('おやすみリボンの累計加算')
+    await user.selectOptions(ribbon, '0')
+    expect(species).toHaveValue('')
+    await user.selectOptions(ribbon, '')
+    expect(species).toHaveValue('マスカーニャ')
+    await user.click(screen.getByRole('button', { name: '保存' }))
+    await screen.findByText('個体を保存しました。')
+    expect((await repository.listIndividuals())[0]).toMatchObject({ species: 'マスカーニャ', level: null })
+  })
+
   it('prefills and saves the first regional candidate without changing the nickname', async () => {
     const user = userEvent.setup()
     const extraction = wooperExtraction()

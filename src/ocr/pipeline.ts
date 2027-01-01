@@ -4,7 +4,6 @@ import { extractDetail, findIngredientQuantityBoxes, readBerryCount } from './ex
 import { findBerryRow } from './ingredientLayout.ts'
 import { berryDictionaryUrl } from './assets.ts'
 import { berryAboveCard, berryByLabel, extractBerryFeature, matchBerryFeature, parseBerryDictionary, type BerryMatch } from './berryIcon.ts'
-import { readSubskillLocks } from './subskillLayout.ts'
 import {
   readIngredientFeature,
   planIngredientCrops,
@@ -44,7 +43,8 @@ export async function recognizeScreenshot(
   try {
     loaded = await loadImageFile(file)
     const ocr = await recognizeImage(loaded.canvas, options)
-    const full = extractDetail(ocr.boxes, ocr.size)
+    const { pixels } = loaded
+    const full = extractDetail(ocr.boxes, ocr.size, pixels)
     let detailBoxes = ocr.boxes
     const allBoxes = [...ocr.boxes]
     const regions = planDetailRegions(ocr.boxes, ocr.size, full)
@@ -67,15 +67,13 @@ export async function recognizeScreenshot(
     }
     const detail = detailBoxes === ocr.boxes
       ? full
-      : fillMissingFields(full, extractDetail(allBoxes, ocr.size))
+      : fillMissingFields(full, extractDetail(allBoxes, ocr.size, pixels))
     const quantities = findIngredientQuantityBoxes(detailBoxes, ocr.size)
-    const { pixels } = loaded
     const card = berryAboveCard(pixels)
     const { label, quantity } = findBerryRow(allBoxes, ocr.size, card)
     const region = card ?? (label && berryByLabel(pixels, label, quantity))
     const berryFeature = region && extractBerryFeature(pixels, region, quantity)
     detail.berryCount = readBerryCount(quantity)
-    detail.subskillLocks = readSubskillLocks(detailBoxes)
     const level = detail.level.status === 'ok' ? detail.level.value : null
     const crops = planIngredientCrops(ocr.size, quantities, allBoxes, level)
     const features = crops.map((crop) => crop && readIngredientFeature(pixels, crop))

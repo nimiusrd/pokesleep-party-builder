@@ -14,7 +14,7 @@ import { looksLikeIconOnly, normalizeOcrText } from './normalize.ts'
 import { detailAnchors, readHeader, readInventory, readMainSkill } from './detailText.ts'
 import { findBerryRow, findIngredientQuantityBoxes } from './ingredientLayout.ts'
 import { assignSubskillBoxesToSlots, readSubskillLocks, subskillBoxes, subskillCorrection } from './subskillLayout.ts'
-import type { DetailExtraction, ExtractedNumber, ExtractedText, ImageSize, IngredientDraft, OcrBox } from './types.ts'
+import type { DetailExtraction, ExtractedNumber, ExtractedText, ImageSize, IngredientDraft, OcrBox, PixelBuffer } from './types.ts'
 
 export { findIngredientQuantityBoxes, assignQuantityBoxesToSlots } from './ingredientLayout.ts'
 export { assignSubskillBoxesToSlots } from './subskillLayout.ts'
@@ -121,12 +121,12 @@ export function readBerryCount(box: OcrBox | null) {
   return count
 }
 
-export function extractDetail(input: OcrBox[], size: ImageSize): DetailExtraction {
+export function extractDetail(input: OcrBox[], size: ImageSize, pixels?: PixelBuffer): DetailExtraction {
   const boxes = dedupeOverlappingBoxes(input)
   const anchors = detailAnchors(boxes)
   const { level, name, points } = readHeader(boxes, anchors)
   const { skill, level: skillLevel } = readMainSkill(boxes, anchors)
-  const { candidates, labels } = subskillBoxes(boxes, skill ?? anchors.heading ?? null, anchors.status)
+  const { area, candidates, labels } = subskillBoxes(input, skill ?? anchors.heading ?? null, anchors.status)
   const slots = assignSubskillBoxesToSlots(candidates, size, labels, anchors.status)
   const quantities = findIngredientQuantityBoxes(boxes, size)
   const natureBoxes = anchors.status ? boxes.filter((box) => box.y > anchors.status!.y) : boxes
@@ -142,7 +142,7 @@ export function extractDetail(input: OcrBox[], size: ImageSize): DetailExtractio
     sp: numeric(points, parseSp),
     observedInventory: readInventory(input, size),
     berryCount: readBerryCount(findBerryRow(input, size).quantity),
-    subskillLocks: readSubskillLocks(boxes),
+    subskillLocks: readSubskillLocks(area, pixels, slots),
     nature: readNature(natureBoxes),
     mainSkill: correctedMainSkill(skill),
     mainSkillLevel: numeric(skillLevel, parseSkillLevel),

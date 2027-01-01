@@ -172,6 +172,7 @@ function inventoryEvidence(form: DetailForm): InventoryObservation | undefined {
   return {
     observedInventory: /^[1-9]\d*$/.test(observed) ? Number(observed) : null,
     ...observedSkills(form),
+    locks: form.subskillLocks,
     ribbonBonus: form.ribbonBonus,
   }
 }
@@ -872,6 +873,7 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
             </select>
           </label>
           <p className="hint">
+            {adjusted != null && inventory?.level == null && 'サブスキルのロック表示を使って照合しました。'}
             {adjusted == null
               ? '照合を保留中です。表示値・現在のLv・解放済みサブスキルを確認してください。'
               : `所持数アップ分を除くと${adjusted}個（リボン補正前）。同順位の候補だけを比較します。`}

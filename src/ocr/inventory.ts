@@ -8,6 +8,7 @@ export type InventoryObservation = {
   level: number | null
   // 撮影時の解放Lv順。未読・低信頼の枠は null。
   subskills: readonly (string | null)[]
+  locks?: readonly (boolean | null)[]
   ribbonBonus: number | null
 }
 
@@ -15,17 +16,28 @@ export const RIBBON_BONUSES = [0, 1, 3, 6, 8] as const
 const skills = new Set<string>(SUBSKILLS)
 const bonuses = new Map([['最大所持数アップS', 6], ['最大所持数アップM', 12], ['最大所持数アップL', 18]])
 
-export function inventoryAfterSkills({ level, observedInventory, subskills }: InventoryObservation): number | null {
-  if (level == null || !Number.isInteger(level) || level < 1 || level > 100 ||
-      observedInventory == null || !Number.isSafeInteger(observedInventory) || observedInventory <= 0) {
-    return null
+export function inventoryAfterSkills({ level, observedInventory, subskills, locks }: InventoryObservation): number | null {
+  if (observedInventory == null || !Number.isSafeInteger(observedInventory) || observedInventory <= 0) return null
+  if (level != null && (!Number.isInteger(level) || level < 1 || level > 100)) return null
+  // 撮影時のLvが不明なときだけ、解放済みの枠を下限、鍵付きの枠を上限に使う。
+  let minLevel = level ?? 1
+  let maxLevel = level ?? 100
+  if (level == null) {
+    for (const [index, unlock] of SUBSKILL_UNLOCK_LEVELS.entries()) {
+      if (locks?.[index] === true) maxLevel = Math.min(maxLevel, unlock - 1)
+      if (locks?.[index] === false) minLevel = Math.max(minLevel, unlock)
+    }
+    if (minLevel > maxLevel || (minLevel === 1 && maxLevel === 100)) return null
   }
   let adjusted = observedInventory
   for (const [index, unlock] of SUBSKILL_UNLOCK_LEVELS.entries()) {
-    if (level < unlock) break
+    if (unlock > maxLevel) break
     const name = normalizeOcrText(subskills[index] ?? '')
     if (!skills.has(name)) return null
-    adjusted -= bonuses.get(name) ?? 0
+    const bonus = bonuses.get(name) ?? 0
+    // 解放状態で加算が変わる場合は、特定のLvを仮定して候補を絞らない。
+    if (bonus && unlock > minLevel) return null
+    adjusted -= bonus
   }
   return adjusted
 }

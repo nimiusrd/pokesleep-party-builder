@@ -5,6 +5,7 @@ import { DEFAULT_BACKGROUND, extractIngredientFeature } from './ingredientIcon.t
 import { recognizeImage } from './engine.ts'
 import { cropCanvas, discardLoadedImage, loadImageFile } from './imageIo.ts'
 import { recognizeScreenshot } from './pipeline.ts'
+import { readSubskillLocks } from './subskillLayout.ts'
 
 vi.mock('./engine.ts', () => ({ recognizeImage: vi.fn() }))
 vi.mock('./imageIo.ts', () => ({
@@ -22,6 +23,51 @@ describe('detail pipeline on synthetic pixels', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
     vi.clearAllMocks()
+  })
+
+  it.each(['badge', 'missing key', 'low score', 'wrong column', 'conflict'])(
+    'checks the lock and skill text even when inventory needs a second pass (%s)', async (mode) => {
+      const size = { width: 600, height: 600 }
+      const data = new Uint8ClampedArray(size.width * size.height * 4)
+      function paint(x: number, y: number, w: number, h: number, color: number[]) {
+        for (let row = y; row < y + h; row++) for (let col = x; col < x + w; col++) {
+          data.set([...color, 255], (row * size.width + col) * 4)
+        }
+      }
+      paint(324, 301, 62, 14, [150, 110, 80])
+      if (mode !== 'missing key') paint(334, 304, 6, 8, [255, 255, 255])
+      paint(355, 304, 12, 8, [255, 255, 255])
+      paint(135, 190, 50, 20, [40, 40, 40])
+      paint(415, 190, 50, 20, [175, 175, 175])
+      const badge = {
+        text: mode === 'wrong column' ? 'Lv.80' : 'Lv.70',
+        x: 342, y: 302, width: 36, height: 12, score: mode === 'low score' ? 0.5 : 1,
+      }
+      const boxes = [
+        box('最大所持数', 150, 70, 180), box('最大所持数アップS', 160, 200), box('きのみの数S', 440, 200),
+        box('食材確率アップS', 160, 350), box('おてつだいボーナス', 440, 350), box('最大所持数アップL', 160, 500),
+        badge, box('Lv.80', 90, 458),
+      ]
+      if (mode === 'conflict') boxes.push({ ...badge, text: 'Lv.70解放済み', score: 0.9 })
+      vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 503 })))
+      vi.mocked(loadImageFile).mockResolvedValueOnce({
+        bitmap: {} as ImageBitmap, canvas: document.createElement('canvas'), pixels: { ...size, data },
+      })
+      const full = { size, boxes, backend: 'wasm', elapsedMs: 1 }
+      vi.mocked(recognizeImage).mockResolvedValueOnce(full).mockImplementationOnce(async () => {
+        const [, region] = vi.mocked(cropCanvas).mock.calls[0]
+        return { ...full, boxes: [box('32個', 420 - region.x, 70 - region.y)] }
+      })
+      const { detail } = await recognizeScreenshot(new Blob())
+      expect(detail.observedInventory.value).toBe(32)
+      expect(detail.subskillLocks).toEqual(mode === 'badge'
+        ? [false, null, null, true, null] : [null, null, null, null, null])
+    })
+
+  it('reads a key beside or inside a label and rejects conflicting states for one slot', () => {
+    const boxes = [box('🔒', 360, 300, 30), box('Lv.70', 420, 300), box('🔒Lv.80', 120, 420)]
+    expect(readSubskillLocks(boxes)).toEqual([null, null, null, true, true])
+    expect(readSubskillLocks([...boxes, box('Lv.70解放済み', 420, 300)])).toEqual([null, null, null, null, null])
   })
 
   it.each(['ok', 'offline', 'invalid'])('reads the berry count independently from the dictionary (%s)', async (mode) => {
