@@ -26,6 +26,47 @@ const skills = [
 const body = [...quantities, box('おてつだい時間', 235, 610, 260), ...skills]
 
 describe('relative layout of detail screens', () => {
+  it.each([0.5, 1, 1.5])('reads the nature below its label even with a stat on the same row at scale %s', (scale) => {
+    const boxes = [
+      box('詳細ステータス', 260, 300, 280),
+      box('せいかく', 170, 430, 110),
+      box('メインスキル発生確率', 810, 450, 370),
+      box('なまいき', 330, 490, 160),
+    ].map((b) => ({
+      ...b, x: b.x * scale, y: b.y * scale, width: b.width * scale, height: b.height * scale,
+    }))
+    const dimensions = { width: size.width * scale, height: size.height * scale }
+    const detail = extractDetail(boxes, dimensions)
+    expect(detail.nature).toMatchObject({ raw: 'なまいき', value: 'なまいき', status: 'ok' })
+    expect(planDetailRegions(boxes, dimensions, detail)).toEqual([])
+  })
+
+  it('retries a missing nature without using a stat or a nickname as the value', () => {
+    const boxes = [
+      box('ようき', 330, 100, 120),
+      box('せいかく', 170, 430, 110),
+      box('おてつだいスピード', 810, 450, 370),
+    ]
+    const full = extractDetail(boxes, size)
+    expect(full.nature.value).toBeNull()
+    expect(planDetailRegions(boxes, size, full)).toHaveLength(1)
+    const retry = extractDetail([...boxes, box('すぶとい', 330, 490, 160)], size)
+    expect(fillMissingFields(full, retry).nature).toMatchObject({
+      raw: 'すぶとい', value: 'ずぶとい', status: 'corrected',
+    })
+  })
+
+  it('keeps a reading next to the label for review unless a known nature is visible', () => {
+    const boxes = [box('性格', 160, 430, 80), box('誤読', 260, 430, 80)]
+    expect(extractDetail(boxes, size).nature).toMatchObject({ raw: '誤読', status: 'needs-review' })
+    expect(extractDetail([...boxes, box('まじめ', 310, 490)], size).nature.value).toBe('まじめ')
+  })
+
+  it('still finds a nature below the status heading when the label is missing', () => {
+    const boxes = [box('ようき', 330, 100), box('詳細ステータス', 260, 300), box('のんき', 330, 490)]
+    expect(extractDetail(boxes, size).nature.value).toBe('のんき')
+  })
+
   it.each([
     [1, 0, 0, 0, 2622], [0.6, 0, 70, -110, 1500], [1.2, 70, 25, 320, 3200], [1, -65, 0, -40, 2100],
   ])('tracks columns at scale %s with margin %s, padding %s and scroll %s', (scale, margin, padding, scroll, height) => {
