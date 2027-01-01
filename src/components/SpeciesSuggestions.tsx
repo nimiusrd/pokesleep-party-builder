@@ -2,10 +2,14 @@ import { useState } from 'react'
 import { evolutionStage, publishedMasterCatalog } from '../data/masterCatalog.ts'
 import { SPECIES } from '../ocr/dictionaries.ts'
 import type { BerryMatch } from '../ocr/berryIcon.ts'
-import { suggestSpeciesForms, type SpeciesEvidence } from '../ocr/suggestSpecies.ts'
+import {
+  orderSpeciesSuggestions, suggestSpeciesForms, type SpeciesEvidence, type SuggestionPurpose,
+} from '../ocr/suggestSpecies.ts'
 
 type Props = {
   evidence: SpeciesEvidence
+  purpose: SuggestionPurpose
+  onPurposeChange: (purpose: SuggestionPurpose) => void
   berry?: BerryMatch
   onSelect: (species: string, form: string) => void
   species: string
@@ -21,10 +25,14 @@ const holds = {
   similarity: '類似度が0.90未満です',
 }
 
-export function SpeciesSuggestions({ evidence, berry, onSelect, species, form, autoFilled }: Props) {
+export function SpeciesSuggestions({
+  evidence, purpose, onPurposeChange, berry, onSelect, species, form, autoFilled,
+}: Props) {
   const { inferredSpecialty: inferred } = evidence
   const [limit, setLimit] = useState(3)
-  const candidates = suggestSpeciesForms(evidence)
+  const ranked = suggestSpeciesForms(evidence)
+  const candidates = orderSpeciesSuggestions(ranked, purpose)
+  const firstLabel = ranked[0] === candidates[0] ? '第一候補' : '並べ替え前の第一候補'
   const nameOnly = SPECIES.includes(evidence.displayName.trim()) && !candidates.some((item) => item.sameName)
   const visible = candidates.filter(({ sameName, entry }, index) =>
     index < limit || sameName || (entry.species === species && (entry.form ?? '') === form))
@@ -54,7 +62,7 @@ export function SpeciesSuggestions({ evidence, berry, onSelect, species, form, a
       ) : <p className="hint">選択した得意を優先しています。</p>}
       <p className="hint">
         {autoFilled
-          ? `第一候補「${species}（${form || '通常'}）」を自動入力しました。変更や保留ができます。`
+          ? `${firstLabel}「${species}（${form || '通常'}）」を自動入力しました。変更や保留ができます。`
           : candidates.length ? '読み取り結果と入力内容に基づく候補です。選択しても表示名は変わりません。'
             : '該当する候補がありません。種族を一覧から選ぶか、空欄で保留できます。'}
       </p>
@@ -62,7 +70,21 @@ export function SpeciesSuggestions({ evidence, berry, onSelect, species, form, a
         <p className="hint">表示名は辞書の種族名と一致しますが、公開マスターには未登録です。該当する種族がなければ空欄で保留できます。</p>
       )}
       {visible.some(({ inventoryRank }) => inventoryRank === 'unknown') && (
-        <p className="hint">最大所持数を照合できない候補がある場合、同順位の候補は元の順序で表示します。</p>
+        <p className="hint">最大所持数を照合できない候補がある場合、同順位の候補を所持数で並べ替えません。</p>
+      )}
+      <label>
+        用途（同順位の表示順）
+        <select value={purpose} onChange={(event) => onPurposeChange(event.target.value as SuggestionPurpose)}>
+          <option value="none">指定なし</option>
+          <option value="training">育成候補</option>
+          <option value="trained">育成済み</option>
+        </select>
+      </label>
+      {purpose !== 'none' && (
+        <p className="hint" aria-live="polite">
+          {purpose === 'training' ? '育成候補のため進化前を優先します。' : '育成済みのため最終進化を優先します。'}
+          無進化の候補も優先します。進化段階が不明な候補を含む組は並べ替えません。用途は保存されません。
+        </p>
       )}
       {visible.map(({ entry, matches, conflicts, inventoryRank }) => {
         const stage = evolutionStage(publishedMasterCatalog, entry.id)

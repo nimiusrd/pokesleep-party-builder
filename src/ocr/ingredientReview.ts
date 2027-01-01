@@ -1,5 +1,5 @@
 import { hasSingleIngredientLeader } from './ingredientIcon.ts'
-import { suggestSpeciesForms, type selectedSpecies, type SpeciesEvidence } from './suggestSpecies.ts'
+import { sameSpeciesRank, suggestSpeciesForms, type selectedSpecies, type SpeciesEvidence } from './suggestSpecies.ts'
 import type { IngredientRanking } from './types.ts'
 
 type Species = NonNullable<ReturnType<typeof selectedSpecies>>
@@ -14,8 +14,7 @@ function independentSpecies(evidence: SpeciesEvidence, index: number) {
   })
   const first = ranked[0]
   if (!first?.directMatch || first.conflicts.length) return []
-  return ranked.filter((item) => item.score === first.score && !item.conflicts.length &&
-    item.inventoryRank === first.inventoryRank).map(({ entry }) => entry)
+  return ranked.filter((item) => sameSpeciesRank(item, first)).map(({ entry }) => entry)
 }
 
 export function reviewIngredient(

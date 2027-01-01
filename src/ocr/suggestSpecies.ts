@@ -1,4 +1,4 @@
-import master from '../data/pokemon-master.json' with { type: 'json' }
+import { evolutionPosition, publishedMasterCatalog } from '../data/masterCatalog.ts'
 import { matchInventory, prioritizeInventoryMatches, type InventoryObservation, type InventoryVerdict } from './inventory.ts'
 import { isIdentifiedMainSkill } from './mainSkill.ts'
 import { isChangeableMainSkill, skillsMatch } from './matchMainSkill.ts'
@@ -7,7 +7,7 @@ import { normalizeOcrText } from './normalize.ts'
 import { specialtyAgreement, type SpecialtyInference } from './specialty.ts'
 
 // マスターは候補の比較と手動入力に使い、個体の種族やすがたを自動確定しない。
-const catalog = master.pokemon.map((entry) => ({
+const catalog = [...publishedMasterCatalog.pokemonById.values()].map((entry) => ({
   id: entry.id,
   species: entry.species,
   form: entry.form,
@@ -18,7 +18,7 @@ const catalog = master.pokemon.map((entry) => ({
   slots: entry.ingredientSlots.map((slot) => ({
     unlockLevel: slot.unlockLevel,
     known: slot.candidates,
-    customizable: 'customizable' in slot && slot.customizable === true,
+    customizable: slot.customizable === true,
   })),
 }))
 
@@ -119,4 +119,40 @@ export function suggestSpeciesForms(input: SpeciesEvidence, bases: ReadonlyMap<s
   if (!inventory) return ranked
   return prioritizeInventoryMatches(ranked, ({ entry }) => matchInventory(bases.get(entry.id), inventory),
     (candidate, inventoryRank) => ({ ...candidate, inventoryRank }))
+}
+
+type SpeciesSuggestion = ReturnType<typeof suggestSpeciesForms>[number]
+
+export function sameSpeciesRank(a: SpeciesSuggestion, b: SpeciesSuggestion) {
+  return a.score === b.score && a.conflicts.length === b.conflicts.length && a.inventoryRank === b.inventoryRank
+}
+
+const priorities = {
+  training: { first: 0, single: 0, middle: 1, final: 2 },
+  trained: { final: 0, single: 0, first: 1, middle: 1 },
+}
+export type SuggestionPurpose = 'none' | keyof typeof priorities
+
+function orderTiedGroup(group: SpeciesSuggestion[], purpose: keyof typeof priorities) {
+  if (group.length < 2) return group
+  const items = []
+  for (const item of group) {
+    const position = evolutionPosition(publishedMasterCatalog, item.entry.id)
+    if (!position) return group
+    items.push({ item, priority: priorities[purpose][position] })
+  }
+  return items.sort((a, b) => a.priority - b.priority).map(({ item }) => item)
+}
+
+// 自動入力や育成先の判定には、表示用に並べ替える前の候補を使う。
+export function orderSpeciesSuggestions(ranked: readonly SpeciesSuggestion[], purpose: SuggestionPurpose) {
+  if (purpose === 'none') return ranked
+  const ordered: SpeciesSuggestion[] = []
+  for (let start = 0; start < ranked.length;) {
+    let end = start + 1
+    while (end < ranked.length && sameSpeciesRank(ranked[start], ranked[end])) end++
+    ordered.push(...orderTiedGroup(ranked.slice(start, end), purpose))
+    start = end
+  }
+  return ordered
 }

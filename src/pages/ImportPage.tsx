@@ -14,7 +14,9 @@ import { SearchSelect } from '../components/SearchSelect.tsx'
 import { ScreenshotGuide, ScreenshotInput } from '../components/ScreenshotInput.tsx'
 import { SpeciesSuggestions } from '../components/SpeciesSuggestions.tsx'
 import { INGREDIENTS, NATURES, SUBSKILLS } from '../ocr/dictionaries.ts'
-import { selectedSpecies, suggestSpeciesForms, type SpeciesEvidence } from '../ocr/suggestSpecies.ts'
+import {
+  sameSpeciesRank, selectedSpecies, suggestSpeciesForms, type SpeciesEvidence, type SuggestionPurpose,
+} from '../ocr/suggestSpecies.ts'
 import { reviewIngredient } from '../ocr/ingredientReview.ts'
 import { suggestIngredients } from '../ocr/ingredientDictionary.ts'
 import { rememberIngredientFeature } from '../ocr/featureStore.ts'
@@ -31,6 +33,7 @@ type ProcessState = 'idle' | 'running' | 'review' | 'error'
 
 type DetailForm = IndividualInput & {
   speciesEdited: boolean
+  suggestionPurpose: SuggestionPurpose
   observedInventory: string
   ribbonBonus: number | null
   trustedLevel: boolean
@@ -94,6 +97,7 @@ function detailFormFromExtraction(extraction: DetailExtraction): DetailForm {
     species: '',
     form: '',
     speciesEdited: false,
+    suggestionPurpose: 'none',
     nickname: extraction.nickname.value ?? '',
     rawName: extraction.nickname.raw,
     berry: extraction.berry,
@@ -131,6 +135,7 @@ function emptyDetailForm(): DetailForm {
     species: '',
     form: '',
     speciesEdited: false,
+    suggestionPurpose: 'none',
     nickname: '',
     rawName: null,
     ignoreBerryType: false,
@@ -209,8 +214,7 @@ function speciesEvidence(form: DetailForm): SpeciesEvidence {
 function prefillSpecies(form: DetailForm): DetailForm {
   const [best, second] = suggestSpeciesForms(speciesEvidence(form))
   const nameOnly = best?.sameName && best.matches.length === 1
-  const tie = second && best.score === second.score && best.conflicts.length === second.conflicts.length &&
-    best.inventoryRank === second.inventoryRank
+  const tie = second && sameSpeciesRank(best, second)
   const uncertain = form.ingredientImages.some((image) => image?.candidates.length && !image.accepted)
   const first = best?.directMatch && !nameOnly && !(uncertain && (tie || best.conflicts.length)) ? best.entry : undefined
   return { ...form, species: first?.species ?? '', form: first?.form ?? '' }
@@ -911,6 +915,8 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
           <SpeciesSuggestions
             berry={detailForm.berry}
             evidence={evidence}
+            purpose={detailForm.suggestionPurpose}
+            onPurposeChange={(suggestionPurpose) => setDetailForm({ ...detailForm, suggestionPurpose })}
             species={detailForm.species}
             form={detailForm.form}
             autoFilled={!detailForm.speciesEdited && !detailForm.linkedId && !!detailForm.species}
