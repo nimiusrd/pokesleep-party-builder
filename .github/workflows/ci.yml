@@ -74,7 +74,7 @@ jobs:
           node-version: 22
       - name: Install Z3
         run: 'python3 -m pip install --only-binary=:all: -r verification/requirements.txt'
-      - name: Check berry type, specialty, inventory and ranking models
+      - name: Check OCR derivation models and reproduce counterexamples
         run: npm run verify:model
       - name: Compare species, forms and synthetic suggestion ranks
         if: ${{ !cancelled() }}

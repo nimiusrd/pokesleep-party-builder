@@ -3,10 +3,50 @@ from unittest.mock import patch
 
 import z3 as z
 
-from verification.model import check, inventory_checks
+from verification.completion import resolve_slot, slot_checks
+from verification.model import failures, inventory_checks
+from verification.proof import check
+from verification.robustness import limits
+from verification.scoring import food_checks, food_points
 
 
 class ModelTest(unittest.TestCase):
+    def test_limits_are_replayable_and_separate_from_proofs(self):
+        examples = list(limits())
+        self.assertEqual({c["property"] for c in examples}, {
+            "limit/always-retained", "limit/correct-implies-unique",
+            "limit/image-requires-unique-quantity", "limit/one-error-never-misleads",
+            "limit/weights-optimal-for-every-sample",
+        })
+        self.assertEqual(failures({"checks": [], "limits": examples}), [])
+        for example in examples:
+            solver = z.Solver()
+            solver.from_string(example["smt2"])
+            self.assertEqual(solver.check(), z.sat)
+        for status in ("proved", "incomplete", "inconsistent"):
+            self.assertTrue(failures({"checks": [], "limits": [{"status": status}]}))
+        self.assertTrue(failures({"checks": examples, "limits": []}))
+
+    def test_refutes_filling_first_row_when_two_counts_agree(self):
+        def unsafe(counts, name, count, custom, hold, image):
+            n, c = resolve_slot(counts, name, count, custom, hold, image)
+            return z.If(z.And(n == 0, counts[0] == count), 1, n), c
+
+        with patch("verification.completion.resolve_slot", unsafe):
+            case = next(c for c in slot_checks(2) if c["property"] == "slot/no-ambiguous-fill")
+        self.assertEqual(case["status"], "counterexample")
+        witness = case["counterexample"]
+        self.assertEqual(witness["q1"], witness["q2"])
+
+    def test_rejects_double_counting_an_image_and_quantity(self):
+        def duplicate(fixed, name, count, same, weak):
+            extra = z.If(z.And(fixed, count, z.Not(name), weak > 0), 1, 0)
+            return food_points(fixed, name, count, same, weak) + extra
+
+        with patch("verification.scoring.food_points", duplicate):
+            case = next(c for c in food_checks(2) if c["property"] == "score/slot-once")
+        self.assertEqual(case["status"], "counterexample")
+
     def test_missing_ribbon_eight_produces_replayable_counterexample(self):
         result = next(inventory_checks(omit_eight=True))
         self.assertEqual(result["status"], "counterexample")
