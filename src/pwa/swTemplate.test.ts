@@ -49,6 +49,7 @@ describe('service worker template', () => {
       URL,
       self: {
         location: { origin },
+        registration: { active: {} },
         addEventListener: (type: string, listener: (event: unknown) => void) => { handlers[type] = listener },
       },
       caches: { open: async (name: string) => {

@@ -110,8 +110,8 @@ try {
   if (builtIndex.includes('src="/assets/') || builtIndex.includes('href="/assets/')) {
     throw new Error('Built assets used a root-absolute path instead of the Pages base path')
   }
-  if (!builtIndex.includes('/pokesleep-party-builder/manifest.webmanifest')) {
-    throw new Error('Built index.html is missing the scoped manifest link')
+  if (!builtIndex.includes(".register('/pokesleep-party-builder/sw.js'") || builtIndex.includes('rel="manifest"')) {
+    throw new Error('Start the worker before advertising Android sharing')
   }
 
   const webManifest = JSON.parse(await expectOk('/manifest.webmanifest', '"scope": "./"'))
@@ -121,6 +121,9 @@ try {
   if (webManifest.start_url !== './' || webManifest.scope !== './') {
     throw new Error('Web app manifest start_url or scope is not relative to the project path')
   }
+  if (webManifest.share_target?.action !== './share-target' || webManifest.share_target.method !== 'POST') {
+    throw new Error('Android sharing must use the in-scope share target')
+  }
 
   const icon = await fetch(`${base}/icons/icon-192.png`)
   if (!icon.ok) {
@@ -128,6 +131,13 @@ try {
   }
 
   const precache = JSON.parse(await expectOk('/precache-manifest.json', 'pokesleep-shell-'))
+  for (const path of precache.shell) {
+    if (!path.startsWith('/pokesleep-party-builder/') || path.split('/').some((part) => part.startsWith('.'))) {
+      throw new Error(`Invalid Pages precache path: ${path}`)
+    }
+    const response = await fetch(origin + path, { method: 'HEAD', redirect: 'error' })
+    if (!response.ok) throw new Error(`Shell asset ${path} returned ${response.status}`)
+  }
   if (!precache.shell.includes('/pokesleep-party-builder/ocr/berry-features.json')) {
     throw new Error('Berry dictionary is missing from the versioned shell')
   }

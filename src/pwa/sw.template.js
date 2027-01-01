@@ -89,6 +89,15 @@ async function precacheShell() {
   )
 }
 
+// 初回はページからの通知で保存する。複数のタブからの要求はまとめ、失敗後も再試行できる。
+let preparingShell
+function prepareMissingShell() {
+  if (!preparingShell) {
+    preparingShell = precacheShell().finally(() => { preparingShell = undefined })
+  }
+  return preparingShell
+}
+
 async function matchInCache(cacheName, request) {
   const cache = await caches.open(cacheName)
   const direct = await cache.match(request, { ignoreSearch: true })
@@ -223,7 +232,8 @@ async function reclaimObsoleteCaches() {
 }
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(precacheShell())
+  // 初回は共有の受付を優先する。更新時は新しい画面一式が揃うまで旧版の受付を止めない。
+  if (self.registration.active) event.waitUntil(precacheShell())
 })
 
 self.addEventListener('activate', (event) => {
@@ -237,6 +247,17 @@ self.addEventListener('activate', (event) => {
 })
 
 self.addEventListener('message', (event) => {
+  if (event.data?.type === 'CHECK_SHARE_TARGET') {
+    event.ports[0]?.postMessage(new URL(`${scopePrefix()}share-target`, self.location.origin).href)
+    return
+  }
+  if (event.data?.type === 'PREPARE_SHELL') {
+    event.waitUntil(prepareMissingShell().then(
+      () => event.source?.postMessage({ type: 'SHELL_READY' }),
+      () => event.source?.postMessage({ type: 'SHELL_UNAVAILABLE' }),
+    ))
+    return
+  }
   if (event.data?.type === 'TAKE_SCREENSHOT' && event.ports[0]) {
     const url = event.source?.url && new URL(event.source.url)
     const share = url && isInsideScope(url) && relativePath(url) === 'roster/add'
@@ -265,7 +286,8 @@ self.addEventListener('fetch', (event) => {
   }
 
   const path = relativePath(url) ?? ''
-  if (request.method === 'POST' && path === 'share-target') {
+  // 共有は解析失敗時も必ず端末内で応答し、通常のナビゲーションへ渡さない。
+  if (request.method === 'POST' && (path === 'share-target' || path === 'share-target/')) {
     const share = receiveScreenshot(request)
     event.respondWith(share.then(({ target }) => Response.redirect(target.href, 303)))
     event.waitUntil(share.then(({ consumed }) => consumed))
@@ -283,13 +305,12 @@ self.addEventListener('fetch', (event) => {
           if (cached) {
             return cached
           }
-          const response = await fetch(request)
+          const response = await fetch(INDEX_URL)
           await putIfOk(SHELL_CACHE, INDEX_URL, response)
           return response
         } catch {
           try {
-            const response = await fetch(request)
-            return response
+            return await fetch(INDEX_URL)
           } catch {
             return new Response(OFFLINE_HTML, {
               headers: { 'Content-Type': 'text/html; charset=utf-8' },

@@ -137,6 +137,8 @@ describe('Import page', () => {
       const user = userEvent.setup()
       renderImport()
       await user.click(screen.getByText('Android の共有・iPhone の貼り付け方法'))
+      expect(screen.getByText(/共有の受け取りを確認しました/)).toBeVisible()
+      expect(screen.getByText(/405 エラーが出たら再共有せず/)).toBeVisible()
       const address = screen.getByText('chrome://webapks')
       expect(address).not.toBeVisible()
       await user.click(screen.getByText('共有先に表示されないときの更新方法'))
@@ -227,9 +229,11 @@ describe('Import page', () => {
       expect(await repository.listIndividuals()).toHaveLength(0)
     })
 
-    it('offers file selection when a share is no longer available', async () => {
-      render(<MemoryRouter initialEntries={['/roster/add#share=expired']}><App /></MemoryRouter>)
-      expect(await screen.findByRole('alert')).toHaveTextContent('共有画像を受け取れませんでした')
+    it.each(['expired', 'invalid'])('offers local file selection after an %s share', async (id) => {
+      render(<MemoryRouter initialEntries={[`/roster/add#share=${id}`]}><App /></MemoryRouter>)
+      const alert = await screen.findByRole('alert')
+      expect(alert).toHaveTextContent('スクショを選ぶ')
+      expect(alert).not.toHaveTextContent('共有してください')
       expect(screen.getByLabelText('PNG / JPEG を選ぶ')).toBeEnabled()
       expect(recognizeScreenshot).not.toHaveBeenCalled()
     })
