@@ -902,7 +902,13 @@ input::placeholder {
 @media (max-width: 680px) {
   .app-shell { padding: 6px 10px 20px; }
   .app-header { margin: 0 2px 6px; }
-  .app-header h1 { font-size: clamp(.98rem, 4.5vw, 1.15rem); gap: 6px; }
+  .app-header h1 {
+    flex: 1 1 10rem;
+    gap: 6px;
+    font-size: clamp(.875rem, 4.2vw, 1.15rem);
+    line-height: 1.25;
+    word-break: keep-all;
+  }
   .app-header h1 img { width: 28px; height: 28px; }
   .demo-notice { flex-direction: column; gap: 1px; font-size: .68rem; }
   .offline-status summary { gap: 3px; font-size: .73rem; }

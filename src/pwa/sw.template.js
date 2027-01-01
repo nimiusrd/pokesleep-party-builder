@@ -11,7 +11,7 @@ const OFFLINE_HTML = `<!doctype html>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>パーティビルダー</title>
+    <title>ポケスリパーティービルダー</title>
   </head>
   <body>
     <p>オフラインで開く準備がまだです。一度オンラインで開いてから、ホーム画面や再起動を試してください。</p>

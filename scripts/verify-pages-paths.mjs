@@ -49,7 +49,11 @@ const server = spawn(process.execPath, ['scripts/serve-pages.mjs'], {
 try {
   await waitForServer()
 
-  const indexHtml = await expectOk('/', 'パーティビルダー')
+  const appName = 'ポケスリパーティービルダー'
+  const indexHtml = await expectOk('/', `<title>${appName}</title>`)
+  if (!indexHtml.includes(`name="apple-mobile-web-app-title" content="${appName}"`)) {
+    throw new Error('Apple home screen title does not match the app name')
+  }
   if (!indexHtml.includes('/pokesleep-party-builder/')) {
     throw new Error('Built index.html is missing the GitHub Pages base path')
   }
@@ -111,6 +115,9 @@ try {
   }
 
   const webManifest = JSON.parse(await expectOk('/manifest.webmanifest', '"scope": "./"'))
+  if (webManifest.name !== appName || webManifest.short_name !== appName) {
+    throw new Error('Web app manifest names do not match the app title')
+  }
   if (webManifest.start_url !== './' || webManifest.scope !== './') {
     throw new Error('Web app manifest start_url or scope is not relative to the project path')
   }
@@ -150,6 +157,9 @@ try {
   }
 
   const serviceWorker = await expectOk('/sw.js', "const SCOPE_PATH = '/pokesleep-party-builder/'")
+  if (!serviceWorker.includes(`<title>${appName}</title>`)) {
+    throw new Error('Offline fallback title does not match the app name')
+  }
   if (!serviceWorker.includes('pokesleep-shell-') || serviceWorker.includes('ocr/models/') === false) {
     throw new Error('Service worker is missing cache names or OCR runtime handling')
   }
