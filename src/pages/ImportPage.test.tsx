@@ -224,6 +224,65 @@ describe('Import page', () => {
     expect(rememberIngredientFeatureMock).not.toHaveBeenCalled()
   })
 
+  it('estimates unread berries from the current form and skills without using the estimate to rank species', async () => {
+    const user = userEvent.setup()
+    const detail = wooperExtraction()
+    detail.level = { raw: '9', value: 9, status: 'ok', score: 1 }
+    detail.subskills[0] = { raw: 'きのみの数S', value: 'きのみの数S', status: 'ok', score: 1 }
+    recognizeScreenshot.mockResolvedValue(detailResult(detail))
+    renderImport()
+    await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), new File(['test'], 'detail.png', { type: 'image/png' }))
+    const count = await screen.findByLabelText('きのみの表示個数')
+    expect(count).toHaveValue('1')
+    expect(screen.getByText(/きのみを1個と推定/)).toBeVisible()
+    expect(screen.queryByText(/得意ときのみ個数が一致/)).not.toBeInTheDocument()
+    await user.clear(screen.getByLabelText('種族'))
+    expect(count).toHaveValue('')
+    expect(screen.getByText(/種族か得意を選んでください/)).toBeVisible()
+    await user.type(screen.getByLabelText('種族'), 'ピカチュウ{Enter}')
+    expect(count).toHaveValue('2')
+    await user.type(screen.getByLabelText('Lv'), '10{Enter}')
+    expect(count).toHaveValue('3')
+    await user.type(screen.getByLabelText('フォルム'), 'ホリデー{Enter}')
+    expect(count).toHaveValue('2')
+    await user.clear(screen.getByLabelText('Lv.10'))
+    expect(count).toHaveValue('')
+    expect(screen.getByText(/Lvとサブスキルを確認してください/)).toBeVisible()
+    await user.type(screen.getByLabelText('Lv.10'), 'おてつだいボーナス{Enter}')
+    expect(count).toHaveValue('1')
+    await user.type(screen.getByLabelText('得意'), 'オール{Enter}')
+    expect(count).toHaveValue('2')
+    await user.type(count, '3{Enter}')
+    await user.type(screen.getByLabelText('得意'), 'スキル{Enter}')
+    expect(count).toHaveValue('3')
+    expect(screen.queryByText('推定 ×')).not.toBeInTheDocument()
+    await user.clear(count)
+    await user.type(screen.getByLabelText('得意'), '食材{Enter}')
+    expect(count).toHaveValue('')
+    expect(screen.queryByText(/きのみを.*個と推定/)).not.toBeInTheDocument()
+  })
+
+  it('keeps an observed berry count and only estimates an untrusted reading on a new import', async () => {
+    const user = userEvent.setup()
+    const detail = wooperExtraction()
+    detail.level = { raw: '8', value: 8, status: 'ok', score: 1 }
+    detail.berryCount = { raw: '×2', value: 2, status: 'ok', score: 1 }
+    recognizeScreenshot.mockResolvedValueOnce(detailResult(detail)).mockResolvedValueOnce(detailResult({
+      ...detail, berryCount: { raw: '×2', value: 2, status: 'needs-review', score: 0.4 },
+    }))
+    renderImport()
+    const upload = () => user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'),
+      new File(['test'], 'detail.png', { type: 'image/png' }))
+    await upload()
+    await user.type(await screen.findByLabelText('得意'), '食材{Enter}')
+    expect(screen.getByLabelText('きのみの表示個数')).toHaveValue('2')
+    expect(screen.queryByText('推定 ×')).not.toBeInTheDocument()
+    await upload()
+    expect(await screen.findByLabelText('きのみの表示個数')).toHaveValue('1')
+    expect(screen.getByText('推定 ×')).toBeVisible()
+    expect(screen.getByText(/きのみの個数の読取原文.*×2/)).toBeInTheDocument()
+  })
+
   it('ranks forms from a berry, and honors manual overrides, release and explicit holds', async () => {
     const user = userEvent.setup()
     const detail = wooperExtraction()

@@ -6,6 +6,7 @@ import { normalizeOcrText } from './normalize.ts'
 import type { ImageSize, OcrBox } from './types.ts'
 
 const unlock = /^Lv[.]?(10|25|50|70|80)$/i
+export const subskillCorrection = { allowExtraChar: true, ignoreCase: true }
 
 // 解放Lvに明記された状態だけを採用。ロックの文字が読めないことは解放の根拠にしない。
 export function readSubskillLocks(boxes: OcrBox[]) {
@@ -39,7 +40,7 @@ export function subskillBoxes(boxes: OcrBox[], main: OcrBox | null, status?: Ocr
   })
   const candidates = parts.filter(({ text }) => {
     if (/メインスキル|サブスキル|詳細ステータス/.test(text)) return false
-    const value = correctAgainstDictionary(text, SUBSKILLS, { allowExtraChar: true }).value
+    const value = correctAgainstDictionary(text, SUBSKILLS, subskillCorrection).value
     if (SUBSKILLS.some((entry) => entry === value)) return true
     // 辞書外の読み取りは近い表記だけ原文のまま要確認にする。
     const raw = normalizeOcrText(text)

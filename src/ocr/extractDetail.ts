@@ -1,5 +1,5 @@
 import { NATURES, SPECIES, SUBSKILLS } from './dictionaries.ts'
-import { correctAgainstDictionary } from './correct.ts'
+import { correctAgainstDictionary, type CorrectionOptions } from './correct.ts'
 import { correctMainSkill, isIdentifiedMainSkill, parseMewSkill } from './mainSkill.ts'
 import {
   numberField,
@@ -13,7 +13,7 @@ import { parseIngredientCount, parseLevel, parseSkillLevel, parseSp } from './nu
 import { looksLikeIconOnly, normalizeOcrText } from './normalize.ts'
 import { detailAnchors, readHeader, readInventory, readMainSkill } from './detailText.ts'
 import { findBerryRow, findIngredientQuantityBoxes } from './ingredientLayout.ts'
-import { assignSubskillBoxesToSlots, readSubskillLocks, subskillBoxes } from './subskillLayout.ts'
+import { assignSubskillBoxesToSlots, readSubskillLocks, subskillBoxes, subskillCorrection } from './subskillLayout.ts'
 import type { DetailExtraction, ExtractedNumber, ExtractedText, ImageSize, IngredientDraft, OcrBox } from './types.ts'
 
 export { findIngredientQuantityBoxes, assignQuantityBoxesToSlots } from './ingredientLayout.ts'
@@ -22,7 +22,7 @@ export { assignSubskillBoxesToSlots } from './subskillLayout.ts'
 function correctedText(
   box: OcrBox | null,
   dictionary: readonly string[],
-  options: { ignoreDakuten?: boolean; allowExtraChar?: boolean },
+  options: CorrectionOptions,
 ): ExtractedText {
   if (!box) {
     return unreadText()
@@ -151,6 +151,6 @@ export function extractDetail(input: OcrBox[], size: ImageSize): DetailExtractio
     mainSkill: correctedMainSkill(skill),
     mainSkillLevel: numeric(skillLevel, parseSkillLevel),
     ingredients: quantities.map(extractIngredient) as DetailExtraction['ingredients'],
-    subskills: slots.map((box) => correctedText(box, SUBSKILLS, { allowExtraChar: true })) as DetailExtraction['subskills'],
+    subskills: slots.map((box) => correctedText(box, SUBSKILLS, subskillCorrection)) as DetailExtraction['subskills'],
   }
 }
