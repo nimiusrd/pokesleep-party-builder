@@ -34,7 +34,13 @@ export async function buildIngredientDictionary() {
       throw new Error('ingredient-features.json contains a blank key or empty feature')
     }
   }
+  for (const name of Object.keys(source.samples ?? {})) {
+    if (!Object.hasOwn(source.ingredients, name)) {
+      throw new Error('ingredient-features.json contains a sample without an ingredient')
+    }
+  }
   return {
+    ...(source.samples && { samples: source.samples }),
     version: source.schemaVersion,
     feature: 'bg-diff-direction-hist-125',
     background: descriptor.backgroundRgb,

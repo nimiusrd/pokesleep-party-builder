@@ -94,8 +94,6 @@ function extractIngredient(quantityBox: OcrBox | null): IngredientDraft {
     return {
       name: unreadText(),
       count: unreadNumber(),
-      candidate: null,
-      candidateScore: null,
     }
   }
 
@@ -108,8 +106,6 @@ function extractIngredient(quantityBox: OcrBox | null): IngredientDraft {
       count == null ? 'needs-review' : reviewIfLowScore(quantityBox.score, 'ok'),
       quantityBox.score,
     ),
-    candidate: null,
-    candidateScore: null,
   }
 }
 

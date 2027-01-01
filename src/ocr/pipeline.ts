@@ -6,19 +6,18 @@ import { berryDictionaryUrl } from './assets.ts'
 import { berryAboveCard, berryByLabel, extractBerryFeature, matchBerryFeature, parseBerryDictionary, type BerryMatch } from './berryIcon.ts'
 import { readSubskillLocks } from './subskillLayout.ts'
 import {
-  cropIngredientPixels,
-  extractIngredientFeature,
+  readIngredientFeature,
   planIngredientCrops,
 } from './ingredientIcon.ts'
 import { replaceBandBoxes } from './geometry.ts'
 import { cropCanvas, discardCanvas, discardLoadedImage, loadImageFile, type LoadedImage } from './imageIo.ts'
 import { recognizeImage } from './engine.ts'
-import type { DetailExtraction, IngredientFeatureVector } from './types.ts'
+import type { DetailExtraction, IngredientFeature } from './types.ts'
 
 export type RecognitionOutput = {
   detail: DetailExtraction
   dictionaryError: string | null
-  features: Array<IngredientFeatureVector | null>
+  features: Array<IngredientFeature | null>
   backend: string
   elapsedMs: number
   width: number
@@ -77,12 +76,9 @@ export async function recognizeScreenshot(
     const berryFeature = region && extractBerryFeature(pixels, region, quantity)
     detail.berryCount = readBerryCount(quantity)
     detail.subskillLocks = readSubskillLocks(detailBoxes)
-    const features = planIngredientCrops(ocr.size, quantities, detailBoxes).map((crop) => {
-      const region = crop && cropIngredientPixels(pixels, crop)
-      if (!region) return null
-      const vector = extractIngredientFeature(region)
-      return vector.some(Boolean) ? vector : null
-    })
+    const level = detail.level.status === 'ok' ? detail.level.value : null
+    const crops = planIngredientCrops(ocr.size, quantities, allBoxes, level)
+    const features = crops.map((crop) => crop && readIngredientFeature(pixels, crop))
     const [{ matches, error }, berry] = await Promise.all([
       suggestIngredients(features, { allowLocalFeatures: options.allowLocalFeatures }),
       suggestBerry(berryFeature, !!region, options.signal),
@@ -90,12 +86,12 @@ export async function recognizeScreenshot(
     detail.berry = berry
     options.signal?.throwIfAborted()
     detail.ingredients.forEach((slot, i) => {
+      slot.state = crops[i]?.state ?? 'unknown'
       const match = matches[i]
       if (match) {
-        slot.candidate = match.name
-        slot.candidateScore = match.score
-        slot.alternatives = match.alternatives
-        slot.name = { ...slot.name, score: match.score, status: 'needs-review' }
+        slot.image = match
+        const first = match.candidates[0]
+        if (first) slot.name = { ...slot.name, score: first.score, status: 'needs-review' }
       }
     })
     return {

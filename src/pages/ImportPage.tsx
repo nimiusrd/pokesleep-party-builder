@@ -14,6 +14,7 @@ import { SearchSelect } from '../components/SearchSelect.tsx'
 import { SpeciesSuggestions } from '../components/SpeciesSuggestions.tsx'
 import { INGREDIENTS, NATURES, SUBSKILLS } from '../ocr/dictionaries.ts'
 import { selectedSpecies, suggestSpeciesForms, type SpeciesEvidence } from '../ocr/suggestSpecies.ts'
+import { reviewIngredient } from '../ocr/ingredientReview.ts'
 import { suggestIngredients } from '../ocr/ingredientDictionary.ts'
 import { rememberIngredientFeature } from '../ocr/featureStore.ts'
 import { recognizeScreenshot, type RecognitionOutput } from '../ocr/pipeline.ts'
@@ -21,7 +22,7 @@ import { matchMainSkillAgainstMaster } from '../ocr/matchMainSkill.ts'
 import { reviewIfLowScore } from '../ocr/fields.ts'
 import { estimateBerryCount, inferSpecialty } from '../ocr/specialty.ts'
 import { inventoryAfterSkills, RIBBON_BONUSES, type InventoryObservation } from '../ocr/inventory.ts'
-import type { DetailExtraction, FieldStatus } from '../ocr/types.ts'
+import type { DetailExtraction, FieldStatus, IngredientRanking, IngredientState } from '../ocr/types.ts'
 import { useStorage } from '../storage/StorageContext.tsx'
 
 type ProcessState = 'idle' | 'running' | 'review' | 'error'
@@ -37,9 +38,10 @@ type DetailForm = IndividualInput & {
   // null は未読、空文字は手動での解除。推定個数は観測値に戻さない。
   berryCount: string | null
   rawBerryCount?: string | null
-  trustedFirstCount: boolean
+  trustedCounts: boolean[]
   subskillLocks?: DetailExtraction['subskillLocks']
-  ingredientCandidates: string[][]
+  ingredientImages: (IngredientRanking | null)[]
+  ingredientStates: (IngredientState | undefined)[]
   ingredientSources: Array<'unconfirmed' | 'manual' | 'master' | 'linked'>
   rawName: string | null
   acceptedSkillFor?: string
@@ -50,8 +52,10 @@ type DetailForm = IndividualInput & {
   notes: string[]
 }
 
-function rankedNames(first: string | null, alternatives: string[] = []): string[] {
-  return first ? [first, ...alternatives].filter((name) => INGREDIENTS.some((item) => item === name)) : []
+function knownImage(image?: IngredientRanking | null): IngredientRanking | null {
+  if (!image) return null
+  const candidates = image.candidates.filter(({ name }) => INGREDIENTS.some((item) => item === name))
+  return { ...image, candidates, accepted: image.accepted && candidates[0] === image.candidates[0] }
 }
 
 function detailFormFromExtraction(extraction: DetailExtraction): DetailForm {
@@ -93,7 +97,7 @@ function detailFormFromExtraction(extraction: DetailExtraction): DetailForm {
     ignoreBerryType: false,
     rawBerryCount: extraction.berryCount?.raw,
     berryCount: extraction.berryCount?.status === 'ok' ? extraction.berryCount.value?.toString() ?? null : null,
-    trustedFirstCount: counts[0] != null && extraction.ingredients[0].count.status === 'ok',
+    trustedCounts: extraction.ingredients.map((slot) => slot.count.status === 'ok'),
     subskillLocks: extraction.subskillLocks,
     ingredientSources: ['unconfirmed', 'unconfirmed', 'unconfirmed'],
     level: extraction.level.value == null ? '' : String(extraction.level.value),
@@ -106,7 +110,8 @@ function detailFormFromExtraction(extraction: DetailExtraction): DetailForm {
     nature: knownValue('性格', extraction.nature.value, NATURES) ?? '',
     ingredientNames: [null, null, null],
     ingredientCounts: [counts[0], counts[1], counts[2]],
-    ingredientCandidates: extraction.ingredients.map((slot) => rankedNames(slot.candidate, slot.alternatives)),
+    ingredientImages: extraction.ingredients.map((slot) => knownImage(slot.image)),
+    ingredientStates: extraction.ingredients.map((slot) => slot.state),
     mainSkillLevel: extraction.mainSkillLevel.value == null ? '' : String(extraction.mainSkillLevel.value),
     ocrMainSkillRaw: extraction.mainSkill.raw,
     ocrMainSkillValue: knownValue('メインスキル', extraction.mainSkill.value, [...MAIN_SKILL_OPTIONS, ...MEW_OPTIONS]),
@@ -127,7 +132,7 @@ function emptyDetailForm(): DetailForm {
     rawName: null,
     ignoreBerryType: false,
     berryCount: null,
-    trustedFirstCount: false,
+    trustedCounts: [false, false, false],
     ingredientSources: ['unconfirmed', 'unconfirmed', 'unconfirmed'],
     level: '',
     observedInventory: '',
@@ -138,7 +143,8 @@ function emptyDetailForm(): DetailForm {
     nature: '',
     ingredientNames: [null, null, null],
     ingredientCounts: [null, null, null],
-    ingredientCandidates: [[], [], []],
+    ingredientImages: [null, null, null],
+    ingredientStates: [],
     mainSkillLevel: '',
     ocrMainSkillRaw: null,
     ocrMainSkillValue: null,
@@ -176,7 +182,7 @@ function speciesEvidence(form: DetailForm): SpeciesEvidence {
   const inferred = inferSpecialty({
     ...observedSkills(form), locks: form.subskillLocks,
     displayed: observedCount(form.berryCount),
-    first: form.trustedFirstCount ? observedCount(form.ingredientCounts[0]) : null,
+    first: form.trustedCounts[0] ? observedCount(form.ingredientCounts[0]) : null,
   })
   return {
     inventory: inventoryEvidence(form),
@@ -189,16 +195,20 @@ function speciesEvidence(form: DetailForm): SpeciesEvidence {
     inferredSpecialty: form.specialty === undefined ? inferred : undefined,
     ingredients: form.ingredientCounts.map((count, i) => ({
       // 選択中の種族で絞り込む前の画像候補を使い、推定結果を根拠に戻さない。
-      name: form.ingredientSources[i] === 'manual' ? form.ingredientNames[i] : form.ingredientCandidates[i]?.[0] ?? null,
-      count: i === 0 ? inferred.food : count && /^[1-9]\d?$/.test(count.trim()) ? Number(count) : null,
+      name: form.ingredientSources[i] === 'manual' ? form.ingredientNames[i] : null,
+      image: form.ingredientSources[i] === 'manual' ? undefined : form.ingredientImages[i] ?? undefined,
+      count: i === 0 ? inferred.food : form.trustedCounts[i] && count && /^[1-9]\d?$/.test(count.trim()) ? Number(count) : null,
     })),
   }
 }
 
 function prefillSpecies(form: DetailForm): DetailForm {
-  const best = suggestSpeciesForms(speciesEvidence(form))[0]
-  // きのみの推定しか一致しない場合は候補表示にとどめ、選択を待つ。
-  const first = best?.directMatch ? best.entry : undefined
+  const [best, second] = suggestSpeciesForms(speciesEvidence(form))
+  const nameOnly = best?.sameName && best.matches.length === 1
+  const tie = second && best.score === second.score && best.conflicts.length === second.conflicts.length &&
+    best.inventoryRank === second.inventoryRank
+  const uncertain = form.ingredientImages.some((image) => image?.candidates.length && !image.accepted)
+  const first = best?.directMatch && !nameOnly && !(uncertain && (tie || best.conflicts.length)) ? best.entry : undefined
   return { ...form, species: first?.species ?? '', form: first?.form ?? '' }
 }
 
@@ -406,7 +416,7 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
   const [saved, setSaved] = useState<Individual | null>(null)
   const [individuals, setIndividuals] = useState<Individual[]>([])
   const [detailForm, setDetailForm] = useState<DetailForm | null>(null)
-  const [features, setFeatures] = useState<Array<number[] | null>>([])
+  const [features, setFeatures] = useState<RecognitionOutput['features']>([])
   const [dictionaryError, setDictionaryError] = useState<string | null>(null)
   const [retrying, setRetrying] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -526,14 +536,14 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
       const { matches, error } = await suggestIngredients(features, { retry: true, allowLocalFeatures })
       if (generation !== generationRef.current || !detailBaselineRef.current) return
       setDictionaryError(error)
-      const ingredientCandidates = matches.map((match) => rankedNames(match?.name ?? null, match?.alternatives))
-      const baseline = prefillSpecies({ ...detailBaselineRef.current, ingredientCandidates })
+      const ingredientImages = matches.map(knownImage)
+      const baseline = prefillSpecies({ ...detailBaselineRef.current, ingredientImages })
       detailBaselineRef.current = baseline
       const linked = lastLinkedRef.current
       setDetailForm((current) => current && refreshSuggestion({
         ...current,
         ...speciesFields(current, baseline, linked),
-        ingredientCandidates,
+        ingredientImages,
       }))
     } finally {
       if (generation === generationRef.current) setRetrying(false)
@@ -641,8 +651,14 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
 
   // 読み取りを絞り込めたときだけ固有名を含む表記に戻す。未読なら既存値と種族の設定を使う。
   const matchedSkill = readSkill && skillMatch?.reason === 'narrowed' ? skillMatch.candidates[0] : readSkill
+  const evidence = detailForm && speciesEvidence(detailForm)
+  const reviews = detailForm?.ingredientImages.map((image, index) => image && evidence &&
+    reviewIngredient(image, index, evidence, selected || undefined, detailForm.speciesEdited || !!linked))
   const traits = detailForm && resolveSpeciesTraits({
     ...detailForm,
+    ingredientCandidates: reviews?.map((review) => review?.automatic ?? []),
+    holdIngredients: detailForm.ingredientImages.map((image, i) => !!image ||
+      (detailForm.ingredientStates[i] != null && detailForm.ingredientStates[i] !== 'unlocked')),
     mainSkill: editedSkill ?? matchedSkill ?? undefined,
   }, linked)
   const suggestedSkill = skillMatch?.reason === 'changeable' ? null : selected?.mainSkill
@@ -717,10 +733,15 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
         {traits.ingredientSlots.map((ingredient, index) => {
           const { name, count, imageCandidate: candidate, matching, filledPair } = ingredient
           const source = detailForm.ingredientSources[index]
+          const image = detailForm.ingredientImages[index]
+          const candidates = reviews?.[index]?.candidates ?? []
+          const proposed = candidates[0]?.name
+          const state = image?.state ?? detailForm.ingredientStates[index]
           const slot = selected?.slots[index]
           const options = slot?.known ?? []
           let hint = candidate || matching.length ? '候補あり・未採用' : '候補なし・要確認'
           if (source === 'unconfirmed' && candidate) hint = `画像候補「${candidate}」を自動入力・要確認`
+          else if (source === 'unconfirmed' && proposed) hint = `画像候補「${proposed}」・要確認`
           else if (filledPair) hint = `唯一の候補「${name} ×${count}」を自動入力・要確認`
           else if (source === 'unconfirmed' && name) hint = `個数から「${name}」を自動入力・要確認`
           else if (source === 'linked') hint = '既存個体から入力・要確認'
@@ -729,13 +750,16 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
             <>
               <strong>食材{index + 1}</strong>
               <span className="hint">
+                {state === 'locked' && '未解放　'}
+                {state === 'unknown' && '解放状態不明　'}
+                {image?.clipped && '見切れ　'}
                 {hint}
-                {candidate && source !== 'unconfirmed' && `　画像候補「${candidate}」`}
+                {proposed && source !== 'unconfirmed' && `　画像候補「${proposed}」`}
                 {options.length > 0 && !matching.length && <strong className="status-error"> 個数が不一致</strong>}
               </span>
             </>
           )
-          if (!options.length && (!candidate || candidate === name)) {
+          if (!options.length && !candidates.length) {
             return <div className="review-row" key={index}>{status}</div>
           }
           return (
@@ -744,10 +768,22 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
                 {status}
                 <span>候補<Icon name="down" size={16} /></span>
               </summary>
-              {candidate && candidate !== name && (
-                <button type="button" className="secondary-button" onClick={() => setIngredient(index, candidate, 'manual')}>
-                  候補「{candidate}」を使う
-                </button>
+              {image && candidates.length > 0 && (
+                <>
+                  <p className="hint">
+                    画像の可視率 {Math.round(image.visibleRatio * 100)}%
+                    {image.margin != null && `　画像の上位2件の差 ${image.margin.toFixed(4)}`}
+                    {image.candidates[0]?.name !== proposed && '　種族と個数で並べ替え'}
+                  </p>
+                  {candidates.map((item) => (
+                    <button type="button" className="secondary-button" key={item.name}
+                      aria-label={`候補「${item.name}」を使う`}
+                      disabled={item.name === name && source === 'manual'}
+                      onClick={() => setIngredient(index, item.name, 'manual')}>
+                      {item.name}（類似度 {item.score.toFixed(4)}）
+                    </button>
+                  ))}
+                </>
               )}
               {options.length > 0 && (
                 <p className="hint">
@@ -756,7 +792,7 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
                   {!matching.length && '（入力した個数と不一致）'}
                 </p>
               )}
-              {matching.map((option) => option.name !== name && option.name !== candidate && (
+              {matching.map((option) => option.name !== name && !candidates.some((item) => item.name === option.name) && (
                 <button
                   type="button"
                   className="secondary-button"
@@ -940,7 +976,7 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
             onIngredientCount={(index, value) => {
               const next = [...detailForm.ingredientCounts] as DetailForm['ingredientCounts']
               next[index] = value
-              editEvidence({ ingredientCounts: next, trustedFirstCount: index === 0 || detailForm.trustedFirstCount })
+              editEvidence({ ingredientCounts: next, trustedCounts: detailForm.trustedCounts.map((v, i) => i === index || v) })
             }}
             onSubskill={(index, value) => {
               const next = [...detailForm.subskills]

@@ -1,11 +1,16 @@
 import type {
   ImageSize,
+  IngredientCandidate,
+  IngredientFeature,
   IngredientFeatureDictionary,
+  IngredientRanking,
+  IngredientSample,
   IngredientFeatureVector,
+  IngredientState,
   OcrBox,
   PixelBuffer,
 } from './types.ts'
-import { boxCenter } from './geometry.ts'
+import { boxCenter, sameRow, unionBoxes } from './geometry.ts'
 import { ingredientGrid } from './ingredientLayout.ts'
 import { normalizeOcrText } from './normalize.ts'
 
@@ -18,7 +23,10 @@ export type IngredientCrop = {
   y: number
   size: number
   slotIndex: number
-  headerLimit?: number
+  headerLimit: number
+  state: IngredientState
+  locks: OcrBox[]
+  quantity: OcrBox | null
 }
 
 function l2Normalize(values: number[]): number[] {
@@ -27,22 +35,6 @@ function l2Normalize(values: number[]): number[] {
     return values.map(() => 0)
   }
   return values.map((value) => value / norm)
-}
-
-function cosineSimilarity(left: number[], right: number[]): number {
-  const length = Math.min(left.length, right.length)
-  let dot = 0
-  let leftNorm = 0
-  let rightNorm = 0
-  for (let index = 0; index < length; index += 1) {
-    dot += left[index] * right[index]
-    leftNorm += left[index] * left[index]
-    rightNorm += right[index] * right[index]
-  }
-  if (leftNorm === 0 || rightNorm === 0) {
-    return 0
-  }
-  return dot / Math.sqrt(leftNorm * rightNorm)
 }
 
 function binIndex(component: number): number | null {
@@ -63,6 +55,7 @@ export function extractIngredientFeature(
   for (let y = 0; y < height; y += 1) {
     for (let x = 0; x < width; x += 1) {
       const offset = (y * width + x) * 4
+      if (!data[offset + 3]) continue
       const vr = background[0] - data[offset]
       const vg = background[1] - data[offset + 1]
       const vb = background[2] - data[offset + 2]
@@ -92,124 +85,185 @@ export function restoreFeature(vector: number[]): IngredientFeatureVector {
   return l2Normalize(vector.map((value) => value / 255))
 }
 
+function lockLabels(boxes: OcrBox[]) {
+  return boxes.flatMap((box) => {
+    const text = normalizeOcrText(box.text)
+    if (/^(?:ロック|未解放|🔒|(?:🔒)?Lv[.]?(?:30|60))$/i.test(text)) return [box]
+    if (!/^(?:🔒)?Lv[.]?$/i.test(text)) return []
+    const number = boxes.find((other) => /^(30|60)$/.test(normalizeOcrText(other.text)) &&
+      sameRow(box, other) && other.x > box.x && other.x - box.x - box.width < box.height)
+    return number ? [unionBoxes([box, number])!] : []
+  })
+}
+
 export function planIngredientCrops(
   size: ImageSize,
   quantityBoxes: Array<OcrBox | null>,
   boxes: OcrBox[] = [],
+  level: number | null = null,
 ): Array<IngredientCrop | null> {
   const grid = ingredientGrid(size, quantityBoxes)
   if (!grid) return [null, null, null]
   const { pitch, labelY, iconX } = grid
   const cropSize = Math.round(pitch * 0.625)
+  const labels = lockLabels(boxes)
   const header = boxes.filter((box) => /^(SP|Lv[.]?\d+)/i.test(normalizeOcrText(box.text)) &&
     box.x < iconX - pitch && box.y < labelY)
   const headerLimit = Math.ceil(Math.max(0, ...header.map((box) => box.y + box.height + pitch * 0.15)))
-  return [0, 1, 2].map((slotIndex) => {
+  return [1, 30, 60].map((unlock, slotIndex) => {
     const centerX = iconX + slotIndex * pitch
     const centerY = labelY - 0.405 * pitch
     const x = Math.round(centerX - cropSize / 2)
     const y = Math.round(centerY - cropSize / 2)
-    const locked = boxes.some((box) =>
-      /^(?:Lv[.]?(?:30|60)|ロック|未解放|🔒)$/i.test(normalizeOcrText(box.text)) &&
-      Math.abs(boxCenter(box).x - centerX) < pitch / 2 &&
-      Math.abs(boxCenter(box).y - centerY) < pitch / 2)
-    if (locked || x < 0 || x + cropSize > size.width || y < 0 || y + cropSize > size.height) return null
-    if (slotIndex === 0 && y + cropSize - headerLimit < cropSize / 6) return null
-    return { x, y, size: cropSize, slotIndex, headerLimit }
+    if (cropSize < 8 || x < 0 || x + cropSize > size.width || y + cropSize > size.height) return null
+    const limit = slotIndex === 0 ? headerLimit : 0
+    if (y + cropSize - limit < cropSize / 6) return null
+
+    const locks = slotIndex === 0 ? [] : labels.filter((box) => {
+      const digits = normalizeOcrText(box.text).match(/(30|60)$/)
+      return (!digits || Number(digits[1]) === unlock) &&
+        Math.abs(boxCenter(box).x - centerX) < pitch / 2 &&
+        Math.abs(boxCenter(box).y - centerY) < pitch / 2
+    })
+    // ラベルがないことは解放の証拠にならない。撮影時のLvと矛盾する場合も保留する。
+    let state: IngredientState = slotIndex === 0 ? 'unlocked' : 'unknown'
+    if (level != null && Number.isInteger(level) && level >= 1 && level <= 100) {
+      state = level < unlock ? 'locked' : 'unlocked'
+    }
+    if (locks.length) {
+      state = locks.some((box) => box.score >= 0.7) && state !== 'unlocked' ? 'locked' : 'unknown'
+    }
+    const quantity = quantityBoxes[slotIndex]
+    return { x, y, size: cropSize, slotIndex, headerLimit: limit, state, locks, quantity }
   })
 }
 
-export function cropIngredientPixels(
-  image: PixelBuffer,
-  crop: IngredientCrop,
-): PixelBuffer | null {
-  const headerLimit = crop.headerLimit ?? 0
-  const startX = Math.max(0, crop.x)
-  const startY = Math.max(0, crop.y)
-  const endX = Math.min(image.width, crop.x + crop.size)
-  const endY = Math.min(image.height, crop.y + crop.size)
-  const width = endX - startX
-  const height = endY - startY
-
-  if (width < 8 || height < 8) {
-    return null
-  }
-
-  if (crop.slotIndex === 0) {
-    const visibleTop = Math.max(startY, headerLimit)
-    const visibleHeight = endY - visibleTop
-    if (visibleHeight < crop.size * (4 / 24)) {
-      return null
+// 名前カード下端の赤い横線。文字が画面外に出ていても境界が残っていれば使う。
+function cardBottom({ data, width, height }: PixelBuffer, crop: IngredientCrop) {
+  const start = Math.floor(width * 0.07), end = Math.floor(width * 0.39)
+  let limit = crop.headerLimit
+  for (let y = Math.max(0, crop.y, limit); y < Math.min(height, crop.y + crop.size); y++) {
+    let red = 0
+    for (let x = start; x < end; x++) {
+      const i = (y * width + x) * 4
+      if (data[i] > 188 && data[i + 1] < 180 && data[i + 2] < 165) red++
     }
+    if (red > (end - start) * 0.78) limit = y + 1
   }
+  return limit
+}
 
-  const data = new Uint8ClampedArray(width * height * 4)
-  for (let y = 0; y < height; y += 1) {
-    for (let x = 0; x < width; x += 1) {
-      const sourceX = startX + x
-      const sourceY = startY + y
-      const dest = (y * width + x) * 4
-      const localX = sourceX - crop.x
-      const localY = sourceY - crop.y
-      const maskedQuantity = localX > crop.size * 0.68 && localY > crop.size * 0.89
-      const maskedHeader = crop.slotIndex === 0 && sourceY < headerLimit
-      if (maskedQuantity || maskedHeader) {
-        data[dest] = DEFAULT_BACKGROUND[0]
-        data[dest + 1] = DEFAULT_BACKGROUND[1]
-        data[dest + 2] = DEFAULT_BACKGROUND[2]
-        data[dest + 3] = 255
-        continue
-      }
-      const source = (sourceY * image.width + sourceX) * 4
+function inside(box: OcrBox, x: number, y: number) {
+  return x >= box.x && x < box.x + box.width && y >= box.y && y < box.y + box.height
+}
+
+export function cropIngredientPixels(image: PixelBuffer, crop: IngredientCrop) {
+  const { x, y, size, locks, quantity } = crop
+  if (size < 8 || x < 0 || x + size > image.width || y + size > image.height) return null
+  const headerLimit = crop.slotIndex === 0 ? cardBottom(image, crop) : 0
+  const data = new Uint8ClampedArray(size * size * 4)
+  let visible = 0
+  for (let row = 0; row < size; row++) {
+    for (let col = 0; col < size; col++) {
+      const left = x + col, top = y + row
+      const dest = (row * size + col) * 4
+      // 個数バッジの角と実際に重なる文字・鍵の枠だけを除く。上端全体を切り落とさない。
+      if (top < headerLimit || (col > size * 0.68 && row > size * 0.89) ||
+          (quantity && inside(quantity, left, top))) continue
+      const source = (top * image.width + left) * 4
+      if (!image.data[source + 3]) continue
+      // OCRが鍵とLvを1枠で囲むことがある。薄い絵に重なる濃い文字と鍵だけを除く。
+      if (locks.some((box) => inside(box, left, top)) &&
+          Math.min(image.data[source], image.data[source + 1], image.data[source + 2]) < 128) continue
       data[dest] = image.data[source]
       data[dest + 1] = image.data[source + 1]
       data[dest + 2] = image.data[source + 2]
-      data[dest + 3] = image.data[source + 3] ?? 255
+      data[dest + 3] = 255
+      visible++
     }
   }
+  if (visible < size * size / 6) return null
+  return { width: size, height: size, data, clipped: y < headerLimit, visibleRatio: visible / (size * size) }
+}
 
-  return { width, height, data }
+export function readIngredientFeature(image: PixelBuffer, crop: IngredientCrop): IngredientFeature | null {
+  const pixels = cropIngredientPixels(image, crop)
+  if (!pixels) return null
+  const { width, height, data, visibleRatio } = pixels
+  // 一様な背景や圧縮ノイズだけでは、正規化後に高い類似度になることがある。
+  let foreground = 0
+  const bands = Array.from({ length: 4 }, (_, i) => {
+    const start = Math.floor(i * height / 4)
+    const rows = Math.floor((i + 1) * height / 4) - start
+    const band = data.subarray(start * width * 4, (start + rows) * width * 4)
+    let visible = 0, colored = 0
+    for (let j = 0; j < band.length; j += 4) {
+      if (!band[j + 3]) continue
+      visible++
+      if (Math.max(band[j], band[j + 1], band[j + 2]) - Math.min(band[j], band[j + 1], band[j + 2]) >= 32) colored++
+    }
+    foreground += colored
+    if (visible < rows * width / 2 || colored < rows * width / 50) return null
+    const vector = extractIngredientFeature({ width, height: rows, data: band })
+    return vector.some(Boolean) ? vector : null
+  })
+  if (foreground < width * height / 50) return null
+  const vector = extractIngredientFeature(pixels)
+  if (!vector.some(Boolean)) return null
+  return { vector, bands, state: crop.state, clipped: pixels.clipped, visibleRatio }
+}
+
+// 端末に残る浮動小数と配信用の量子化ベクトルを同じ尺度で比較する。
+function cosineSimilarity(left: number[], right: number[]) {
+  let dot = 0, leftNorm = 0, rightNorm = 0
+  for (let i = 0; i < left.length; i++) {
+    dot += left[i] * right[i]
+    leftNorm += left[i] ** 2
+    rightNorm += right[i] ** 2
+  }
+  if (!leftNorm || !rightNorm) return 0
+  return Math.min(1, dot / Math.sqrt(leftNorm * rightNorm))
+}
+
+function sampleSimilarity(query: IngredientFeature, sample: IngredientSample) {
+  if (query.state !== sample.state) return 0
+  if (!query.clipped && !sample.clipped) return cosineSimilarity(query.vector, sample.vector)
+  // 見切れた見本を通常枠の自動入力に使わない。
+  if (!query.clipped) return 0
+  const scores = query.bands.flatMap((band, i) => {
+    const other = sample.bands[i]
+    return band && other ? [cosineSimilarity(band, other)] : []
+  })
+  return scores.length ? scores.reduce((sum, score) => sum + score, 0) / scores.length : 0
+}
+
+export function rankIngredientFeature(
+  query: IngredientFeature,
+  dictionary: IngredientFeatureDictionary,
+): IngredientCandidate[] {
+  const best = new Map<string, number>()
+  function compare(name: string, score: number) {
+    if (score > (best.get(name) ?? 0)) best.set(name, score)
+  }
+  for (const [name, samples] of Object.entries(dictionary.samples ?? {})) {
+    for (const sample of samples) compare(name, sampleSimilarity(query, sample))
+  }
+  // 旧辞書から帯や表示状態は復元できない。見えている画素の全体特徴だけで比較する。
+  for (const [name, vectors] of Object.entries(dictionary.ingredients)) {
+    for (const vector of vectors) compare(name, cosineSimilarity(query.vector, vector))
+  }
+  return [...best].map(([name, score]) => ({ name, score })).sort((a, b) => b.score - a.score).slice(0, 3)
 }
 
 export function matchIngredientFeature(
-  feature: IngredientFeatureVector,
+  feature: IngredientFeature,
   dictionary: IngredientFeatureDictionary,
-): { name: string; score: number; alternatives?: string[] } | null {
-  const restoredQuery = l2Normalize(feature)
-  const threshold = dictionary.threshold || INGREDIENT_MATCH_THRESHOLD
-  const matches: Array<{ name: string; score: number }> = []
-
-  for (const [name, vectors] of Object.entries(dictionary.ingredients)) {
-    let bestScore = -1
-    for (const raw of vectors) {
-      const candidate = raw.length === INGREDIENT_FEATURE_SIZE && raw.some((value) => value > 1)
-        ? restoreFeature(raw)
-        : l2Normalize(raw)
-      bestScore = Math.max(bestScore, cosineSimilarity(restoredQuery, candidate))
-    }
-    if (bestScore >= threshold) matches.push({ name, score: bestScore })
-  }
-
-  // 同点は辞書順を維持し、すがたや枠で絞り込めるよう次点以降も残す。
-  const [first, ...rest] = matches.sort((a, b) => b.score - a.score)
-  return first ? { ...first, alternatives: rest.map((match) => match.name) } : null
-}
-
-export function mergeIngredientDictionaries(
-  shipped: IngredientFeatureDictionary,
-  local: Record<string, IngredientFeatureVector[]>,
-): IngredientFeatureDictionary {
-  // 同点の場合は端末で確認した見本を優先する。
-  const ingredients: Record<string, IngredientFeatureVector[]> = Object.create(null)
-  for (const [name, vectors] of Object.entries(local)) {
-    if (!Array.isArray(vectors)) continue
-    const confirmed = vectors.filter((vector) =>
-      Array.isArray(vector) && vector.length === INGREDIENT_FEATURE_SIZE && vector.every(Number.isFinite),
-    )
-    if (confirmed.length) ingredients[name] = confirmed.slice(-2)
-  }
-  for (const [name, vectors] of Object.entries(shipped.ingredients)) {
-    ingredients[name] = [...(ingredients[name] ?? []), ...vectors]
-  }
-  return { ...shipped, ingredients }
+): IngredientRanking {
+  const { state, clipped, visibleRatio } = feature
+  const candidates = rankIngredientFeature(feature, dictionary)
+  const [first, second] = candidates
+  const margin = second ? first.score - second.score : null
+  const accepted = state === 'unlocked' && !clipped && !!first &&
+    first.score >= dictionary.threshold && (margin === null || margin > 1e-12)
+  return { candidates, margin, visibleRatio, clipped, state, accepted }
 }

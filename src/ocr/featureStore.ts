@@ -1,4 +1,4 @@
-import type { IngredientFeatureVector } from './types.ts'
+import type { IngredientFeatureVector, IngredientSample } from './types.ts'
 
 const DB_NAME = 'pokesleep-party-builder-ocr'
 const STORE = 'ingredientFeatures'
@@ -7,6 +7,7 @@ const DB_VERSION = 1
 type FeatureRecord = {
   name: string
   vectors: IngredientFeatureVector[]
+  samples?: IngredientSample[]
 }
 
 function openFeatureDatabase(): Promise<IDBDatabase> {
@@ -23,7 +24,7 @@ function openFeatureDatabase(): Promise<IDBDatabase> {
   })
 }
 
-export async function loadLocalIngredientFeatures(): Promise<Record<string, IngredientFeatureVector[]>> {
+export async function loadLocalIngredientFeatures(): Promise<Record<string, FeatureRecord>> {
   const db = await openFeatureDatabase()
   try {
     const records = await new Promise<FeatureRecord[]>((resolve, reject) => {
@@ -31,7 +32,7 @@ export async function loadLocalIngredientFeatures(): Promise<Record<string, Ingr
       request.onsuccess = () => resolve(request.result as FeatureRecord[])
       request.onerror = () => reject(request.error ?? new Error('食材候補を読めませんでした。'))
     })
-    return Object.fromEntries(records.map((record) => [record.name, record.vectors.slice(0, 2)]))
+    return Object.fromEntries(records.map((record) => [record.name, record]))
   } finally {
     db.close()
   }
@@ -39,7 +40,7 @@ export async function loadLocalIngredientFeatures(): Promise<Record<string, Ingr
 
 export async function rememberIngredientFeature(
   name: string,
-  vector: IngredientFeatureVector,
+  feature: IngredientFeatureVector | IngredientSample,
 ): Promise<void> {
   const trimmed = name.trim()
   if (trimmed === '') {
@@ -53,9 +54,20 @@ export async function rememberIngredientFeature(
       const store = transaction.objectStore(STORE)
       const request = store.get(trimmed)
       request.onsuccess = () => {
-        const current = (request.result as FeatureRecord | undefined)?.vectors ?? []
-        const next = [...current, vector].slice(-2)
-        store.put({ name: trimmed, vectors: next } satisfies FeatureRecord)
+        const record: FeatureRecord = request.result ?? { name: trimmed, vectors: [] }
+        if (Array.isArray(feature)) {
+          record.vectors = [...record.vectors, feature].slice(-2)
+        } else {
+          // 通常・未解放・不明それぞれで直近2件。旧見本や別の表示状態を追い出さない。
+          const { state, clipped, vector, bands } = feature
+          const samples = record.samples ?? []
+          record.samples = [
+            ...samples.filter((sample) => sample.state !== state),
+            ...samples.filter((sample) => sample.state === state).slice(-1),
+            { state, clipped, vector, bands },
+          ]
+        }
+        store.put(record)
       }
       request.onerror = () => reject(request.error ?? new Error('食材候補を保存できませんでした。'))
       transaction.oncomplete = () => resolve()
