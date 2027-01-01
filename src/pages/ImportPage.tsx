@@ -751,8 +751,9 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
   )
   const rating = training && rankEvaluated(training.input, settings)
   const comparing = hash === '#training-compare' && training && !!training.targets?.target
+  const isScanReview = !!meta && !saved
   const card = individual && training && rating && (
-    <IndividualRating individual={individual} preview={rating} saved={!!saved} compact={!saved && !!meta}>
+    <IndividualRating individual={individual} preview={rating} saved={!!saved} compact={isScanReview}>
       {training.targets && (
         <TrainingPreview targets={training.targets} unconfirmed={!individual.species}
           onSelect={detailForm ? (previewTargetId) => setDetailForm({ ...detailForm, previewTargetId }) : undefined} />
@@ -997,6 +998,7 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
           onPaste={() => void receiveScreenshot(readClipboardScreenshot())}
         />
       </div>
+      {isScanReview && card}
       <p className={meta ? 'visually-hidden' : 'hint'} id="import-description">個体詳細のスクリーンショット（PNG / JPEG）を1枚ずつ端末内で読み取ります。画像は処理後に破棄します。</p>
       {!meta && <ScreenshotGuide />}
       {sourceError && <p role="alert" className="status status-error">{sourceError}</p>}
@@ -1091,7 +1093,7 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
               editEvidence({ subskills: next, trustedSubskills })
             }}
           />
-          {card}
+          {!isScanReview && card}
           <div className="review-save">
             <label>
               保存方法

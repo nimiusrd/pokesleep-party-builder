@@ -126,9 +126,11 @@ describe('unconfirmed species rank preview', () => {
   it('keeps missing inputs pending, without inventing a level, ingredients or a path-dependent skill', () => {
     const { input } = evaluateTrainingPreview({ ...draft, level: null }, settings, ['0147', '0148'])
     const { results } = rankEvaluated(input, settings)
-    expect(results.practical.missing).toContain('現在Lv')
-    expect(results.complete.missing).toContain('食材1枠の名前')
-    expect(results.complete.missing).not.toContain('現在Lv')
+    expect(input.currentLevel).toBeNull()
+    for (const result of Object.values(results)) {
+      expect(result.missing).toContain('食材1枠の名前')
+      expect(result.missing).not.toContain('現在Lv')
+    }
     const graph = structuredClone(catalog)
     graph.pokemonById.get('0149')!.mainSkill = null
     const missing = evaluateTrainingPreview({ ...draft, mainSkill: 'ゆびをふる' }, settings, ['0147', '0148'], undefined, graph)

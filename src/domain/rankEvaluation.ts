@@ -201,7 +201,6 @@ function scoreMode(
   fixed: ReturnType<typeof fixedPoints> | null,
   missing: string[],
 ): RankResult {
-  if (mode === 'practical' && currentLevel == null) missing = [...missing, '現在Lv']
   if (!role || !fixed || missing.length) {
     return {
       rank: 'pending', provisionalRank: 'pending', score: null, missing,
@@ -214,7 +213,8 @@ function scoreMode(
   let score = (fixed.composition?.score ?? 0) + fixed.nature
   let chance = fixed.chance
   const slots = skills.map(({ unlockLevel, name }) => {
-    const deferred = mode === 'practical' && currentLevel != null && currentLevel < unlockLevel
+    // 現在Lvが空欄なら、実用の採点に限ってLv.70・80枠を未解放とみなす。
+    const deferred = mode === 'practical' && (currentLevel == null || currentLevel < unlockLevel)
       ? DEFERRED_SLOTS[unlockLevel] : undefined
     const weight = deferred?.weight ?? FULL_WEIGHT
     const row = SUBSKILL_POINTS.find((item) => item.name === name)
@@ -319,6 +319,14 @@ export function formatResult(result: RankResult): string {
   if (result.score == null) return RANK_VALUE_LABELS.pending
   const provisional = result.provisionalRank === result.rank ? '' : `仮${result.provisionalRank} → `
   return `${formatPoints(result.score)}・${provisional}${result.rank}`
+}
+
+export function formatRankGap(ranked: RankedIndividual): string | null {
+  const otherMode = ranked.mode === 'complete' ? 'practical' : 'complete'
+  const otherRank = ranked.results[otherMode].rank
+  if (ranked.rank === 'pending' || otherRank === 'pending') return null
+  const gap = Math.abs(compareRanks(ranked.rank, otherRank))
+  return gap >= 2 ? `${RANK_MODE_LABELS[otherMode]} ${otherRank}（${gap}段階差）` : null
 }
 
 export function rankRoster(

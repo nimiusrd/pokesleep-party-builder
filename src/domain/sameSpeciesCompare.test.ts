@@ -369,8 +369,9 @@ describe('same species comparison', () => {
     const result = compareSameSpecies(
       lv2,
       [lv100, lv2, missing, lv20, lv10],
-      trained({ rankRole: 'ingredient', targetIngredient: 'ワカクサ大豆' }),
+      trained({ rankMode: 'practical', rankRole: 'ingredient', targetIngredient: 'ワカクサ大豆' }),
     )
+    expect(result.aligned.find((entry) => entry.identity.individualId === missing.id)?.place).toBe(1)
     const sorted = sortCompared(
       [...result.aligned, ...result.pending, ...result.unaligned],
       'recordedLevel',

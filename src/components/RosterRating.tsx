@@ -1,12 +1,12 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { formatAssumedState, formatEvaluatedIngredients, formatEvaluatedSubskills } from '../domain/evaluation.ts'
 import { displayName } from '../domain/individual.ts'
-import type { RankedIndividual } from '../domain/rankEvaluation.ts'
+import { formatRankGap, type RankedIndividual } from '../domain/rankEvaluation.ts'
 import { formatPoints } from '../domain/rankTable.ts'
 import type { Individual } from '../domain/types.ts'
 import { useEvaluation } from '../evaluation/EvaluationContext.tsx'
 import { Icon } from './Icon.tsx'
-import { RankBadge } from './IndividualRating.tsx'
+import { RankBadges } from './IndividualRating.tsx'
 import { RankDetail } from './RankDetail.tsx'
 
 type Props = {
@@ -22,6 +22,11 @@ export function RosterRating({ individual, ranked, focused }: Props) {
   const detailsId = useId()
   const name = displayName(individual)
   const { evaluated, missing, needsEvolutionChoice } = ranked
+  const gapLabel = formatRankGap(ranked)
+  const description = [
+    ranked.modeLabel, ranked.rankLabel, ranked.score == null ? null : formatPoints(ranked.score),
+    gapLabel, ranked.roleLabel, ranked.assumedState,
+  ].filter(Boolean).join(' ')
 
   useEffect(() => {
     if (focused) {
@@ -40,12 +45,12 @@ export function RosterRating({ individual, ranked, focused }: Props) {
           type="button"
           title="評価の詳細"
           aria-label={`${name}の評価の詳細`}
-          aria-description={`${ranked.rankLabel} ${ranked.score == null ? '' : formatPoints(ranked.score)} ${ranked.roleLabel} ${ranked.assumedState}`}
+          aria-description={description}
           aria-expanded={expanded}
           aria-controls={detailsId}
           onClick={() => setExpanded(!expanded)}
         >
-          <RankBadge ranked={ranked} />
+          <RankBadges ranked={ranked} gapLabel={gapLabel} />
           <strong>{ranked.roleLabel}</strong>
           <span className="status">{formatAssumedState(evaluated, 'compact')}</span>
           <Icon name="down" size={17} />

@@ -74,8 +74,10 @@ export function EvaluationSettingsPanel({ comparing = false }: { comparing?: boo
         ))}
       </div>
       <p>
-        最終進化先の得意で評価します。実用は現在Lvで未解放のLv.70枠を80%、Lv.80枠を30%で計算します。
-        ほかの枠と、完成の全5枠は満額です。おてつだいボーナスは本人分の1点に同じ係数を掛け、1回だけ加算します。
+        最終進化先の得意で評価します。完成は常に全5枠が満額です。
+        実用は現在Lvが未入力またはLv.1〜69なら、Lv.70枠を80%、Lv.80枠を30%で計算します。
+        Lv.70で第4枠、Lv.80で第5枠も満額になります。ほかの3枠は常に満額です。
+        おてつだいボーナスは本人分の1点に同じ係数を掛け、1回だけ加算します。
       </p>
       <div className="choice-set" role="radiogroup" aria-label="得意が「オール」の場合の役割">
         <p className="choice-legend">得意が「オール」の場合の役割</p>

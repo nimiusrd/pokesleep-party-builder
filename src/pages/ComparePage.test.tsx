@@ -81,7 +81,7 @@ describe('Compare page', () => {
 
     expect(await screen.findByRole('heading', { name: '同種比較' })).toBeInTheDocument()
     expect(await screen.findByRole('heading', { name: '個体詳細' })).toBeInTheDocument()
-    expect(screen.getByRole('radio', { name: '実用' })).toBeChecked()
+    expect(screen.getByRole('radio', { name: '完成' })).toBeChecked()
     expect(await screen.findByText('共通の進化先: ウェーニバル')).toBeInTheDocument()
     expect(screen.getByLabelText('比較中の個体')).toHaveTextContent('いち')
     expect(screen.getByLabelText('比較中の個体')).toHaveTextContent('ろく')
@@ -192,8 +192,8 @@ describe('Compare page', () => {
     expect(screen.getAllByText(/1位/).length).toBeGreaterThan(0)
 
     expect(screen.queryByLabelText('目標Lv')).not.toBeInTheDocument()
-    await user.click(screen.getByRole('radio', { name: '完成' }))
-    expect(compareRank).toHaveTextContent('完成のランク')
+    await user.click(screen.getByRole('radio', { name: '実用' }))
+    expect(compareRank).toHaveTextContent('実用のランク')
     expect(compareRank).toHaveTextContent('ウェーニバル / 現在Lv16')
   })
 
@@ -369,6 +369,41 @@ describe('v3 comparison screen', () => {
     expect(await repository.getIndividual(next.id)).toEqual(next)
   })
 
+  it('shows the other capped rank on the matching comparison card as the mode and selection change', async () => {
+    const user = userEvent.setup()
+    const repository = createIndexedDbRepository()
+    const draft = {
+      ...createEmptyDraft(), species: 'ピカチュウ', nature: 'ゆうかん',
+      subskills: [
+        { unlockLevel: 10, name: 'おてつだいボーナス' },
+        { unlockLevel: 25, name: 'おてつだいスピードM' },
+        { unlockLevel: 50, name: 'おてつだいスピードS' },
+        { unlockLevel: 70, name: 'きのみの数S' },
+        { unlockLevel: 80, name: '最大所持数アップL' },
+      ],
+    }
+    const first = await repository.createIndividual({ ...draft, nickname: 'ひかり', level: null })
+    await repository.createIndividual({ ...draft, nickname: 'こむぎ', level: 70 })
+    await repository.createIndividual({ ...draft, nickname: 'すず', nature: null })
+    render(
+      <MemoryRouter initialEntries={[`/compare?from=${first.id}`]}>
+        <App repository={repository} />
+      </MemoryRouter>,
+    )
+
+    const rating = await screen.findByRole('region', { name: /^ひかり .*の役割ランク$/ })
+    expect(within(rating).getByText('実用 S（2段階差）')).toBeVisible()
+    expect(screen.getByRole('region', { name: /^こむぎ .*の比較$/ })).not.toHaveTextContent('段階差')
+    expect(screen.getByRole('region', { name: /^すず .*の比較$/ })).not.toHaveTextContent('段階差')
+
+    await user.click(screen.getByRole('radio', { name: '実用' }))
+    await user.click(screen.getByLabelText('差がある項目だけ見る'))
+    expect(screen.getByRole('heading', { name: /^2位 \/ ひかり/ })).toBeVisible()
+    expect(within(rating).getByText('完成 SSS（2段階差）')).toBeVisible()
+    await user.click(screen.getByRole('checkbox', { name: /^ひかり / }))
+    expect(screen.queryByText(/段階差/)).not.toBeInTheDocument()
+  })
+
   it('shows both results, switches the ranking mode and applies an ingredient override to all candidates', async () => {
     const user = userEvent.setup()
     const repository = createIndexedDbRepository()
@@ -399,10 +434,13 @@ describe('v3 comparison screen', () => {
     )
 
     expect(await screen.findByText('共通の目的食材: ピュアなオイル（食材特化から仮選択）')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /^1位 \/ チーム/ })).toBeInTheDocument()
+    await user.click(screen.getByRole('radio', { name: '実用' }))
     expect(screen.getByRole('heading', { name: /^1位 \/ 食材特化/ })).toBeInTheDocument()
     const team = screen.getByRole('region', { name: /^チーム .*の役割ランク/ })
     expect(team).toHaveTextContent('実用5.6点・B')
     expect(team).toHaveTextContent('完成7点・A')
+    expect(team).not.toHaveTextContent('段階差')
     await user.click(within(team).getByText('評価の前提と点数の内訳'))
     expect(within(team).getByText('食材構成 ABC（+0点）')).toBeVisible()
     expect(team).toHaveTextContent('ピュアなオイル（一致）')

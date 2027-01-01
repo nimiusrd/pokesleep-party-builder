@@ -54,7 +54,9 @@ describe('Roster evaluation', () => {
       subskills: SUBSKILL_UNLOCK_LEVELS.map((unlockLevel, i) => ({ unlockLevel, name: skills[i] })),
     })
     renderEvaluate(repository)
-    await user.click(await screen.findByRole('button', { name: 'エルフーンの評価の詳細' }))
+    await user.click(await screen.findByRole('button', { name: '評価設定' }))
+    await user.click(screen.getByRole('radio', { name: '実用' }))
+    await user.click(screen.getByRole('button', { name: 'エルフーンの評価の詳細' }))
     await user.click(screen.getByText('まっしろミント'))
     const table = await screen.findByRole('table', { name: 'Lv.51〜69の評価比較' })
     expect(table).toHaveTextContent('未使用S 8.8点')
@@ -141,12 +143,12 @@ describe('Roster evaluation', () => {
     expect(period).toHaveTextContent('ミントのみS 7点-3点S 8点-3点')
     expect(period).toHaveTextContent('たねのみSS 11点+1点SS 12点+1点')
     expect(period).toHaveTextContent('併用S 8点-2点S 9点-2点')
-    expect(period).toHaveTextContent('たねのみが実用で最高評価')
-    expect(screen.getByText(/推奨.*Lv.70/)).toBeVisible()
-    await user.click(screen.getByRole('button', { name: '評価設定' }))
-    await user.click(screen.getByRole('radio', { name: '完成' }))
     expect(period).toHaveTextContent('たねのみが完成で最高評価')
     expect(screen.getByText(/推奨.*Lv.50〜69/)).toBeVisible()
+    await user.click(screen.getByRole('button', { name: '評価設定' }))
+    await user.click(screen.getByRole('radio', { name: '実用' }))
+    expect(period).toHaveTextContent('たねのみが実用で最高評価')
+    expect(screen.getByText(/推奨.*Lv.70/)).toBeVisible()
     expect(screen.getByText(/現在Lv.15.*使用不可/)).toBeVisible()
     expect(screen.queryByRole('combobox', { name: '狙う強化' })).not.toBeInTheDocument()
   })
@@ -190,12 +192,12 @@ describe('Roster evaluation', () => {
     renderEvaluate(repository)
     await user.click(await screen.findByRole('button', { name: '評価設定' }))
     await user.click(screen.getByRole('button', { name: 'くわの評価の詳細' }))
-    expect(screen.getByRole('radio', { name: '実用' })).toBeChecked()
+    expect(screen.getByRole('radio', { name: '完成' })).toBeChecked()
     expect(screen.queryByLabelText('目標Lv')).not.toBeInTheDocument()
     expect(screen.queryByText('おてつだいボーナス重視')).not.toBeInTheDocument()
     expect(screen.getByText('ウェーニバル / 現在Lv18', { selector: '.status' })).toBeVisible()
     expect(screen.getByText(/タイプ: かくとう/)).toBeVisible()
-    await user.click(screen.getByRole('radio', { name: '完成' }))
+    await user.click(screen.getByRole('radio', { name: '実用' }))
     await user.click(screen.getByRole('button', { name: '仮の編成' }))
     const target = screen.getByLabelText('目標Lv')
     expect(target).toHaveValue('77')
@@ -205,8 +207,46 @@ describe('Roster evaluation', () => {
     await user.click(screen.getByRole('radio', { name: '現在' }))
     expect(screen.getByText('ウェーニバル / 現在Lv18', { selector: '.status' })).toBeVisible()
     const stored = JSON.parse(localStorage.getItem(EVALUATION_SETTINGS_KEY) ?? '{}')
-    expect(stored).toMatchObject({ rankMode: 'complete', partyMode: 'current', partyTargetLevel: 30 })
+    expect(stored).toMatchObject({ rankMode: 'practical', partyMode: 'current', partyTargetLevel: 30 })
     expect(stored).not.toHaveProperty('rankEmphasis')
+  })
+
+  it('shows large capped rank gaps on collapsed roster rows and swaps the badge with the selected mode', async () => {
+    const user = userEvent.setup()
+    const repository = createIndexedDbRepository()
+    for (const [nickname, level, berryLevel] of [
+      ['ひかり', null, 70],
+      ['こむぎ', 75, 80],
+      ['すず', 70, 70],
+    ] as const) {
+      await repository.createIndividual({
+        ...createEmptyDraft(), species: 'ピカチュウ', nickname, level, nature: 'ゆうかん',
+        subskills: [
+          { unlockLevel: 10, name: 'おてつだいボーナス' },
+          { unlockLevel: 25, name: 'おてつだいスピードM' },
+          { unlockLevel: 50, name: 'おてつだいスピードS' },
+          { unlockLevel: 70, name: berryLevel === 70 ? 'きのみの数S' : '最大所持数アップL' },
+          { unlockLevel: 80, name: berryLevel === 80 ? 'きのみの数S' : '最大所持数アップL' },
+        ],
+      })
+    }
+    renderEvaluate(repository)
+    const first = await screen.findByRole('button', { name: 'ひかりの評価の詳細' })
+    const second = screen.getByRole('button', { name: 'こむぎの評価の詳細' })
+    const same = screen.getByRole('button', { name: 'すずの評価の詳細' })
+    expect(first).toHaveAttribute('aria-expanded', 'false')
+    expect(within(first).getByText('SSS 12点')).toBeVisible()
+    expect(within(first).getByText('実用 S（2段階差）')).toBeVisible()
+    expect(first.getAttribute('aria-description')).toContain('実用 S（2段階差）')
+    expect(within(second).getByText('実用 A（3段階差）')).toBeVisible()
+    expect(same).not.toHaveTextContent('段階差')
+
+    await user.click(screen.getByRole('button', { name: '評価設定' }))
+    await user.click(screen.getByRole('radio', { name: '実用' }))
+    expect(within(first).getByText('S 11点')).toBeVisible()
+    expect(within(first).getByText('完成 SSS（2段階差）')).toBeVisible()
+    expect(within(second).getByText('完成 SSS（3段階差）')).toBeVisible()
+    expect(same).not.toHaveTextContent('段階差')
   })
 
   it('shows both results, pending reasons, and the selected mode breakdown', async () => {
@@ -249,10 +289,12 @@ describe('Roster evaluation', () => {
 
     expect(await screen.findByText('ライチュウ / 現在Lv12', { selector: '.status' })).toBeInTheDocument()
     const rating = screen.getByRole('region', { name: 'きのみの評価' })
-    expect(within(rating).getByText('SS 10.7点')).toBeVisible()
+    expect(within(rating).getByText('SSS 12点')).toBeVisible()
+    expect(rating).not.toHaveTextContent('段階差')
     expect(within(rating).getByText('きのみ役')).toBeVisible()
     const pending = screen.getByRole('region', { name: 'ほけつの評価' })
     expect(within(pending).getByText('判定保留')).toBeVisible()
+    expect(pending).not.toHaveTextContent('段階差')
     expect(within(pending).getByText(/不足項目.*性格/)).toBeVisible()
     expect(screen.queryByRole('region', { name: 'きのみの役割ランク' })).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'きのみの評価の詳細' }))
@@ -268,11 +310,11 @@ describe('Roster evaluation', () => {
     expect(detail).toHaveTextContent('実用10.7点・SS')
     expect(detail).toHaveTextContent('完成12点・SSS')
     await user.click(within(detail).getByText('評価の前提と点数の内訳'))
+    expect(detail).toHaveTextContent('Lv70 おてつだいスピードM 3点 × 100% ＝ 3点')
+    await user.click(screen.getByRole('radio', { name: '実用' }))
+    expect(within(rating).getByText('SS 10.7点')).toBeVisible()
     expect(detail).toHaveTextContent('Lv70 おてつだいスピードM 3点 × 80% ＝ 2.4点')
     expect(detail).toHaveTextContent('Lv80 おてつだいボーナス 1点 × 30% ＝ 0.3点')
-    await user.click(screen.getByRole('radio', { name: '完成' }))
-    expect(within(rating).getByText('SSS 12点')).toBeVisible()
-    expect(detail).toHaveTextContent('Lv70 おてつだいスピードM 3点 × 100% ＝ 3点')
   })
 
   it('recalculates a restored roster and keeps the backup intact across a settings migration and reload', async () => {
@@ -296,7 +338,7 @@ describe('Roster evaluation', () => {
       evolutionByIndividualId: { [member.id]: '0134' }, targetIngredient: 'とくせんリンゴ',
     }))
     const view = renderEvaluate(repository)
-    expect(await screen.findByText('SS 10.6点')).toBeVisible()
+    expect(await screen.findByText('SSS 13点')).toBeVisible()
     await user.click(screen.getByRole('button', { name: '仮の編成' }))
     await user.click(screen.getByRole('button', { name: '仮の1枠に追加' }))
     await user.click(screen.getByRole('button', { name: 'イーブイを仮の1枠に入れる' }))
@@ -304,12 +346,12 @@ describe('Roster evaluation', () => {
     expect(summary).toHaveTextContent('解放済みおてつだいボーナス: 0')
     await user.click(screen.getByRole('radio', { name: '育成後' }))
     expect(summary).toHaveTextContent('解放済みおてつだいボーナス: 1')
-    expect(screen.getByText('SS 10.6点')).toBeVisible()
+    expect(screen.getByText('SSS 13点')).toBeVisible()
     await user.click(screen.getByRole('button', { name: '評価設定' }))
-    await user.click(screen.getByRole('radio', { name: '完成' }))
+    await user.click(screen.getByRole('radio', { name: '実用' }))
     view.unmount()
     renderEvaluate(repository)
-    expect(await screen.findByText('SSS 13点')).toBeVisible()
+    expect(await screen.findByText('SS 10.6点')).toBeVisible()
     expect(screen.getByText('シャワーズ / 現在Lv16', { selector: '.status' })).toBeVisible()
     expect(await repository.listIndividuals()).toEqual(backup.individuals)
     expect(await repository.listParties()).toEqual(backup.parties)

@@ -283,8 +283,8 @@ describe('trained evaluation', () => {
       setItem: (key: string, value: string) => memory.set(key, value),
     }
     const migrated = loadEvaluationSettings(storage)
-    expect(migrated).toEqual(trained({ ...choices, partyMode: 'current', partyTargetLevel: 77, rankMode: 'practical' }))
-    const updated = { ...migrated, rankMode: 'complete' as const }
+    expect(migrated).toEqual(trained({ ...choices, partyMode: 'current', partyTargetLevel: 77, rankMode: 'complete' }))
+    const updated = { ...migrated, rankMode: 'practical' as const }
     saveEvaluationSettings(updated, storage)
     expect(JSON.parse(memory.get(EVALUATION_SETTINGS_KEY)!)).toEqual(updated)
     expect(loadEvaluationSettings(storage)).toEqual(updated)

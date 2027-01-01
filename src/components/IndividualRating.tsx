@@ -1,16 +1,30 @@
 import type { ReactNode } from 'react'
 import { formatAssumedState } from '../domain/evaluation.ts'
-import { rankIndividual, type RankedIndividual } from '../domain/rankEvaluation.ts'
+import { formatRankGap, rankIndividual, type RankedIndividual } from '../domain/rankEvaluation.ts'
 import { formatPoints } from '../domain/rankTable.ts'
 import type { Individual } from '../domain/types.ts'
 import { useEvaluation } from '../evaluation/EvaluationContext.tsx'
 import { Icon } from './Icon.tsx'
 import { RankDetail } from './RankDetail.tsx'
 
-export function RankBadge({ ranked }: { ranked: RankedIndividual }) {
-  return (
+type RankBadgesProps = {
+  ranked: RankedIndividual
+  showMode?: boolean
+  gapLabel: string | null
+}
+
+export function RankBadges({ ranked, showMode = false, gapLabel }: RankBadgesProps) {
+  const score = (
     <span className={ranked.rank === 'pending' ? 'rating-pending' : 'rating-score'} data-rank={ranked.rank}>
+      {showMode && `${ranked.modeLabel} `}
       {ranked.score == null ? ranked.rankLabel : `${ranked.rank} ${formatPoints(ranked.score)}`}
+    </span>
+  )
+  if (!gapLabel) return score
+  return (
+    <span className="rating-ranks">
+      {score}
+      <span className="rating-gap">{gapLabel}</span>
     </span>
   )
 }
@@ -28,6 +42,7 @@ export function IndividualRating({ individual, saved = false, compact = false, p
   const ranked = preview ?? rankIndividual(individual, settings)
   const pending = ranked.rank === 'pending'
   const heading = saved ? '保存した個体の評価' : '保存前の評価'
+  const badges = <RankBadges ranked={ranked} showMode gapLabel={formatRankGap(ranked)} />
   const missing = pending && <p className="rating-missing">不足項目　{ranked.missing.join('、')}</p>
 
   if (compact) {
@@ -35,9 +50,11 @@ export function IndividualRating({ individual, saved = false, compact = false, p
       <section className="individual-rating compact-rating" aria-label={heading} aria-live="polite">
         <details>
           <summary>
-            <strong><Icon name="evaluate" size={18} />{heading}</strong>
-            <RankBadge ranked={ranked} />
-            <span>{formatAssumedState(ranked.evaluated, 'compact')} ・ {ranked.roleLabel} ・ {ranked.modeLabel}</span>
+            <span className="scan-summary">
+              <strong><Icon name="evaluate" size={18} />{heading}</strong>
+              {badges}
+              <span className="rating-context">{formatAssumedState(ranked.evaluated, 'compact')} ・ {ranked.roleLabel}</span>
+            </span>
             <Icon name="down" size={18} />
           </summary>
           <RankDetail ranked={ranked} heading="役割別の評価" />
@@ -52,12 +69,11 @@ export function IndividualRating({ individual, saved = false, compact = false, p
     <section className="individual-rating" aria-label={heading}>
       <div aria-live="polite" aria-atomic="true">
         <div className="rating-heading">
-          <Icon name="evaluate" size={18} />
-          <strong>{heading}</strong>
-          <RankBadge ranked={ranked} />
+          <strong><Icon name="evaluate" size={18} />{heading}</strong>
+          {badges}
         </div>
         <p>{ranked.assumedState}</p>
-        <p>{ranked.roleLabel} ・ {ranked.modeLabel}</p>
+        <p>{ranked.roleLabel}</p>
         {missing}
       </div>
       {children}
