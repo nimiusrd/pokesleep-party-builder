@@ -43,6 +43,18 @@ function stripLabelPunctuation(value: string): string {
   return value.replace(/^[.．。:：、,\s]+/, '').replace(/[.．。:：、,\s]+$/, '')
 }
 
+function readNickname(box: OcrBox | null): ExtractedText {
+  if (!box) return unreadText()
+  const { text, score } = box
+  const name = text.trim()
+  // ニックネームの「又」は残し、置換後の全文が種族名に一致した場合だけ補正する。
+  const candidate = name.replace('又', 'ヌ')
+  if (candidate !== name && SPECIES.includes(candidate)) {
+    return textField(text, candidate, reviewIfLowScore(score, 'corrected'), score)
+  }
+  return textField(text, name, looksLikeIconOnly(text) ? 'needs-review' : reviewIfLowScore(score, 'ok'), score)
+}
+
 function readNature(boxes: OcrBox[]): ExtractedText {
   const ordered = sortReadingOrder(boxes)
   const prefix = /^(性格|せいかく)/
@@ -130,9 +142,7 @@ export function extractDetail(input: OcrBox[], size: ImageSize, pixels?: PixelBu
   const slots = assignSubskillBoxesToSlots(candidates, size, labels, anchors.status)
   const quantities = findIngredientQuantityBoxes(boxes, size)
   const natureBoxes = anchors.status ? boxes.filter((box) => box.y > anchors.status!.y) : boxes
-  const nickname = name
-    ? textField(name.text, name.text.trim(), looksLikeIconOnly(name.text) ? 'needs-review' : reviewIfLowScore(name.score, 'ok'), name.score)
-    : unreadText()
+  const nickname = readNickname(name)
   const species = SPECIES.find((entry) => entry === nickname.value)
 
   return {
