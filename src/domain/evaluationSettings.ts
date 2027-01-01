@@ -1,27 +1,27 @@
-import type { RankEmphasis, RankRoleMode } from './rankTable.ts'
+import type { RankMode, RankRoleMode } from './rankTable.ts'
 
 export const EVALUATION_SETTINGS_KEY = 'pokesleep-party-builder.evaluation'
 export const DEFAULT_TARGET_LEVEL = 60
 export const MIN_TARGET_LEVEL = 1
 export const MAX_TARGET_LEVEL = 100
 
-export type EvaluationMode = 'trained' | 'current'
+export type PartyMode = 'trained' | 'current'
 
 export type EvaluationSettings = {
-  mode: EvaluationMode
-  targetLevel: number
+  partyMode: PartyMode
+  partyTargetLevel: number
   evolutionByIndividualId: Record<string, string>
   rankRole: RankRoleMode
-  rankEmphasis: RankEmphasis
+  rankMode: RankMode
   targetIngredient: string | null
 }
 
 export const DEFAULT_EVALUATION_SETTINGS: EvaluationSettings = {
-  mode: 'trained',
-  targetLevel: DEFAULT_TARGET_LEVEL,
+  partyMode: 'trained',
+  partyTargetLevel: DEFAULT_TARGET_LEVEL,
   evolutionByIndividualId: {},
   rankRole: 'auto',
-  rankEmphasis: 'role',
+  rankMode: 'practical',
   targetIngredient: null,
 }
 
@@ -32,16 +32,12 @@ export function clampTargetLevel(value: number): number {
   return Math.min(MAX_TARGET_LEVEL, Math.max(MIN_TARGET_LEVEL, Math.trunc(value)))
 }
 
-function isMode(value: unknown): value is EvaluationMode {
+function isPartyMode(value: unknown): value is PartyMode {
   return value === 'trained' || value === 'current'
 }
 
 function isRankRole(value: unknown): value is RankRoleMode {
   return value === 'auto' || value === 'ingredient' || value === 'berry' || value === 'skill'
-}
-
-function isRankEmphasis(value: unknown): value is RankEmphasis {
-  return value === 'role' || value === 'helpingBonus'
 }
 
 function blankToNull(value: unknown): string | null {
@@ -67,17 +63,17 @@ export function normalizeEvaluationSettings(value: unknown): EvaluationSettings 
     }
   }
 
+  // v2 の時点・指定Lvは編成だけに引き継ぐ。旧重点はどちらも実用に移行する。
+  const partyMode = record.partyMode ?? record.mode
+  const partyTargetLevel = record.partyTargetLevel ?? record.targetLevel
   return {
-    mode: isMode(record.mode) ? record.mode : DEFAULT_EVALUATION_SETTINGS.mode,
-    targetLevel:
-      typeof record.targetLevel === 'number'
-        ? clampTargetLevel(record.targetLevel)
-        : DEFAULT_EVALUATION_SETTINGS.targetLevel,
+    partyMode: isPartyMode(partyMode) ? partyMode : DEFAULT_EVALUATION_SETTINGS.partyMode,
+    partyTargetLevel: typeof partyTargetLevel === 'number'
+      ? clampTargetLevel(partyTargetLevel)
+      : DEFAULT_TARGET_LEVEL,
     evolutionByIndividualId,
     rankRole: isRankRole(record.rankRole) ? record.rankRole : DEFAULT_EVALUATION_SETTINGS.rankRole,
-    rankEmphasis: isRankEmphasis(record.rankEmphasis)
-      ? record.rankEmphasis
-      : DEFAULT_EVALUATION_SETTINGS.rankEmphasis,
+    rankMode: record.rankMode === 'complete' ? 'complete' : 'practical',
     targetIngredient: blankToNull(record.targetIngredient),
   }
 }

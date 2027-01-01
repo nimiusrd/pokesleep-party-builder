@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { formatAssumedState, formatEvaluatedIngredients, formatEvaluatedSubskills } from '../domain/evaluation.ts'
 import { displayName } from '../domain/individual.ts'
 import type { RankedIndividual } from '../domain/rankEvaluation.ts'
+import { formatPoints } from '../domain/rankTable.ts'
 import type { Individual } from '../domain/types.ts'
 import { useEvaluation } from '../evaluation/EvaluationContext.tsx'
 import { Icon } from './Icon.tsx'
@@ -39,7 +40,7 @@ export function RosterRating({ individual, ranked, focused }: Props) {
           type="button"
           title="評価の詳細"
           aria-label={`${name}の評価の詳細`}
-          aria-description={`${ranked.rankLabel} ${ranked.score == null ? '' : ranked.score + '点'} ${ranked.roleLabel} ${ranked.assumedState}`}
+          aria-description={`${ranked.rankLabel} ${ranked.score == null ? '' : formatPoints(ranked.score)} ${ranked.roleLabel} ${ranked.assumedState}`}
           aria-expanded={expanded}
           aria-controls={detailsId}
           onClick={() => setExpanded(!expanded)}
@@ -58,7 +59,7 @@ export function RosterRating({ individual, ranked, focused }: Props) {
       <div id={detailsId} className="roster-rating rating-details" hidden={!expanded}>
         {expanded && (
           <>
-            {evaluated.mode === 'trained' && evaluated.evolution.options.length > 1 && (
+            {evaluated.evolution.options.length > 1 && (
               <label className="stack-label">
                 {name}の仮定する姿
                 <select

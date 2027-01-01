@@ -1,15 +1,15 @@
 import { formatAssumedState } from '../domain/evaluation.ts'
 import { rankIndividual, type RankedIndividual } from '../domain/rankEvaluation.ts'
+import { formatPoints } from '../domain/rankTable.ts'
 import type { Individual } from '../domain/types.ts'
 import { useEvaluation } from '../evaluation/EvaluationContext.tsx'
 import { Icon } from './Icon.tsx'
 import { RankDetail } from './RankDetail.tsx'
 
 export function RankBadge({ ranked }: { ranked: RankedIndividual }) {
-  const pending = ranked.rank === 'pending'
   return (
-    <span className={pending ? 'rating-pending' : 'rating-score'} data-rank={ranked.rank}>
-      {pending ? ranked.rankLabel : `${ranked.rank} ${ranked.score}点`}
+    <span className={ranked.rank === 'pending' ? 'rating-pending' : 'rating-score'} data-rank={ranked.rank}>
+      {ranked.score == null ? ranked.rankLabel : `${ranked.rank} ${formatPoints(ranked.score)}`}
     </span>
   )
 }
@@ -34,7 +34,7 @@ export function IndividualRating({ individual, saved = false, compact = false }:
           <summary>
             <strong><Icon name="evaluate" size={18} />{heading}</strong>
             <RankBadge ranked={ranked} />
-            <span>{formatAssumedState(ranked.evaluated, 'compact')} ・ {ranked.roleLabel}</span>
+            <span>{formatAssumedState(ranked.evaluated, 'compact')} ・ {ranked.roleLabel} ・ {ranked.modeLabel}</span>
             <Icon name="down" size={18} />
           </summary>
           <RankDetail ranked={ranked} heading="役割別の評価" />
@@ -53,7 +53,7 @@ export function IndividualRating({ individual, saved = false, compact = false }:
           <RankBadge ranked={ranked} />
         </div>
         <p>{ranked.assumedState}</p>
-        <p>{ranked.roleLabel} ・ {ranked.emphasisLabel}</p>
+        <p>{ranked.roleLabel} ・ {ranked.modeLabel}</p>
         {missing}
       </div>
       <details>

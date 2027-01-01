@@ -704,6 +704,9 @@ input::placeholder {
 
 .rank-results dd {
   margin: 0;
+}
+
+.rank-results dd:first-of-type {
   font-size: 1.15rem;
   font-weight: 700;
 }
@@ -724,6 +727,20 @@ input::placeholder {
   display: list-item;
   padding: 0;
   border: 0;
+}
+
+.rank-slot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  column-gap: 8px;
+  padding-block: 4px;
+  border-bottom: 1px solid var(--line);
+}
+
+.rank-slot span + span {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
 }
 
 .rank-list {
@@ -949,7 +966,8 @@ input::placeholder {
   .app-footer { font-size: .72rem; text-wrap: balance; }
   .panel { padding: 12px; font-size: .92rem; }
   .compare-sticky { top: 58px; max-height: 25dvh; overflow: auto; }
-  :is(input, select, button, h3, summary, [id^="review-"]) { scroll-margin-top: 62px; }
+  .compare-card { scroll-margin-top: calc(62px + 25dvh); }
+  :is(.rank-detail, input, select, button, h3, summary, [id^="review-"]) { scroll-margin-top: 62px; }
   h2 { font-size: 1.15rem; }
 }
 

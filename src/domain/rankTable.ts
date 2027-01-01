@@ -1,10 +1,11 @@
-export const RANK_TABLE_VERSION = '2'
+export const RANK_TABLE_VERSION = '3'
 
 export const RANK_TABLE_SOURCE_NOTE =
   'この評価表はアプリ独自の判断です。種族の絶対的な強さではなく、同じ役割での個体適性を見ます。性格は画面で読める上昇・下降の向きだけを使い、倍率・非公開の確率・推測のエナジーは使いません。'
 
 export type RankRole = 'ingredient' | 'berry' | 'skill'
-export type RankEmphasis = 'role' | 'helpingBonus'
+export const RANK_MODES = ['practical', 'complete'] as const
+export type RankMode = (typeof RANK_MODES)[number]
 export type RankRoleMode = 'auto' | RankRole
 export const RANK_ORDER = ['SSS', 'SS', 'S', 'A', 'B', 'C'] as const
 export type RankLetter = (typeof RANK_ORDER)[number]
@@ -23,9 +24,9 @@ export const RANK_ROLE_LABELS: Record<RankRole, string> = {
   skill: 'スキル役',
 }
 
-export const RANK_EMPHASIS_LABELS: Record<RankEmphasis, string> = {
-  role: '役割特化',
-  helpingBonus: 'おてつだいボーナス重視',
+export const RANK_MODE_LABELS: Record<RankMode, string> = {
+  practical: '実用',
+  complete: '完成',
 }
 
 export const RANK_VALUE_LABELS: Record<RankValue, string> = {
@@ -77,12 +78,13 @@ export const NATURE_EFFECTS: Record<string, NatureEffect> = {
 
 // 各行はきのみ・食材・スキル役の独自配点。確率補正だけを上限判定に使う。
 export const SUBSKILL_POINTS = [
-  { name: 'きのみの数S', berry: 4, ingredient: 0, skill: 2 },
+  { name: 'おてつだいボーナス', berry: 1, ingredient: 1, skill: 1 },
+  { name: 'きのみの数S', berry: 5, ingredient: 0, skill: 2 },
   { name: 'おてつだいスピードM', berry: 3, ingredient: 2, skill: 2 },
   { name: 'おてつだいスピードS', berry: 1, ingredient: 1, skill: 1 },
-  { name: '食材確率アップM', berry: 0, ingredient: 3, skill: 0, chance: true },
+  { name: '食材確率アップM', berry: 0, ingredient: 4, skill: 0, chance: true },
   { name: '食材確率アップS', berry: 0, ingredient: 2, skill: 0, chance: true },
-  { name: 'スキル確率アップM', berry: 0, ingredient: 0, skill: 4, chance: true },
+  { name: 'スキル確率アップM', berry: 0, ingredient: 0, skill: 5, chance: true },
   { name: 'スキル確率アップS', berry: 0, ingredient: 0, skill: 2, chance: true },
 ]
 
@@ -92,20 +94,35 @@ export const NATURE_POINTS: Record<RankRole, Partial<Record<NatureStat, number>>
   skill: { speed: 1, skill: 3 },
 }
 
-export const HELPING_BONUS_POINTS = { berry: 4, ingredient: 3, skill: 3 } as const
-export const INGREDIENT_SLOT_MATCH_POINTS = { 1: 1, 2: 1, 3: 2 } as const
-
-export const RANK_BOUNDARIES: Record<RankLetter, number> = {
-  SSS: 13,
-  SS: 10,
-  S: 8,
-  A: 6,
-  B: 4,
-  C: Number.NEGATIVE_INFINITY,
+// 合計・小計・境界はすべて0.1点単位。係数をそのまま基礎点に掛ける。
+export const FULL_WEIGHT = 10
+export const DEFERRED_SLOTS: Partial<Record<number, { weight: number; berryLimit: RankLetter }>> = {
+  70: { weight: 8, berryLimit: 'S' },
+  80: { weight: 3, berryLimit: 'A' },
 }
 
-export function rankFromScore(score: number): RankLetter {
-  return RANK_ORDER.find((rank) => score >= RANK_BOUNDARIES[rank]) ?? 'C'
+export const INGREDIENT_SLOT_MATCH_POINTS = { 1: 1, 2: 1, 3: 2 } as const
+export const RANK_BOUNDARIES: Record<RankRole, Record<RankLetter, number>> = {
+  berry: { SSS: 110, SS: 90, S: 80, A: 60, B: 40, C: -Infinity },
+  ingredient: { SSS: 130, SS: 100, S: 80, A: 60, B: 40, C: -Infinity },
+  skill: { SSS: 130, SS: 100, S: 70, A: 60, B: 40, C: -Infinity },
+}
+
+export function rankFromScore(role: RankRole, score: number): RankLetter {
+  return RANK_ORDER.find((rank) => score >= RANK_BOUNDARIES[role][rank]) ?? 'C'
+}
+
+export function chanceLimit(role: RankRole, chance: number): RankLetter | null {
+  if (role === 'ingredient' && chance <= 0) return 'A'
+  if (role === 'skill') {
+    if (chance <= 0) return 'B'
+    if (chance < 40) return 'A'
+  }
+  return null
+}
+
+export function formatPoints(score: number): string {
+  return `${score / FULL_WEIGHT}点`
 }
 
 export function compareRanks(left: RankValue, right: RankValue): number {

@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { EvaluationSettingsPanel } from '../components/EvaluationSettingsPanel.tsx'
+import { PartySettingsPanel } from '../components/EvaluationSettingsPanel.tsx'
 import { FieldConditionsPanel } from '../components/FieldConditionsPanel.tsx'
 import { PartyMemberLabel, PartyMemberList } from '../components/PartyMembers.tsx'
 import { SearchSelect } from '../components/SearchSelect.tsx'
 import { SPECIALTY_OPTIONS, TYPE_OPTIONS } from '../domain/individualOptions.ts'
 import { FieldMatchSummary } from '../components/FieldMatchSummary.tsx'
 import {
-  evaluateRoster,
+  evaluatePartyRoster,
   evaluatedAsIndividual,
   evaluatedCandidateSummary,
   formatAssumedState,
@@ -179,7 +179,7 @@ export function PartyPage() {
 
   editorRef.current = editor
 
-  const evaluatedById = useMemo(() => evaluateRoster(individuals, settings), [individuals, settings])
+  const evaluatedById = useMemo(() => evaluatePartyRoster(individuals, settings), [individuals, settings])
   const individualsById = useMemo(
     () => new Map(individuals.map((individual) => [individual.id, individual])),
     [individuals],
@@ -373,9 +373,9 @@ export function PartyPage() {
     <section className="panel">
       <h2>編成</h2>
       <p>
-        手持ちから5枠を選び、名前を付けて保存します。追加・交代・並べ替え・解除はボタンで操作できます。表示には手持ちと同じ評価設定を使います。フィールド、通常／EX、今週の好物のきのみは編成ごとに保存できます。
+        手持ちから5枠を選び、名前を付けて保存します。追加・交代・並べ替え・解除はボタンで操作できます。フィールド、通常／EX、今週の好物のきのみは編成ごとに保存できます。
       </p>
-      <EvaluationSettingsPanel />
+      <PartySettingsPanel />
 
       {error ? (
         <div className="error-banner" role="alert">

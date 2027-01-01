@@ -3,19 +3,19 @@ import {
   DEFAULT_EVALUATION_SETTINGS,
   loadEvaluationSettings,
   saveEvaluationSettings,
-  type EvaluationMode,
+  type PartyMode,
   type EvaluationSettings,
 } from '../domain/evaluationSettings.ts'
-import type { RankEmphasis, RankRoleMode } from '../domain/rankTable.ts'
+import type { RankMode, RankRoleMode } from '../domain/rankTable.ts'
 
 type EvaluationContextValue = {
   settings: EvaluationSettings
-  setMode: (mode: EvaluationMode) => void
-  setTargetLevel: (level: number) => void
+  setPartyMode: (mode: PartyMode) => void
+  setPartyTargetLevel: (level: number) => void
   setEvolution: (individualId: string, masterId: string | null) => void
   setEvolutionForMany: (individualIds: string[], masterId: string | null) => void
   setRankRole: (role: RankRoleMode) => void
-  setRankEmphasis: (emphasis: RankEmphasis) => void
+  setRankMode: (mode: RankMode) => void
   setTargetIngredient: (ingredient: string | null) => void
 }
 
@@ -42,11 +42,11 @@ export function EvaluationProvider({
 
     return {
       settings,
-      setMode(mode) {
-        persist({ ...settings, mode })
+      setPartyMode(mode) {
+        persist({ ...settings, partyMode: mode })
       },
-      setTargetLevel(level) {
-        persist({ ...settings, targetLevel: level })
+      setPartyTargetLevel(level) {
+        persist({ ...settings, partyTargetLevel: level })
       },
       setEvolution(individualId, masterId) {
         const evolutionByIndividualId = { ...settings.evolutionByIndividualId }
@@ -71,8 +71,8 @@ export function EvaluationProvider({
       setRankRole(rankRole) {
         persist({ ...settings, rankRole })
       },
-      setRankEmphasis(rankEmphasis) {
-        persist({ ...settings, rankEmphasis })
+      setRankMode(rankMode) {
+        persist({ ...settings, rankMode })
       },
       setTargetIngredient(targetIngredient) {
         persist({ ...settings, targetIngredient })
@@ -88,12 +88,12 @@ export function useEvaluation(): EvaluationContextValue {
   if (!value) {
     return {
       settings: DEFAULT_EVALUATION_SETTINGS,
-      setMode: () => undefined,
-      setTargetLevel: () => undefined,
+      setPartyMode: () => undefined,
+      setPartyTargetLevel: () => undefined,
       setEvolution: () => undefined,
       setEvolutionForMany: () => undefined,
       setRankRole: () => undefined,
-      setRankEmphasis: () => undefined,
+      setRankMode: () => undefined,
       setTargetIngredient: () => undefined,
     }
   }

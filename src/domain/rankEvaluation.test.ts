@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { publishedMasterCatalog } from '../data/masterCatalog.ts'
-import { evaluateIndividual } from './evaluation.ts'
+import { evaluateIndividual, evaluatePartyMember, evaluatedAsIndividual } from './evaluation.ts'
 import { DEFAULT_EVALUATION_SETTINGS, type EvaluationSettings } from './evaluationSettings.ts'
 import { createEmptyDraft, createIndividual } from './individual.ts'
 import { rankIndividual, resolveRankedMainSkill } from './rankEvaluation.ts'
-import { rankFromScore, RANK_TABLE_VERSION } from './rankTable.ts'
-import { compareSameSpecies } from './sameSpeciesCompare.ts'
+import { chanceLimit, rankFromScore, RANK_TABLE_VERSION } from './rankTable.ts'
+import { createParty } from './party.ts'
+import { summarizeParty } from './partySummary.ts'
 import { SUBSKILL_UNLOCK_LEVELS, type IndividualDraft } from './types.ts'
 
 const berry = 'きのみの数S'
@@ -51,115 +52,191 @@ const abb: IndividualDraft['ingredients'] = [
   { name: 'B', count: 3 },
 ]
 
-describe('rank table v2', () => {
+describe('rank table v3', () => {
   it.each([
-    [-3, 'C'], [3, 'C'], [4, 'B'], [5, 'B'], [6, 'A'], [7, 'A'],
-    [8, 'S'], [9, 'S'], [10, 'SS'], [12, 'SS'], [13, 'SSS'], [14, 'SSS'],
-  ] as const)('maps %i points to %s before caps', (score, rank) => {
-    expect(rankFromScore(score)).toBe(rank)
+    ['berry', [40, 60, 80, 90, 110], 'A'],
+    ['ingredient', [40, 60, 80, 100, 130], 'A'],
+    ['skill', [40, 60, 70, 100, 130], 'S'],
+  ] as const)('includes every %s boundary and distinguishes the tenth below', (role, thresholds, at78) => {
+    const ranks = ['C', 'B', 'A', 'S', 'SS', 'SSS']
+    thresholds.forEach((score, index) => {
+      expect(rankFromScore(role, score - 1)).toBe(ranks[index])
+      expect(rankFromScore(role, score)).toBe(ranks[index + 1])
+    })
+    expect(rankFromScore(role, 78)).toBe(at78)
   })
 
-  // #48 の12例。指定のない枠には確認済みの0点の効果を入れる。
   it.each([
-    ['berry', 60, 'まじめ', [berry], null, 4, 'B', 4, 'B'],
-    ['berry', 60, 'まじめ', [berry, bonus], null, 4, 'B', 8, 'S'],
-    ['berry', 60, 'まじめ', [berry, speedM, bonus], null, 7, 'A', 11, 'SS'],
-    ['berry', 60, 'ゆうかん', [berry, speedM, bonus], null, 9, 'S', 13, 'SSS'],
-    ['berry', 60, 'ゆうかん', [speedM, bonus], null, 5, 'B', 9, 'B'],
-    ['ingredient', 60, 'まじめ', [], 'A', 4, 'B', 4, 'B'],
-    ['ingredient', 60, 'まじめ', [ingredientS, ingredientM, bonus], 'A', 9, 'S', 12, 'SS'],
-    ['ingredient', 60, 'ゆうかん', [bonus, ingredientS, '睡眠EXPボーナス', ingredientM], 'B', 6, 'A', 9, 'S'],
-    ['ingredient', 70, 'ゆうかん', [bonus, ingredientS, '睡眠EXPボーナス', ingredientM], 'B', 9, 'S', 12, 'SS'],
-    ['ingredient', 60, 'ようき', [ingredientM], 'A', 5, 'B', 5, 'B'],
-    ['skill', 60, 'なまいき', [skillM, speedS, berry], null, 10, 'SS', 10, 'SS'],
-    ['skill', 70, 'むじゃき', [skillM, speedM, berry, bonus], null, 5, 'B', 8, 'A'],
-  ] as const)('matches #48 example %# for %s Lv%i in both views', (
-    rankRole, targetLevel, nature, skills, targetIngredient, score, rank, teamScore, teamRank,
-  ) => {
-    const candidate = individual(skills, { nature, ...(targetIngredient === 'B' ? { ingredients: abb } : {}) })
-    for (const rankEmphasis of ['role', 'helpingBonus'] as const) {
-      const config = settings({ rankRole, rankEmphasis, targetIngredient, targetLevel })
-      const single = rankIndividual(candidate, config)
-      expect(single.tableVersion).toBe('2')
-      expect(single.results.role).toMatchObject({ score, rank })
-      expect(single.results.helpingBonus).toMatchObject({ score: teamScore, rank: teamRank })
-      expect(single).toMatchObject(single.results[rankEmphasis])
-      expect(compareSameSpecies(candidate, [candidate], config).aligned[0]?.ranked).toEqual(single)
+    [-1, 'B', 'A'], [0, 'B', 'A'], [1, 'A', null],
+    [39, 'A', null], [40, null, null], [41, null, null],
+  ] as const)('caps weighted chance at %i tenths', (chance, skill, ingredient) => {
+    expect(chanceLimit('skill', chance)).toBe(skill)
+    expect(chanceLimit('ingredient', chance)).toBe(ingredient)
+  })
+
+  // #82 の採点用入力のみ。SPは例の識別用。サイズ・個数などは補完しない。
+  it.each([
+    ['クワッス', 534, 13, '食材', 'さみしがり', ['ワカクサ大豆', 'ふといながねぎ', 'ふといながねぎ'],
+      [bonus, 'スキルレベルアップS', ingredientS, ingredientM, skillS], 'SS', 102, 'SS', 110],
+    ['ウパー', 449, 15, '食材', 'なまいき', ['リラックスカカオ', 'リラックスカカオ', 'リラックスカカオ'],
+      ['スキルレベルアップM', ingredientS, ingredientM, bonus, '最大所持数アップM'], 'SS', 108, 'SS', 110],
+    ['ミズゴロウ', 668, 15, 'きのみ', 'わんぱく', ['ワカクサコーン', 'ワカクサコーン', 'モーモーミルク'],
+      [berry, '最大所持数アップS', ingredientM, speedM, skillS], 'A', 74, 'S', 80],
+    ['ヒコザル', 649, 15, 'スキル', 'なまいき', ['げきからハーブ', 'あったかジンジャー', 'めざましコーヒー'],
+      [berry, '睡眠EXPボーナス', speedS, skillM, '最大所持数アップM'], 'SS', 100, 'SS', 110],
+    ['ヒコザル', 544, 15, 'スキル', 'おとなしい', ['げきからハーブ', 'げきからハーブ', 'めざましコーヒー'],
+      [bonus, '最大所持数アップL', 'げんき回復ボーナス', skillS, '最大所持数アップS'], 'B', 56, 'A', 60],
+    ['ラウドボーン', 4213, 62, '食材', 'れいせい', ['とくせんリンゴ', 'とくせんリンゴ', 'とくせんリンゴ'],
+      ['スキルレベルアップM', speedS, speedM, ingredientM, '最大所持数アップM'], 'SS', 122, 'SSS', 130],
+    ['カヌチャン', 516, 14, 'きのみ', 'なまいき', ['あんみんトマト', 'あんみんトマト', 'リラックスカカオ'],
+      [bonus, '最大所持数アップS', 'げんき回復ボーナス', 'スキルレベルアップS', berry], 'C', 25, 'A', 60],
+    ['カヌチャン', 515, 16, 'きのみ', 'せっかち', ['あんみんトマト', 'あんみんトマト', 'ほっこりポテト'],
+      [berry, bonus, '最大所持数アップS', speedS, 'スキルレベルアップS'], 'A', 68, 'A', 70],
+    ['パンプジン', 3101, 54, '食材', 'ゆうかん', ['ずっしりカボチャ', 'ずっしりカボチャ', 'ずっしりカボチャ'],
+      ['スキルレベルアップM', 'リサーチEXPボーナス', speedM, speedS, bonus], 'A', 81, 'A', 90],
+  ] as const)('matches #82 %s SP%i', (species, _sp, level, specialty, nature, food, skills, rank, score, finalRank, finalScore) => {
+    const candidate = individual(skills, {
+      species, form: species === 'ウパー' ? 'パルデア' : null, level, specialty, nature,
+      ingredients: food.map((name) => ({ name, count: null })) as IndividualDraft['ingredients'],
+    })
+    const result = rankIndividual(candidate, settings())
+    expect(result.tableVersion).toBe('3')
+    expect(result).toMatchObject({ rank, score, mode: 'practical' })
+    expect(result.results.practical).toMatchObject({ rank, score })
+    expect(result.results.complete).toMatchObject({ rank: finalRank, score: finalScore })
+    expect(rankIndividual({ ...candidate, sp: 1 }, settings({ rankMode: 'complete' }))).toMatchObject({
+      rank: finalRank, score: finalScore, results: result.results,
+    })
+  })
+
+  it.each([
+    [70, [berry, '最大所持数アップL'], 110, 'SSS', 'S', 8],
+    [80, ['最大所持数アップL', berry], 85, 'S', 'A', 3],
+  ] as const)('caps a late berry finder until Lv%i and retains its points', (level, last, score, provisionalRank, rank, weight) => {
+    const candidate = individual([bonus, speedM, speedS, ...last], {
+      species: 'ミズゴロウ', nature: 'ゆうかん', level: level - 1,
+    })
+    const before = rankIndividual(candidate, settings({ partyTargetLevel: 100 }))
+    expect(before).toMatchObject({
+      role: 'berry', score, provisionalRank, rank,
+      caps: [{ limit: rank, reason: `きのみの数SがLv${level}で未解放` }],
+    })
+    expect(before.slots.find((slot) => slot.name === berry)).toMatchObject({ base: 5, weight, score: 5 * weight })
+    expect(before.results.complete).toMatchObject({ score: 120, rank: 'SSS', caps: [] })
+    const after = rankIndividual({ ...candidate, level }, settings({ partyMode: 'current' })).results.practical
+    expect(after).toMatchObject({ score: 120, rank: 'SSS', caps: [] })
+    expect(after.slots.map(({ weight }) => weight)).toEqual([10, 10, 10, 10, level === 70 ? 3 : 10])
+  })
+
+  it('does not cap other roles for a late berry finder', () => {
+    const last = [speedM, bonus, speedS, skillM, berry]
+    const skill = rankIndividual(individual(last, { species: 'ヒコザル' }), settings())
+    expect(skill).toMatchObject({ score: 86, chance: 40, rank: 'S', caps: [] })
+    const food = rankIndividual(individual([speedM, bonus, speedS, ingredientM, berry]), settings())
+    expect(food).toMatchObject({ score: 112, chance: 32, rank: 'SS', caps: [] })
+  })
+
+  it('only caps confirmed absence, including in complete mode', () => {
+    const candidate = individual([bonus, speedM, speedS], { species: 'ピカチュウ', nature: 'ゆうかん' })
+    for (const result of Object.values(rankIndividual(candidate, settings()).results)) {
+      expect(result).toMatchObject({ score: 70, provisionalRank: 'A', rank: 'B', caps: [{ limit: 'B', reason: 'きのみの数Sなし' }] })
+    }
+    const early = rankIndividual(individual([speedM, speedS, berry], { species: 'ピカチュウ', nature: 'ゆうかん' }), settings())
+    expect(early).toMatchObject({ score: 110, rank: 'SSS', caps: [] })
+  })
+
+  it.each(SUBSKILL_UNLOCK_LEVELS)('holds an unread Lv%i slot in both modes', (level) => {
+    const candidate = individual([], { species: 'ミズゴロウ' })
+    candidate.subskills = candidate.subskills.filter((slot) => slot.unlockLevel !== level)
+    for (const result of Object.values(rankIndividual(candidate, settings()).results)) {
+      expect(result).toMatchObject({ rank: 'pending', score: null, caps: [], missing: [`サブスキルLv${level}の名前`] })
     }
   })
 
-  it('uses the assumed form, ignores SP and never reduces a level above the target', () => {
-    const low = individual([ingredientM, speedM, bonus], { sp: 10, specialty: 'きのみ' })
-    const result = rankIndividual(low, settings())
-    expect(RANK_TABLE_VERSION).toBe('2')
-    expect(result).toMatchObject({ role: 'ingredient', evaluated: { assumedSpecies: 'ウェーニバル', assumedLevel: 60 } })
-    expect(rankIndividual({ ...low, level: 55, sp: 900 }, settings()).results).toEqual(result.results)
-    const above = rankIndividual({ ...low, level: 71 }, settings())
-    expect(above.evaluated.assumedLevel).toBe(71)
-    expect(above.nextUnlock?.level).toBe(80)
-    expect(rankIndividual(low, settings({ mode: 'current' })).role).toBe('berry')
+  it('counts S and M once each, both signs of nature and only one bonus', () => {
+    const candidate = individual([speedS, speedM, speedS, bonus, bonus], { nature: 'ひかえめ' })
+    const result = rankIndividual(candidate, settings())
+    expect(result).toMatchObject({ score: 88, chance: 20, rank: 'S' })
+    expect(result.results.complete.score).toBe(90)
+    expect(result.slots.map(({ score }) => score)).toEqual([10, 20, 0, 8, 0])
+    expect(result.reasons.join('')).toContain('スピード↓（-1点）')
   })
 
-  it('counts S and M once each, keeps both signs of nature and applies the team bonus only once', () => {
-    const config = settings({ rankRole: 'ingredient', targetLevel: 80 })
-    const result = rankIndividual(individual([speedS, speedM, speedS, bonus, bonus], { nature: 'ひかえめ' }), config)
-    expect(result.results.role).toMatchObject({ score: 4 + 1 + 2 + 2 - 1, rank: 'S' })
-    expect(result.results.helpingBonus.score).toBe(11)
-    expect(result.reasons.some(({ kind, text }) => kind === 'minus' && text.includes('スピード'))).toBe(true)
-    expect(result.nextUnlock).toBeNull()
-    expect(rankIndividual(individual([berry, speedS, speedM], { nature: 'ようき' }), settings({ rankRole: 'berry' })).score).toBe(8)
-  })
-
-  it('selects the maximum weighted unlocked match, breaking ties by earliest slot', () => {
+  it('uses all ingredient slots, breaks ties by the earliest slot, and respects manual targets', () => {
     const candidate = individual([], { ingredients: abb })
-    const early = rankIndividual(candidate, settings({ targetLevel: 50 }))
-    expect(early).toMatchObject({ targetIngredient: 'A', targetIngredientAssumed: true, score: 1 })
-    const full = rankIndividual(candidate, settings())
-    expect(full).toMatchObject({ targetIngredient: 'B', targetIngredientAssumed: true, score: 3 })
-    expect(early.nextUnlock?.results).toEqual(full.results)
-    expect(early.nextUnlock?.targetIngredient).toBe('B')
+    expect(rankIndividual(candidate, settings())).toMatchObject({ targetIngredient: 'B', targetIngredientAssumed: true, match: 30 })
     const aab = individual([], { ingredients: [abb[0], abb[0], abb[2]] })
-    expect(rankIndividual(aab, settings())).toMatchObject({ targetIngredient: 'A', score: 2 })
-    const explicit = rankIndividual(candidate, settings({ targetIngredient: 'A' }))
-    expect(explicit).toMatchObject({ targetIngredientAssumed: false, score: 1 })
-    expect(explicit.reasons.some(({ text }) => text.includes('B×3') && text.includes('0点'))).toBe(true)
+    expect(rankIndividual(aab, settings())).toMatchObject({ targetIngredient: 'A', score: 20 })
+    expect(rankIndividual(candidate, settings({ targetIngredient: 'A' }))).toMatchObject({ targetIngredientAssumed: false, score: 10 })
   })
 
-  it('shows a future matching slot without granting points before it opens', () => {
-    const candidate = individual([ingredientS, bonus], { ingredients: abb })
-    const result = rankIndividual(candidate, settings({ targetLevel: 24, targetIngredient: 'B' }))
-    expect(result).toMatchObject({ score: 2, rank: 'C' })
-    expect(result.nextUnlock?.level).toBe(25)
-    expect(result.unreleased.join('、')).toContain('目的のB）はLv30で解放')
-    expect(result.unreleased.join('、')).toContain('目的のB）はLv60で解放')
-  })
-
-  it('applies the strictest match and chance cap, retaining the provisional rank and both reasons', () => {
+  it('takes the strictest match and chance cap, retaining score and both reasons', () => {
     const candidate = individual([speedM, speedS, bonus], { ingredients: abb, nature: 'ゆうかん' })
-    const evaluate = (targetIngredient: string) =>
-      rankIndividual(candidate, settings({ targetIngredient, rankEmphasis: 'helpingBonus' }))
-    expect(evaluate('A')).toMatchObject({ score: 8, provisionalRank: 'S', rank: 'B' })
-    expect(evaluate('A').caps.map(({ limit }) => limit)).toEqual(['B', 'A'])
-    expect(evaluate('B')).toMatchObject({ score: 10, provisionalRank: 'SS', rank: 'A' })
-    expect(evaluate('C')).toMatchObject({ score: 7, provisionalRank: 'A', rank: 'C' })
+    const evaluate = (targetIngredient: string) => rankIndividual(candidate, settings({ targetIngredient }))
+    expect(evaluate('A')).toMatchObject({
+      score: 60, provisionalRank: 'A', rank: 'B', match: 10, chance: 0,
+      caps: [{ limit: 'B', reason: '目的食材の一致が1点' }, { limit: 'A', reason: '食材確率補正が0点（0点以下）' }],
+    })
+    expect(evaluate('B')).toMatchObject({ score: 80, provisionalRank: 'S', rank: 'A' })
+    expect(evaluate('C')).toMatchObject({ score: 50, provisionalRank: 'B', rank: 'C', match: 0 })
   })
 
-  it.each([
-    ['むじゃき', skillS, 'B'], ['まじめ', '最大所持数アップM', 'B'],
-    ['むじゃき', skillM, 'A'], ['まじめ', skillS, 'A'],
-    ['なまいき', '最大所持数アップM', 'A'], ['まじめ', skillM, 'SS'],
-  ] as const)('caps skill chance for %s and %s at %s', (nature, skill, rank) => {
-    const candidate = individual([speedM, berry, bonus, skill, speedS], { nature })
-    const result = rankIndividual(candidate, settings({ rankRole: 'skill', targetLevel: 80, rankEmphasis: 'helpingBonus' }))
-    expect(result.rank).toBe(rank)
+  it('counts only weighted probability skills and relevant nature toward the chance cap', () => {
+    const candidate = individual([berry, speedM, bonus, skillM, speedS], { species: 'ヒコザル' })
+    const result = rankIndividual(candidate, settings())
+    expect(result).toMatchObject({ score: 93, chance: 40, rank: 'S', caps: [] })
+    const down = rankIndividual({ ...candidate, nature: 'むじゃき' }, settings())
+    expect(down).toMatchObject({ score: 63, chance: 10, caps: [{ limit: 'A', reason: 'スキル確率補正が1点（0点超4点未満）' }] })
+    const noChance = individual([berry, speedM, bonus, speedS], { species: 'ヒコザル', nature: 'ゆうかん' })
+    expect(rankIndividual(noChance, settings())).toMatchObject({ score: 68, rank: 'B', provisionalRank: 'A', chance: 0 })
+    const food = individual([speedM, speedS, bonus, ingredientM, skillM], { nature: 'ようき' })
+    expect(rankIndividual(food, settings())).toMatchObject({ chance: 12, score: 92, rank: 'S', caps: [] })
+  })
+
+  it('distinguishes missing names, missing level, and an unresolved evolution', () => {
+    const candidate = individual([], { ingredients: [{ name: 'A', count: null }, abb[1], { name: null, count: 5 }] })
+    expect(rankIndividual(candidate, settings()).missing).toEqual(['食材3枠の名前'])
+    expect(rankIndividual({ ...candidate, species: 'ピカチュウ' }, settings()).score).toBe(0)
+    const eevee = { ...candidate, species: 'イーブイ', level: null }
+    expect(rankIndividual(eevee, settings()).missing).toContain('進化先')
+    expect(rankIndividual(eevee, settings({ evolutionByIndividualId: { candidate: '0914' } })).missing).toContain('進化先')
+    const resolved = rankIndividual(eevee, settings({ evolutionByIndividualId: { candidate: '0134' } }))
+    expect(resolved).toMatchObject({ missing: ['現在Lv'], rank: 'pending', results: { complete: { rank: 'C' } } })
+    expect(rankIndividual({ ...candidate, nature: '未登録' }, settings()).missing).toContain('性格の対応')
+    expect(rankIndividual({ ...candidate, species: null }, settings()).missing).toContain('種族')
+    const mew = { ...candidate, species: 'ミュウ' }
+    expect(rankIndividual(mew, settings()).missing).toContain('想定する役割')
+    expect(rankIndividual(mew, settings({ rankRole: 'skill' })).rank).toBe('C')
+    expect(RANK_TABLE_VERSION).toBe('3')
+  })
+
+  it.each([10, 25, 70, 80])('keeps the Lv%i bonus separate from active party members and simulated levels', (level) => {
+    const names = SUBSKILL_UNLOCK_LEVELS.map((unlock, i) => unlock === level ? bonus : neutral[i])
+    const member = individual(names, { level: 16, species: 'ピカチュウ' })
+    const other = { ...individual([], { level: 16, species: 'ピカチュウ' }), id: 'other' }
+    const original = structuredClone(member)
+    const before = rankIndividual(member, settings())
+    expect(before.score).toBe(level === 70 ? 8 : level === 80 ? 3 : 10)
+    expect(before.results.complete.score).toBe(10)
+    expect(rankIndividual(other, settings()).score).toBe(0)
+    const party = createParty('編成', [member.id, null, null, null, null])
+    const roster = new Map([[member.id, member], [other.id, other]])
+    expect(summarizeParty(party, roster).helpingBonusCount).toBe(level === 10 ? 1 : 0)
+    const trained = evaluatePartyMember(member, settings({ partyTargetLevel: 80 }))
+    roster.set(member.id, evaluatedAsIndividual(member, trained))
+    expect(summarizeParty(party, roster).helpingBonusCount).toBe(1)
+    party.slots[0] = other.id
+    expect(summarizeParty(party, roster).helpingBonusCount).toBe(0)
+    expect(rankIndividual(member, settings({ partyMode: 'current', partyTargetLevel: 80 }))).toEqual(before)
+    expect(member).toEqual(original)
   })
 
   it('separates skill levels and skill identity from activation suitability', () => {
-    const candidate = individual(['スキルレベルアップM', 'スキルレベルアップS', skillM])
-    const config = settings({ rankRole: 'skill', evolutionByIndividualId: { candidate: '0912' } })
+    const candidate = individual(['スキルレベルアップM', 'スキルレベルアップS', skillM], { species: 'プクリン' })
+    const config = settings()
     const result = rankIndividual(candidate, config)
-    expect(result).toMatchObject({ score: 4, rank: 'B', mainSkill: { source: 'missing' } })
-    expect(result.reasons.filter(({ text }) => text.includes('育成コスト'))).toHaveLength(2)
+    expect(result).toMatchObject({ score: 50, rank: 'B', mainSkill: { source: 'missing' } })
+    expect(result.slots.filter(({ name, score }) => name.includes('スキルレベルアップ') && score === 0)).toHaveLength(2)
     expect(result.unconfirmed.join('、')).toContain('発動適性のみ')
     const recorded = rankIndividual({ ...candidate, mainSkill: 'かいりきバサミ(食材セレクトS)' }, config)
     expect(recorded.mainSkill).toEqual({
@@ -198,60 +275,5 @@ describe('rank table v2', () => {
     expect(resolveRankedMainSkill(evaluated)).toEqual({
       display: 'かいりきバサミ(食材セレクトS)', classified: '食材セレクトS', source: 'individual',
     })
-  })
-})
-
-describe('unlocks and unknown inputs', () => {
-  it('previews both results at Lv70 without using the new skill at Lv60', () => {
-    const candidate = individual([bonus, ingredientS, speedS, ingredientM], { ingredients: abb })
-    const lv60 = rankIndividual(candidate, settings())
-    const lv70 = rankIndividual(candidate, settings({ targetLevel: 70 }))
-    expect(lv60.results.role).toMatchObject({ score: 6, rank: 'A' })
-    expect(lv60.results.helpingBonus).toMatchObject({ score: 9, rank: 'S' })
-    expect(lv60.nextUnlock).toMatchObject({ level: 70, results: lv70.results, rankWouldChange: true })
-    expect(lv70.results.role).toMatchObject({ score: 9, rank: 'S' })
-    expect(lv70.results.helpingBonus).toMatchObject({ score: 12, rank: 'SS' })
-    expect(lv60.nextUnlock?.summary).toContain(ingredientM)
-    expect(lv60.reasons.some(({ text }) => text.includes(ingredientM))).toBe(false)
-  })
-
-  it.each(SUBSKILL_UNLOCK_LEVELS)('requires the subskill name only from Lv%i', (level) => {
-    const candidate = individual()
-    candidate.subskills = candidate.subskills.filter((slot) => slot.unlockLevel !== level)
-    const before = rankIndividual(candidate, settings({ rankRole: 'berry', targetLevel: level - 1 }))
-    expect(before).toMatchObject({ rank: 'C', score: 0 })
-    expect(before.nextUnlock).toMatchObject({ level, nextRank: 'pending' })
-    const after = rankIndividual(candidate, settings({ rankRole: 'berry', targetLevel: level }))
-    expect(after.missing).toEqual([`サブスキルLv${level}の名前`])
-    for (const result of Object.values(after.results)) {
-      expect(result).toEqual({ rank: 'pending', score: null, provisionalRank: 'pending' })
-    }
-  })
-
-  it('holds only the roles requiring an unknown unlocked ingredient, ignoring unknown counts', () => {
-    const candidate = individual([ingredientS, ingredientM, null], {
-      ingredients: [{ name: 'A', count: null }, { name: null, count: 5 }, abb[2]],
-    })
-    expect(rankIndividual(candidate, settings({ targetLevel: 29 }))).toMatchObject({ score: 6, rank: 'B' })
-    const pending = rankIndividual(candidate, settings({ targetLevel: 30 }))
-    expect(pending.missing).toEqual(['食材2枠の名前'])
-    expect(pending.rank).toBe('pending')
-    expect(rankIndividual(candidate, settings({ targetLevel: 30, rankRole: 'skill' })).score).toBe(0)
-    expect(rankIndividual(candidate, settings()).missing).toEqual(['食材2枠の名前', 'サブスキルLv50の名前'])
-  })
-
-  it('lists missing level, role, nature and evolution, allowing a manual role for オール', () => {
-    const candidate = individual([], { species: 'イーブイ', specialty: 'オール', nature: null, level: null })
-    const current = settings({ mode: 'current' })
-    expect(rankIndividual(candidate, current).missing).toEqual(['仮定するLv', '性格', '想定する役割'])
-    expect(rankIndividual(candidate, settings()).missing).toContain('進化先')
-    const stale = settings({ evolutionByIndividualId: { candidate: '0914' } })
-    expect(rankIndividual(candidate, stale).missing).toContain('進化先')
-    const valid = { ...candidate, nature: 'まじめ', level: 24 }
-    expect(rankIndividual(valid, current).rank).toBe('pending')
-    const manual = rankIndividual(valid, { ...current, rankRole: 'skill' })
-    expect(manual.rank).toBe('C')
-    expect(manual.nextUnlock).toMatchObject({ level: 25, nextRank: 'C' })
-    expect(rankIndividual({ ...valid, nature: '未登録' }, current).missing).toContain('性格の対応')
   })
 })

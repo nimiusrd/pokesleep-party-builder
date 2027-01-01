@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { evaluatedAsIndividual, evaluatedCandidateSummary, sameSpeciesKey } from '../domain/evaluation.ts'
+import { evaluatePartyRoster, evaluatedAsIndividual, evaluatedCandidateSummary, sameSpeciesKey } from '../domain/evaluation.ts'
 import { displayName, displaySpecies } from '../domain/individual.ts'
 import { clearSlot, createParty, emptySlots, placeIndividual, slotIndexOf } from '../domain/party.ts'
 import {
@@ -8,19 +8,17 @@ import {
   formatUnknownIngredientEntries,
   summarizeParty,
 } from '../domain/partySummary.ts'
-import type { RankedIndividual } from '../domain/rankEvaluation.ts'
-import { RANK_EMPHASIS_LABELS, RANK_ROLE_LABELS } from '../domain/rankTable.ts'
+import { RANK_MODE_LABELS } from '../domain/rankTable.ts'
 import type { Individual, Party, PartySlots } from '../domain/types.ts'
 import { useEvaluation } from '../evaluation/EvaluationContext.tsx'
 import { useStorage } from '../storage/StorageContext.tsx'
-import { EvaluationSettingsPanel } from './EvaluationSettingsPanel.tsx'
+import { EvaluationSettingsPanel, PartySettingsPanel } from './EvaluationSettingsPanel.tsx'
 import { Icon } from './Icon.tsx'
 import { PartyMemberLabel, PartyMemberList } from './PartyMembers.tsx'
 import { SearchSelect } from './SearchSelect.tsx'
 
 type Props = {
   individuals: Individual[]
-  rankedById: ReadonlyMap<string, RankedIndividual>
   sortByRank: boolean
   onSortChange: (enabled: boolean) => void
 }
@@ -31,10 +29,9 @@ const tools = [
   { key: 'trial', icon: 'party', label: '仮の編成' },
 ] as const
 
-export function RosterTools({ individuals, rankedById, sortByRank, onSortChange }: Props) {
+export function RosterTools({ individuals, sortByRank, onSortChange }: Props) {
   const { settings } = useEvaluation()
   const [panel, setPanel] = useState<typeof tools[number]['key'] | null>(null)
-  const emphasis = RANK_EMPHASIS_LABELS[settings.rankEmphasis]
   const hasIndividuals = individuals.length > 0
 
   return (
@@ -57,16 +54,14 @@ export function RosterTools({ individuals, rankedById, sortByRank, onSortChange 
         {panel === 'settings' && <EvaluationSettingsPanel />}
         {panel === 'compare' && <SpeciesComparison individuals={individuals} />}
         {hasIndividuals && (
-          <TrialParty active={panel === 'trial'} individuals={individuals} rankedById={rankedById} />
+          <TrialParty active={panel === 'trial'} individuals={individuals} />
         )}
       </div>
       {hasIndividuals && (
         <div className="rating-options">
           <span>
-            {settings.mode === 'trained' ? `育成後 Lv.${settings.targetLevel}` : '現在の姿とLv'}
-            {settings.rankRole !== 'auto' && ` ・ ${RANK_ROLE_LABELS[settings.rankRole]}`}
+            {RANK_MODE_LABELS[settings.rankMode]}
             {settings.targetIngredient && ` ・ ${settings.targetIngredient}`}
-            {' ・ '}{emphasis}
           </span>
           <label>
             <input type="checkbox" checked={sortByRank} onChange={(event) => onSortChange(event.target.checked)} />
@@ -94,7 +89,7 @@ function SpeciesComparison({ individuals }: Pick<Props, 'individuals'>) {
     <section aria-labelledby="same-species-title">
       <h3 id="same-species-title">同種比較</h3>
       <p>
-        同じ種族の育成候補を、共通の目標Lvと進化先で並べます。5匹の編成比較とは別です。個体詳細から同種の候補を複数選べます。
+        同じ種族の育成候補を、共通の進化先と目的食材で並べます。5匹の編成比較とは別です。個体詳細から同種の候補を複数選べます。
       </p>
       <SearchSelect
         label="比較する種族"
@@ -114,10 +109,11 @@ function SpeciesComparison({ individuals }: Pick<Props, 'individuals'>) {
   )
 }
 
-type TrialProps = Pick<Props, 'individuals' | 'rankedById'> & { active: boolean }
+type TrialProps = Pick<Props, 'individuals'> & { active: boolean }
 
-function TrialParty({ active, individuals, rankedById }: TrialProps) {
+function TrialParty({ active, individuals }: TrialProps) {
   const storage = useStorage()
+  const { settings } = useEvaluation()
   const [partyCount, setPartyCount] = useState(0)
   const [trialSlots, setTrialSlots] = useState<PartySlots>(emptySlots())
   const [trialPicker, setTrialPicker] = useState<number | null>(null)
@@ -136,11 +132,12 @@ function TrialParty({ active, individuals, rankedById }: TrialProps) {
 
   // 評価設定を切り替えても仮配置を保持し、試算は開いている間だけ行う。
   if (!active) return null
+  const evaluatedById = evaluatePartyRoster(individuals, settings)
   const individualsById = new Map<string, Individual>()
   const evaluatedIndividuals = new Map<string, Individual>()
   for (const individual of individuals) {
     individualsById.set(individual.id, individual)
-    const evaluated = rankedById.get(individual.id)?.evaluated
+    const evaluated = evaluatedById.get(individual.id)
     if (evaluated) {
       evaluatedIndividuals.set(individual.id, evaluatedAsIndividual(individual, evaluated))
     }
@@ -172,12 +169,13 @@ function TrialParty({ active, individuals, rankedById }: TrialProps) {
     <section aria-labelledby="trial-party-title">
       <h3 id="trial-party-title">仮の編成</h3>
       <p>
-        評価設定に合わせて5枠を試せます。手持ちと保存済みの編成は変わりません。
+        手持ちと保存済みの編成は変わりません。
       </p>
+      <PartySettingsPanel />
       <ol className="editor-slots">
         {trialSlots.map((slot, index) => {
           const individual = slot ? individualsById.get(slot) : undefined
-          const evaluated = slot ? rankedById.get(slot)?.evaluated : undefined
+          const evaluated = slot ? evaluatedById.get(slot) : undefined
           return (
             <li key={`trial-slot-${index}`}>
               <div>
@@ -224,7 +222,7 @@ function TrialParty({ active, individuals, rankedById }: TrialProps) {
             {individuals.map((individual) => {
               const placedIndex = slotIndexOf(trialSlots, individual.id)
               const placedElsewhere = placedIndex !== -1 && placedIndex !== trialPicker
-              const evaluated = rankedById.get(individual.id)?.evaluated
+              const evaluated = evaluatedById.get(individual.id)
               return (
                 <li key={individual.id}>
                   <div>

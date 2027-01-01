@@ -7,11 +7,13 @@ import { createEmptyDraft } from '../domain/individual.ts'
 import type { IndividualDraft } from '../domain/types.ts'
 import { createIndexedDbRepository } from '../storage/repository.ts'
 
-// 未確認とは区別して、解放済みの0点の枠を記録する。
+// 未確認とは区別して、全5枠に0点の枠を記録する。
 const neutralSkills = [
   { unlockLevel: 10, name: '最大所持数アップS' },
   { unlockLevel: 25, name: '睡眠EXPボーナス' },
   { unlockLevel: 50, name: 'げんき回復ボーナス' },
+  { unlockLevel: 70, name: '最大所持数アップM' },
+  { unlockLevel: 80, name: '最大所持数アップL' },
 ]
 
 function quaxlyDraft(
@@ -62,8 +64,8 @@ describe('Compare page', () => {
                     { unlockLevel: 10, name: '食材確率アップM' },
                     { unlockLevel: 25, name: 'おてつだいスピードM' },
                     { unlockLevel: 50, name: 'おてつだいボーナス' },
-                    { unlockLevel: 70, name: null },
-                    { unlockLevel: 80, name: null },
+                    neutralSkills[3],
+                    neutralSkills[4],
                   ]
                 : neutralSkills,
           }),
@@ -79,7 +81,7 @@ describe('Compare page', () => {
 
     expect(await screen.findByRole('heading', { name: '同種比較' })).toBeInTheDocument()
     expect(await screen.findByRole('heading', { name: '個体詳細' })).toBeInTheDocument()
-    expect(screen.getByRole('radio', { name: '育成後' })).toBeChecked()
+    expect(screen.getByRole('radio', { name: '実用' })).toBeChecked()
     expect(await screen.findByText('共通の進化先: ウェーニバル')).toBeInTheDocument()
     expect(screen.getByLabelText('比較中の個体')).toHaveTextContent('いち')
     expect(screen.getByLabelText('比較中の個体')).toHaveTextContent('ろく')
@@ -91,10 +93,10 @@ describe('Compare page', () => {
     expect(screen.getByRole('heading', { name: '判定保留' })).toBeInTheDocument()
     expect(screen.getByText('判定保留は順位を付けず、最下位としても扱いません。')).toBeInTheDocument()
     expect(screen.getAllByText(/食材配列と個数/).length).toBeGreaterThan(0)
-    expect(screen.getAllByText(/チームへの貢献/).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/現在のおてつだいボーナス/).length).toBeGreaterThan(0)
 
     await user.click(screen.getByLabelText('差がある項目だけ見る'))
-    expect(screen.queryByText('仮定した姿とLv')).not.toBeInTheDocument()
+    expect(screen.queryByText('評価する姿と現在Lv')).not.toBeInTheDocument()
     expect(screen.getAllByText('食材配列と個数').length).toBeGreaterThan(0)
 
     await user.click(screen.getByRole('radio', { name: '表示名' }))
@@ -104,7 +106,7 @@ describe('Compare page', () => {
     expect(within(screen.getByRole('region', { name: '編成案での試し' })).getByText('AAA')).toBeVisible()
 
     await user.click(screen.getByRole('radio', { name: '現在' }))
-    expect(await screen.findByText(/現在の姿とLvで比較しています/)).toBeInTheDocument()
+    expect(await screen.findByText(/現在の姿とLvで見ています/)).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: /ろく .*AAA$/ })).toBeVisible()
     expect(screen.getByRole('heading', { name: /いち .*ABC$/ })).toBeVisible()
 
@@ -189,11 +191,10 @@ describe('Compare page', () => {
     expect(compareRank).toHaveTextContent(rankText ?? '')
     expect(screen.getAllByText(/1位/).length).toBeGreaterThan(0)
 
-    const target = screen.getByLabelText('目標Lv')
-    await user.clear(target)
-    await user.type(target, '30{Enter}')
-    await user.tab()
-    expect(await screen.findAllByText(/育成後の仮定: ウェーニバル \/ Lv30/)).not.toHaveLength(0)
+    expect(screen.queryByLabelText('目標Lv')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('radio', { name: '完成' }))
+    expect(compareRank).toHaveTextContent('完成のランク')
+    expect(compareRank).toHaveTextContent('ウェーニバル / 現在Lv16')
   })
 
   it('reuses the evolution chosen on the single evaluation screen', async () => {
@@ -223,7 +224,7 @@ describe('Compare page', () => {
     expect(await screen.findByRole('button', { name: 'ブイの評価の詳細' })).toHaveAttribute('aria-expanded', 'true')
     await user.selectOptions(screen.getByLabelText('ブイの仮定する姿'), '0134')
     expect(
-      await screen.findByText('育成後 シャワーズ Lv60', { selector: '.status' }),
+      await screen.findByText('シャワーズ / 現在Lv20', { selector: '.status' }),
     ).toBeInTheDocument()
     const singleRank = await screen.findByRole('region', { name: 'ブイの役割ランク' })
     const rankText = within(singleRank).getByText(/ランク:/).textContent
@@ -236,7 +237,7 @@ describe('Compare page', () => {
       name: /ブイ \/ イーブイ \/ 記録Lv20 .*の役割ランク/,
     })
     expect(compareRank).toHaveTextContent(rankText ?? '')
-    expect(screen.getByText('仮定した姿とLv').closest('div')).toHaveTextContent('シャワーズ / Lv60')
+    expect(screen.getByText('評価する姿と現在Lv').closest('div')).toHaveTextContent('シャワーズ / 現在Lv20')
   })
 
   it('ranks remaining Paldean Wooper after the origin form is deselected', async () => {
@@ -339,7 +340,7 @@ describe('Compare page', () => {
   })
 })
 
-describe('v2 comparison screen', () => {
+describe('v3 comparison screen', () => {
   it('shows both results, switches the ranking mode and applies an ingredient override to all candidates', async () => {
     const user = userEvent.setup()
     const repository = createIndexedDbRepository()
@@ -349,7 +350,7 @@ describe('v2 comparison screen', () => {
       subskills: [
         { unlockLevel: 10, name: '食材確率アップM' },
         { unlockLevel: 25, name: '食材確率アップS' },
-        neutralSkills[2],
+        ...neutralSkills.slice(2),
       ],
     }))
     await repository.createIndividual(quaxlyDraft('チーム', {
@@ -359,6 +360,8 @@ describe('v2 comparison screen', () => {
         { unlockLevel: 10, name: '食材確率アップM' },
         { unlockLevel: 25, name: 'おてつだいボーナス' },
         neutralSkills[2],
+        neutralSkills[3],
+        { unlockLevel: 80, name: 'おてつだいスピードM' },
       ],
     }))
     render(
@@ -370,10 +373,10 @@ describe('v2 comparison screen', () => {
     expect(await screen.findByText('共通の目的食材: ピュアなオイル（食材特化から仮選択）')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: /^1位 \/ 食材特化/ })).toBeInTheDocument()
     const team = screen.getByRole('region', { name: /^チーム .*の役割ランク/ })
-    expect(team).toHaveTextContent('役割特化5点・B')
-    expect(team).toHaveTextContent('おてつだいボーナス重視8点・S')
-    await user.click(screen.getByRole('radio', { name: 'おてつだいボーナス重視' }))
-    expect(screen.getByText(/順位はおてつだいボーナス重視の確定ランク順/)).toBeInTheDocument()
+    expect(team).toHaveTextContent('実用7.6点・A')
+    expect(team).toHaveTextContent('完成9点・S')
+    await user.click(screen.getByRole('radio', { name: '完成' }))
+    expect(screen.getByText(/順位は完成の確定ランク順/)).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: /^1位 \/ チーム/ })).toBeInTheDocument()
     await user.type(screen.getByLabelText('目的の食材'), 'ワカクサ大豆{Enter}')
     await user.tab()
