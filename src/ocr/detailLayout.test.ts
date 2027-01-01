@@ -101,6 +101,19 @@ describe('relative layout of detail screens', () => {
     expect(extractDetail([...body, box('Lv.70', 905, 1500)], size).level.value).toBeNull()
   })
 
+  it('corrects 又 to ヌ only for a complete species name and preserves the OCR reading', () => {
+    const joined = extractDetail([box('Lv.32 又オー', 220, 300, 300)], size)
+    expect(joined.nickname).toMatchObject({ raw: '又オー', value: 'ヌオー', status: 'corrected' })
+    expect(joined.speciesHint).toMatchObject({ raw: '又オー', value: 'ヌオー', status: 'needs-review' })
+    const split = extractDetail([box('Lv.32', 160, 300), box('又', 230, 300, 30), box('メラ', 282, 300)], size)
+    expect(split.nickname).toMatchObject({ raw: '又メラ', value: 'ヌメラ', status: 'corrected' })
+    for (const name of ['ヌオー', '又吉', '又オーちゃん', '又オー！']) {
+      const result = extractDetail([box('Lv.32', 160, 300), box(name, 280, 300, 160)], size)
+      expect(result.nickname).toMatchObject({ raw: name, value: name, status: 'ok' })
+      expect(result.speciesHint.value).toBe(name === 'ヌオー' ? name : null)
+    }
+  })
+
   it('preserves the raw full-width name and distinguishes unlock levels in a crop', () => {
     const result = extractDetail([box('Ｌｖ．３２ ２号Ａ', 220, 300, 300), box('SP1,234', 160, 210)], size)
     expect(result.nickname.raw).toBe('２号Ａ')
