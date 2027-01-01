@@ -171,6 +171,17 @@ svg {
   margin-bottom: 8px;
 }
 
+.install-guide {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--mint);
+  font-size: .88rem;
+}
+
+.install-guide p:last-child {
+  margin-bottom: 0;
+}
+
 .app-footer {
   justify-content: center;
   gap: 6px;

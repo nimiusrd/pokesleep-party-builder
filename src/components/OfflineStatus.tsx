@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Icon } from './Icon.tsx'
+import { InstallAppButton } from './InstallAppButton.tsx'
 import {
   applyWaitingWorker,
   registerAppServiceWorker,
@@ -37,7 +38,7 @@ function statusMessage(
     return `${registrationError} 手入力と保存は続けられます。`
   }
   if (!readiness.supported) {
-    return 'この環境ではホーム画面起動やオフライン準備を使えません。手入力と保存は続けられます。'
+    return 'この環境ではオフライン準備を使えません。手入力と保存は続けられます。'
   }
   if (readiness.quotaExceeded) {
     return '保存領域が不足しています。オフライン用の資産を残せないことがあります。手入力と保存は続けられます。'
@@ -238,6 +239,7 @@ export function OfflineStatus() {
             保存してから再読み込みする
           </button>
         ) : null}
+        <InstallAppButton />
       </div>
     </StorageMenu>
   )
