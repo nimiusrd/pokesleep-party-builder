@@ -6,6 +6,7 @@ import {
   type MasterPokemon,
 } from '../data/masterCatalog.ts'
 import { displaySpecies } from './individual.ts'
+import { resolveIngredientPattern } from './speciesTraits.ts'
 import {
   DEFAULT_TARGET_LEVEL,
   type PartyMode,
@@ -297,14 +298,17 @@ function evaluateIngredient(
   }
 }
 
-export type RankInput = EvaluatedIndividual & { mode: 'rank' }
+export type RankInput = EvaluatedIndividual & { mode: 'rank'; ingredientPattern: string | null }
 
 export function evaluateIndividual(
   individual: Individual,
   settings: EvaluationSettings,
   catalog: MasterCatalog = publishedMasterCatalog,
 ): RankInput {
-  return projectIndividual(individual, settings, 'rank', catalog)
+  const evaluated = projectIndividual(individual, settings, 'rank', catalog)
+  const assumed = evaluated.assumedMasterId ? catalog.pokemonById.get(evaluated.assumedMasterId) : undefined
+  const names = evaluated.ingredients.map(({ name }) => name)
+  return { ...evaluated, ingredientPattern: resolveIngredientPattern(assumed?.ingredientSlots, names) }
 }
 
 export function evaluatePartyMember(

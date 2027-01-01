@@ -30,12 +30,16 @@ export function changeSpecies(fields: SpeciesFields, species: string) {
 }
 
 // A/B/C はその食材が初めて候補になる枠。2枠目が A でも、Lv.60 専用の食材は C。
-function ingredientPattern(slots: MasterIngredientSlot[] | undefined, names: readonly (string | null)[]) {
+export function resolveIngredientPattern(slots: MasterIngredientSlot[] | undefined, names: readonly (string | null)[]) {
   if (!slots || slots.some((slot) => slot.customizable)) return null
-  const pattern = slots.map((slot, index) => {
+  return slots.map((slot, index) => {
     const matches = (s: MasterIngredientSlot) => s.candidates.some(({ name }) => name === names[index])
     return matches(slot) ? 'ABC'[slots.findIndex(matches)] : '?'
   }).join('')
+}
+
+function ingredientPattern(slots: MasterIngredientSlot[] | undefined, names: readonly (string | null)[]) {
+  const pattern = resolveIngredientPattern(slots, names)
   return pattern === '???' ? null : pattern
 }
 

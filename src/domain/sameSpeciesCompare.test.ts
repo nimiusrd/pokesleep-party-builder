@@ -166,7 +166,7 @@ describe('same species comparison', () => {
     expect(first.fields.find((field) => field.key === 'team')?.value).toContain('おてつだいボーナスなし')
     expect(second.fields.find((field) => field.key === 'team')?.value).toContain('現在解放済み')
     expect(first.ranked.score).toBe(120)
-    expect(second.ranked.score).toBe(20)
+    expect(second.ranked).toMatchObject({ score: 10, composition: { pattern: 'ABC', score: 0 } })
     expect(result.differingFieldKeys).toContain('team')
     expect(result.differingFieldKeys).toContain('ingredients')
   })
@@ -580,12 +580,28 @@ describe('v3 comparison conditions', () => {
       expect(ranked.targetIngredientAssumed).toBe(true)
       expect(ranked.targetIngredient).toBe('ピュアなオイル')
     }
-    expect(assumed.aligned.find(({ ranked }) => ranked.individualId === 'other')?.ranked.score).toBe(0)
+    expect(assumed.aligned.map(({ ranked, place }) => [ranked.individualId, ranked.score, place])).toEqual([
+      ['other', 40, 1], ['origin', 0, 2],
+    ])
     const explicit = compareSameSpecies(origin, selected, trained({ targetIngredient: 'ワカクサ大豆' }))
     expect(explicit.ingredientReference).toBeNull()
-    expect(explicit.aligned.map(({ ranked }) => ranked.score)).toEqual([40, 10])
+    const scores = (result: typeof assumed) => result.aligned.map(({ ranked, place }) => [ranked.individualId, ranked.results, place])
+    expect(scores(explicit)).toEqual(scores(assumed))
     expect(explicit.aligned.every(({ ranked }) => !ranked.targetIngredientAssumed)).toBe(true)
     expect(compareSameSpecies(origin, [other], trained()).sharedIngredient).toBe('ワカクサ大豆')
+  })
+
+  it('uses a mapped candidate for the shared target when the origin has an unmapped future slot', () => {
+    const origin = quaxly('unknown', { nature: 'まじめ' })
+    origin.ingredients[2].name = 'モーモーミルク'
+    const other = quaxly('mapped', { nature: 'まじめ' })
+    const result = compareSameSpecies(origin, [origin, other], trained())
+    expect(result.sharedIngredient).toBe('ピュアなオイル')
+    expect(result.aligned.map(({ ranked }) => ranked.individualId)).toEqual(['mapped'])
+    expect(result.pending[0].ranked).toMatchObject({
+      individualId: 'unknown', score: null, targetIngredient: 'ピュアなオイル',
+      missing: ['食材3枠「モーモーミルク」の対応'],
+    })
   })
 
   it('uses the shared evolution’s specialty even when the recorded specialty differs', () => {
