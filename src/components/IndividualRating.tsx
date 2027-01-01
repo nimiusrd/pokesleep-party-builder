@@ -5,26 +5,29 @@ import { formatPoints } from '../domain/rankTable.ts'
 import type { Individual } from '../domain/types.ts'
 import { useEvaluation } from '../evaluation/EvaluationContext.tsx'
 import { Icon } from './Icon.tsx'
+import { ItemGainBadges, useItemGains, type ItemGain } from './ItemEffect.tsx'
 import { RankDetail } from './RankDetail.tsx'
 
 type RankBadgesProps = {
   ranked: RankedIndividual
   showMode?: boolean
   gapLabel: string | null
+  gains?: ItemGain[]
 }
 
-export function RankBadges({ ranked, showMode = false, gapLabel }: RankBadgesProps) {
+export function RankBadges({ ranked, showMode = false, gapLabel, gains = [] }: RankBadgesProps) {
   const score = (
     <span className={ranked.rank === 'pending' ? 'rating-pending' : 'rating-score'} data-rank={ranked.rank}>
       {showMode && `${ranked.modeLabel} `}
       {ranked.score == null ? ranked.rankLabel : `${ranked.rank} ${formatPoints(ranked.score)}`}
     </span>
   )
-  if (!gapLabel) return score
+  if (!gapLabel && !gains.length) return score
   return (
     <span className="rating-ranks">
       {score}
-      <span className="rating-gap">{gapLabel}</span>
+      {gapLabel && <span className="rating-gap">{gapLabel}</span>}
+      <ItemGainBadges gains={gains} />
     </span>
   )
 }
@@ -42,7 +45,8 @@ export function IndividualRating({ individual, saved = false, compact = false, p
   const ranked = preview ?? rankIndividual(individual, settings)
   const pending = ranked.rank === 'pending'
   const heading = saved ? '保存した個体の評価' : individual.id ? '保存前の評価' : '評価結果'
-  const badges = <RankBadges ranked={ranked} showMode gapLabel={formatRankGap(ranked)} />
+  const gains = useItemGains(ranked)
+  const badges = <RankBadges ranked={ranked} showMode gapLabel={formatRankGap(ranked)} gains={gains} />
   const missing = pending && <p className="rating-missing">不足項目　{ranked.missing.join('、')}</p>
 
   if (compact) {

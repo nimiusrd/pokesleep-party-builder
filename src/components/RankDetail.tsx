@@ -1,15 +1,18 @@
 import { formatResult, type RankedIndividual } from '../domain/rankEvaluation.ts'
 import { formatPoints, formatSignedPoints, RANK_MODES, RANK_MODE_LABELS } from '../domain/rankTable.ts'
+import { ItemGainBadges, type ItemGain } from './ItemEffect.tsx'
 import { SubskillSeedPreview } from './SubskillSeedPreview.tsx'
 
 export function RankDetail({
   ranked,
   heading,
   gapLabel,
+  gains = [],
 }: {
   ranked: RankedIndividual
   heading: string
   gapLabel?: string | null
+  gains?: ItemGain[]
 }) {
   return (
     <section className="rank-detail" aria-label={heading}>
@@ -17,6 +20,7 @@ export function RankDetail({
       <p className="rank-line rating-ranks">
         <span>{ranked.modeLabel}のランク: {ranked.rankLabel}</span>
         {gapLabel && <span className="rating-gap">{gapLabel}</span>}
+        <ItemGainBadges gains={gains} />
       </p>
       {ranked.role === 'ingredient' ? (
         <p className="roster-meta">

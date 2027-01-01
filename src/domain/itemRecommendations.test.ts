@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { DEFAULT_EVALUATION_SETTINGS } from './evaluationSettings.ts'
 import { createEmptyDraft, createIndividual } from './individual.ts'
 import {
-  DEFAULT_ITEM_FILTERS, itemRecommendations, selectItemCandidates, type ItemFilters,
+  bestItemGains, DEFAULT_ITEM_FILTERS, itemRecommendations, selectItemCandidates, type ItemFilters,
 } from './itemRecommendations.ts'
 import { rankIndividual } from './rankEvaluation.ts'
 import { simulateSubskillSeed } from './subskillSeed.ts'
@@ -40,6 +40,63 @@ function rows(individuals: Individual[], filters: Partial<ItemFilters> = {}) {
 }
 
 describe('育成アイテム候補と個体詳細', () => {
+  it('たね・ミント・併用の時期を独立に選び、同じLvの未使用時と比べる', () => {
+    const individual = sample('クワッス', 14, [food, speed, inventory, bonus, exp], 'ずぶとい')
+    const ranked = rankIndividual(individual, settings)
+    const gains = bestItemGains(ranked)
+    expect(gains).toMatchObject([
+      { item: 'seed', start: 25, end: 49, count: 2, delta: 30, before: { score: 84 }, after: { score: 114 } },
+      { item: 'mint', start: 70, end: 70, count: 1, delta: 10, before: { score: 90 }, after: { score: 100 } },
+      { item: 'both', start: 70, end: 70, count: 5, delta: 40, before: { score: 90 }, after: { rank: 'SSS', score: 130 } },
+    ])
+    const { periods } = simulateSubskillSeed(ranked)
+    for (const gain of gains) {
+      const period = periods.find(({ start }) => start === gain.start)!
+      expect(gain.before).toEqual(period.before.practical)
+      const results = { seed: period.full?.after, mint: period.mint, both: period.full?.both }
+      expect(gain.after).toEqual(results[gain.item]?.practical)
+    }
+  })
+
+  it('同じ上昇幅でも、S止まりの期間を除外してSSになる期間を選ぶ', () => {
+    const individual = sample('クワッス', 14, [food, sleep, energy, bonus, exp], 'ずぶとい')
+    const ranked = rankIndividual(individual, settings)
+    const [now] = simulateSubskillSeed(ranked).periods
+    expect(now.full?.after.practical).toMatchObject({ rank: 'S', score: 94 })
+    expect(bestItemGains(ranked)).toMatchObject([
+      { item: 'seed', start: 70, end: 70, delta: 20, after: { rank: 'SS' } },
+      { item: 'both', start: 14, end: 69, delta: 30, after: { rank: 'SS' } },
+    ])
+  })
+
+  it('得点がSS相当でもランク上限でAになる場合はバッジを出さない', () => {
+    const individual = sample('ヒコザル', 25, [speed, bonus, berry, sleep, 'スキル確率アップS'], 'ゆうかん')
+    const ranked = rankIndividual(individual, { ...settings, rankMode: 'complete' })
+    const [now] = simulateSubskillSeed(ranked).periods
+    expect(now.full?.after.complete).toMatchObject({ provisionalRank: 'SS', rank: 'A' })
+    expect(bestItemGains(ranked)).toEqual([])
+  })
+
+  it('きのみ役の全強化では速度の加点と食材確率の減点をどちらも反映する', () => {
+    const individual = sample('ワニノコ', 50, [berry, speed, food, bonus, exp], 'ひかえめ')
+    const ranked = rankIndividual(individual, { ...settings, rankMode: 'complete' })
+    expect(bestItemGains(ranked)).toMatchObject([
+      { item: 'seed', count: 2, delta: 5, after: { rank: 'SS', score: 90 } },
+      { item: 'mint', count: 1, delta: 20, after: { rank: 'SS', score: 105 } },
+      { item: 'both', count: 3, delta: 25, after: { rank: 'SSS', score: 110 } },
+    ])
+  })
+
+  it.each([
+    { individual: sample('ワニノコ', 25, [berry, speed, bonus, exp, sleep]), item: 'seed', reason: 'たね単独と同点' },
+    { individual: sample('ワニノコ', 50, [berry, bonus, inventory, 'おてつだいスピードM', sleep], 'ひかえめ'), item: 'mint', reason: 'ミント単独と同点' },
+    { individual: cotton, item: 'seed', reason: '未使用より高くてもたね単独より低い' },
+    { individual: { ...cotton, mintUsed: true }, item: 'seed', reason: 'ミント使用済み' },
+  ])('併用バッジを表示しない場合（$reason）', ({ individual, item }) => {
+    const gains = bestItemGains(rankIndividual(individual, settings))
+    expect(gains.map((gain) => gain.item)).toEqual([item])
+  })
+
   it.each([
     [duck, 'seed', 14, 49, 'S', 80, 'SS', 100, 1],
     [tink, 'seed', 25, 49, 'A', 75, 'S', 85, 1],

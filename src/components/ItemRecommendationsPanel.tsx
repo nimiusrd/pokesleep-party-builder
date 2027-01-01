@@ -8,7 +8,8 @@ import { RANK_MODE_LABELS, RANK_MODES, type RankMode } from '../domain/rankTable
 import { LAST_USE_LEVEL } from '../domain/subskillSeed.ts'
 import type { Individual } from '../domain/types.ts'
 import { useEvaluation } from '../evaluation/EvaluationContext.tsx'
-import { deltaLabel, PeriodResults, rangeLabel, resultLabel, targetLabel } from './SubskillSeedPreview.tsx'
+import { rangeLabel, targetLabel } from './ItemEffect.tsx'
+import { deltaLabel, ItemPreview, resultLabel } from './SubskillSeedPreview.tsx'
 
 function itemLabel({ item, cost }: ItemPlan) {
   if (item === 'both') return `併用（たね${cost.seed}個・ミント${cost.mint}個）`
@@ -80,11 +81,7 @@ function Comparison({ candidate, plan }: Selection) {
       <Identity individual={individual} />
       <p>{ranked.assumedState} ・ {ranked.roleLabel}{ranked.targetIngredient && ` ・ ${ranked.targetIngredient}`}</p>
       <strong>{ranked.modeLabel}　{itemLabel(plan)}　{rangeLabel(plan)}</strong>
-      {plan.best.target && <p>狙う強化　{targetLabel(plan.best.target)}</p>}
-      {ranked.evaluated.mintUsed && <p>まっしろミント使用済み</p>}
-      {plan.periods.map((period) => (
-        <PeriodResults key={period.start} period={period} mode={ranked.mode} target={plan.best.target ?? undefined} />
-      ))}
+      <ItemPreview ranked={ranked} periods={plan.periods} singleSeed target={plan.best.target ?? undefined} />
     </div>
   )
 }
