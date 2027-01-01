@@ -27,6 +27,10 @@ export function berryDictionaryUrl(): string {
   return resolvePublicAsset('ocr/berry-features.json')
 }
 
+export function ribbonDictionaryUrl(): string {
+  return resolvePublicAsset('ocr/ribbon-features.json')
+}
+
 export function ocrNoticeUrl(): string {
   return resolvePublicAsset('ocr/NOTICE.txt')
 }

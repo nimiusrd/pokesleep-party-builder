@@ -72,8 +72,10 @@ try {
   await expectOk('/ocr/placeholder-dict.txt', 'placeholder-dictionary')
   const dictionary = JSON.parse(await expectOk('/ocr/ingredient-features.json'))
   deepStrictEqual(dictionary, await buildIngredientDictionary(), 'Served OCR dictionary differs from validated source')
-  const berries = JSON.parse(await expectOk('/ocr/berry-features.json'))
-  deepStrictEqual(berries, JSON.parse(await readFile('public/ocr/berry-features.json', 'utf8')))
+  for (const name of ['berry', 'ribbon']) {
+    const path = `/ocr/${name}-features.json`
+    deepStrictEqual(JSON.parse(await expectOk(path)), JSON.parse(await readFile(`public${path}`, 'utf8')))
+  }
   await expectOk('/ocr/NOTICE.txt', 'SHA-256')
   await expectOk('/ocr/paddleocr-worker.js', 'worker-transport-request')
   await expectOk('/workers/asset-check.worker.js', 'asset-check-worker')
@@ -138,11 +140,10 @@ try {
     const response = await fetch(origin + path, { method: 'HEAD', redirect: 'error' })
     if (!response.ok) throw new Error(`Shell asset ${path} returned ${response.status}`)
   }
-  if (!precache.shell.includes('/pokesleep-party-builder/ocr/berry-features.json')) {
-    throw new Error('Berry dictionary is missing from the versioned shell')
-  }
-  if (!precache.shell.includes('/pokesleep-party-builder/ocr/ingredient-features.json')) {
-    throw new Error('Ingredient dictionary is missing from the versioned shell')
+  for (const name of ['berry', 'ingredient', 'ribbon']) {
+    if (!precache.shell.includes(`/pokesleep-party-builder/ocr/${name}-features.json`)) {
+      throw new Error(`${name} dictionary is missing from the versioned shell`)
+    }
   }
   if (precache.scope !== '/pokesleep-party-builder/') {
     throw new Error('Precache manifest scope is not limited to the project path')
