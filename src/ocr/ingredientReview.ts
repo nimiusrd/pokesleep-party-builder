@@ -1,8 +1,16 @@
 import { hasSingleIngredientLeader } from './ingredientIcon.ts'
 import { leadingSpecies, suggestSpeciesForms, type selectedSpecies, type SpeciesEvidence } from './suggestSpecies.ts'
-import type { IngredientRanking } from './types.ts'
+import type { IngredientCandidate, IngredientRanking } from './types.ts'
 
 type Species = NonNullable<ReturnType<typeof selectedSpecies>>
+
+// 表示順の先頭と、種族・個数の支持も類似度も同じ候補だけが同率1位。
+function reviewRanking(candidates: IngredientCandidate[], supported: (name: string) => boolean) {
+  const [first] = candidates
+  const leaderCount = candidates.filter(({ name, score }) =>
+    supported(name) === supported(first.name) && !hasSingleIngredientLeader(Math.abs(first.score - score))).length
+  return { candidates, leaderCount }
+}
 
 // Lv.30・60の入力補助専用。種族推定に使う画像単独の採用条件は変えない。
 const LATER_SLOT_PREFILL_THRESHOLD = 0.94
@@ -31,7 +39,9 @@ export function reviewIngredient(
 ) {
   const { candidates } = image
   const count = evidence.ingredients[index]?.count
-  if (count == null || !candidates.length) return { candidates, automatic: [], alternatives: [] }
+  if (count == null || !candidates.length) {
+    return { ...reviewRanking(candidates, () => false), automatic: [], alternatives: [] }
+  }
   const species = explicit ? (selected ? [selected] : []) : independentSpecies(evidence, index)
   const matchingNames = (entry: Species) => {
     const slot = entry.slots[index]
@@ -60,5 +70,5 @@ export function reviewIngredient(
   // 画像の順位表にない食材も含める。種族が同率なら首位全件で成立し得る名前を重複なく数える。
   const alternatives = automatic && !image.clipped
     ? [...new Set(currentMatches.flat())].filter((name) => name !== first) : []
-  return { candidates: ordered, automatic: automatic ? [first] : [], alternatives }
+  return { ...reviewRanking(ordered, supported), automatic: automatic ? [first] : [], alternatives }
 }

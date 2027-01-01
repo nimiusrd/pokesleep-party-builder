@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { INGREDIENT_UNLOCK_LEVELS } from '../domain/evaluation.ts'
 import { LEVEL_OPTIONS, SKILL_LEVEL_OPTIONS, SPECIALTY_OPTIONS, TYPE_OPTIONS } from '../domain/individualOptions.ts'
 import type { IndividualInput } from '../domain/individualInput.ts'
@@ -26,8 +26,10 @@ type Props = {
   review?: {
     compact: boolean
     speciesInfo: ReactNode
+    speciesSuggestion: ReactNode
     berryCount: ReactNode
     ingredientInfo: ReactNode
+    ingredientSuggestions: ReactNode[]
     ingredientChoices: ReactNode
     inventory: ReactNode
     mainSkill: ReactNode
@@ -58,6 +60,20 @@ export function IndividualFields({
   form, traits, onChange, onMintChange, onSpeciesChange, onIngredientName, onIngredientCount, onSubskill, review,
 }: Props) {
   const level = Number(form.level) || null
+  const [showSpecies, setShowSpecies] = useState(false)
+  const species = (
+    <>
+      <div className="species-row">
+        <SpeciesSelect fields={form} traits={traits} onChange={(changes) => {
+          // 基本情報を閉じたまま種族を選んでも、続けてフォルムを選べるようにする。
+          if (review?.compact) setShowSpecies(true)
+          onSpeciesChange(changes)
+        }} />
+      </div>
+      {review?.speciesSuggestion}
+      {review?.speciesInfo}
+    </>
+  )
   const identity = (
     <div className="identity-fields">
       <div className="profile-grid">
@@ -78,10 +94,7 @@ export function IndividualFields({
             onChange={(event) => onChange('nickname', event.target.value)} />
         </label>
       </div>
-      <div className="species-row">
-        <SpeciesSelect fields={form} traits={traits} onChange={onSpeciesChange} />
-      </div>
-      {review?.speciesInfo}
+      {!review?.compact && species}
     </div>
   )
   const mainSkill = (
@@ -98,6 +111,7 @@ export function IndividualFields({
       <IngredientSelects index={index} slot={slot}
         onNameChange={(value) => onIngredientName(index, value)}
         onCountChange={(value) => onIngredientCount(index, value)} />
+      {review?.ingredientSuggestions[index]}
     </div>
   ))
   const subskills = (
@@ -130,7 +144,7 @@ export function IndividualFields({
   if (review?.compact) {
     return (
       <div className="detail-sheet review-sheet">
-        <details className="review-profile">
+        <details className="review-profile" onToggle={(event) => setShowSpecies(event.currentTarget.open)}>
           <ProfileSummary form={form} traits={traits} />
           {identity}
           <div className="detail-body">
@@ -141,6 +155,9 @@ export function IndividualFields({
             {review.mainSkill}
           </div>
         </details>
+        <div hidden={!showSpecies && !review.speciesSuggestion}>
+          <div className="identity-fields review-species">{species}</div>
+        </div>
         <section className="detail-section skills-section">
           <h4><Icon name="spark" />サブスキル</h4>
           <div className="detail-body slot-group">{subskills}</div>
