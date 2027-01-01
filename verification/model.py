@@ -1,4 +1,4 @@
-"""Issue #62. Observation rules and bounded ranking, independent of the app."""
+"""Formal checks of OCR evidence, candidate ranking and missing field resolution."""
 import argparse
 import json
 import os
@@ -6,39 +6,15 @@ from pathlib import Path
 
 import z3 as z
 
-LEVELS = (10, 25, 50, 70, 80)
+from verification.completion import field_checks, fixed_slot_width, image_checks, slot_checks
+from verification.proof import check, one_of
+from verification.robustness import limits, margin_checks, source_checks, weight_checks
+from verification.scoring import food_checks, order_checks, score_checks, trait_checks
+from verification.unlocks import LEVELS, unlock_checks
+
 RANK_BOUND = 5
 MATCH, MISMATCH, UNKNOWN = 1, 0, -1
 OUTPUT = Path(__file__).parent / "out"
-
-
-def check(name, assumptions, property_, timeout_ms=10_000):
-    """Check non-vacuity before attempting to refute the claim."""
-    solver = z.Solver()
-    solver.set(timeout=timeout_ms)
-    solver.add(*assumptions)
-    premise = solver.check()
-    record = {"property": name, "premise": str(premise)}
-    if premise == z.sat:
-        solver.add(z.Not(property_))
-        result = solver.check()
-        record["negation"] = str(result)
-        if result == z.unsat:
-            return {**record, "status": "proved"}
-        if result == z.sat:
-            model = solver.model()
-            record["counterexample"] = {d.name(): str(model[d]) for d in model.decls()}
-            record["status"] = "counterexample"
-    elif premise == z.unsat:
-        record["status"] = "inconsistent"
-    if "status" not in record:
-        record.update(status="incomplete", reason=solver.reason_unknown())
-    record["smt2"] = solver.to_smt2()
-    return record
-
-
-def one_of(value, choices):
-    return z.Or([value == choice for choice in choices])
 
 
 def inventory_checks(omit_eight=False):
@@ -116,6 +92,9 @@ def berry_type_checks():
                 z.Not(usable), disabled)], delta == 0)
     yield check("type/threshold", [*domain, manual == 0, usable, z.Not(disabled),
                 best * 10 == 9, second * 10 <= 8], delta == z.If(inferred == target, 3, -3))
+    yield check("type/accept-iff", [*domain, manual == 0],
+                (delta != 0) == z.And(usable, z.Not(disabled), best >= z.RealVal("0.90"),
+                                       second + z.RealVal("1/1000000000000") < best))
 
 
 def specialty_checks():
@@ -159,7 +138,7 @@ def ranking_checks():
     # Symbolic sorted prefix of length 0..RANK_BOUND. Each input index is a distinct identity.
     ids = range(RANK_BOUND)
     n = z.Int("length")
-    score = [z.Int(f"score{i}") for i in ids]
+    score = [z.Real(f"score{i}") for i in ids]
     conflicts = [z.Int(f"conflicts{i}") for i in ids]
     verdict = [z.Int(f"verdict{i}") for i in ids]
     pairs = [(i, j) for i in ids for j in ids if i < j]
@@ -201,18 +180,39 @@ def ranking_checks():
         for i, j in pairs]))
 
 
+def build_report(omit_eight=False):
+    width = fixed_slot_width()
+    checks = [
+        *inventory_checks(omit_eight), *berry_type_checks(), *specialty_checks(), *unlock_checks(),
+        *field_checks(), *slot_checks(width), *image_checks(), *food_checks(width), *trait_checks(),
+        *score_checks(), *ranking_checks(), *order_checks(), *source_checks(width),
+        *margin_checks(), *weight_checks(),
+    ]
+    return {"z3": z.get_version_string(), "rankBound": RANK_BOUND, "fixedSlotWidth": width,
+            "omitEight": omit_eight, "checks": checks, "limits": list(limits())}
+
+
+def failures(report):
+    return [c for c in report["checks"] if c["status"] != "proved"] + [
+        c for c in report["limits"] if c["status"] != "counterexample"]
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--omit-eight", action="store_true", help="inject a test fault into the inference model")
     args = parser.parse_args()
-    checks = [*inventory_checks(args.omit_eight), *berry_type_checks(), *specialty_checks(), *ranking_checks()]
-    failed = [c for c in checks if c["status"] != "proved"]
-    report = {"z3": z.get_version_string(), "rankBound": RANK_BOUND, "omitEight": args.omit_eight, "checks": checks}
+    report = build_report(args.omit_eight)
+    checks, examples = report["checks"], report["limits"]
+    failed = failures(report)
     OUTPUT.mkdir(exist_ok=True)
     (OUTPUT / "model.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-    summary = (f"## タイプ・得意・最大所持数のZ3検査（{report['z3']}）\n\n"
-               f"前提が SAT、反例が UNSAT の性質は {len(checks)-len(failed)} / {len(checks)} 件。"
-               f"タイプ採点、得意候補、所持数補正、欠損・解放境界と、0〜{RANK_BOUND} 件の同順位処理を検査。\n")
+    proved = sum(c["status"] == "proved" for c in checks)
+    reproduced = sum(c["status"] == "counterexample" for c in examples)
+    summary = (f"## OCRの欠損時の導出と種族推定のZ3検査（{report['z3']}）\n\n"
+               f"前提が SAT、反例が UNSAT の性質は {proved} / {len(checks)} 件。"
+               f"保証できない主張の反例を {reproduced} / {len(examples)} 件再現。\n\n"
+               f"固定食材枠は最大{report['fixedSlotWidth']}候補。順位は0〜{RANK_BOUND}件の列と"
+               "任意長の同順位群の分割を検査。前提と数式は docs/ocr-derivation.md を参照。\n")
     for case in failed:
         summary += f"\n- {case['property']} — {case['status']}\n"
         print(json.dumps({k: v for k, v in case.items() if k != "smt2"}))
