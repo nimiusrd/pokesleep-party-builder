@@ -56,8 +56,8 @@ describe('育成アイテムの使用区間と抽選結果', () => {
     const simulations = itemTimingSamples.map(simulate)
     const changes = simulations.map(([now]) => compareRanks(now.mint!.practical.rank, now.before.practical.rank))
     expect(changes.filter((change) => change < 0)).toHaveLength(3)
-    expect(changes.filter((change) => change === 0)).toHaveLength(22)
-    expect(changes.filter((change) => change > 0)).toHaveLength(17)
+    expect(changes.filter((change) => change === 0)).toHaveLength(21)
+    expect(changes.filter((change) => change > 0)).toHaveLength(18)
     const betterTogether = simulations.filter((periods) => periods.some(({ before, mint, best, combined }) => {
       const both = combined?.best?.both?.practical
       return both && [before, mint!, best!.after].every((result) => compareRanked(both, result.practical) < 0)

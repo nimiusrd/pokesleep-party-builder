@@ -174,12 +174,9 @@ export function rankFromScore(role: RankRole, score: number): RankLetter {
 }
 
 export function chanceLimit(role: RankRole, chance: number): RankLetter | null {
-  if (role === 'ingredient' && chance <= 0) return 'A'
-  if (role === 'skill') {
-    if (chance <= 0) return 'B'
-    if (chance < 40) return 'A'
-  }
-  return null
+  if (role !== 'skill') return null
+  if (chance <= 0) return 'B'
+  return chance < 40 ? 'A' : null
 }
 
 export function formatPoints(score: number): string {

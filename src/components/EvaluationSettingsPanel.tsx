@@ -136,7 +136,7 @@ export function EvaluationSettingsPanel({ comparing = false }: { comparing?: boo
         onChange={(name) => setTargetIngredient(name || null)}
       />
       <p className="hint">
-        食材役は未解放を含む3枠の並びで採点します（{ingredientPoints}）。
+        食材役は合計点だけでランクが決まります。食材構成は未解放を含む3枠の並びで採点します（{ingredientPoints}）。
         性格による食材確率の補正は上昇で+{INGREDIENT_NATURE_POINTS.up}点、下降で{INGREDIENT_NATURE_POINTS.down}点です。
         目的の食材は一致の確認に使い、点数やランクには影響しません。
         空欄なら初期・Lv.30・Lv.60の重みを1・1・2として、合計が最大の食材を仮選択します。同じなら早い枠を優先します。

@@ -69,7 +69,14 @@ describe('育成アイテム候補と個体詳細', () => {
     ])
   })
 
-  it('得点がSS相当でもランク上限でAになる場合はバッジを出さない', () => {
+  it('食材確率小計が0点でも速度の強化でSからSSに上がる食材役にバッジを出す', () => {
+    const individual = sample('クワッス', 25, [speed, bonus, sleep, exp, energy], 'ゆうかん')
+    expect(bestItemGains(rankIndividual(individual, settings))).toMatchObject([
+      { item: 'seed', count: 1, before: { rank: 'S', score: 90 }, after: { rank: 'SS', score: 100, chance: 0 } },
+    ])
+  })
+
+  it('スキル役で得点がSS相当でもランク上限でAになる場合はバッジを出さない', () => {
     const individual = sample('ヒコザル', 25, [speed, bonus, berry, sleep, 'スキル確率アップS'], 'ゆうかん')
     const ranked = rankIndividual(individual, { ...settings, rankMode: 'complete' })
     const [now] = simulateSubskillSeed(ranked).periods
@@ -200,9 +207,9 @@ describe('育成アイテム候補と個体詳細', () => {
     const mix = sample('クワッス', 25, [food, 'おてつだいスピードM', bonus, energy, exp], 'ようき')
     const plans = rows([mix])[0].plans
     expect(plans).toMatchObject([
-      { item: 'both', cost: { seed: 1, mint: 1 }, best: { rankGain: 3, delta: 50, after: { rank: 'SSS' } } },
-      { item: 'mint', best: { rankGain: 2, delta: 30 } },
-      { item: 'seed', best: { rankGain: 2, delta: 20 } },
+      { item: 'both', cost: { seed: 1, mint: 1 }, before: { rank: 'S' }, best: { rankGain: 2, delta: 50, after: { rank: 'SSS' } } },
+      { item: 'mint', best: { rankGain: 1, delta: 30 } },
+      { item: 'seed', best: { rankGain: 1, delta: 20 } },
     ])
     expect(rows([{ ...mix, mintUsed: true }])[0].plans).toMatchObject([{ item: 'seed' }])
     expect(rows([tink, mint], { item: 'both' })).toEqual([])

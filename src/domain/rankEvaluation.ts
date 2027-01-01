@@ -254,10 +254,9 @@ function scoreMode(
 
   const limit = chanceLimit(role, chance)
   if (limit) {
-    const label = role === 'ingredient' ? '食材' : 'スキル'
     caps.push({
       limit,
-      reason: `${label}確率補正が${formatPoints(chance)}（${chance <= 0 ? '0点以下' : '0点超4点未満'}）`,
+      reason: `スキル確率補正が${formatPoints(chance)}（${chance <= 0 ? '0点以下' : '0点超4点未満'}）`,
     })
   }
   const provisionalRank = rankFromScore(role, score)

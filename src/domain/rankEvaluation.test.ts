@@ -200,11 +200,11 @@ describe('rank table v3', () => {
   })
 
   it.each([
-    [-1, 'B', 'A'], [0, 'B', 'A'], [1, 'A', null],
-    [39, 'A', null], [40, null, null], [41, null, null],
-  ] as const)('caps weighted chance at %i tenths', (chance, skill, ingredient) => {
+    [-1, 'B'], [0, 'B'], [1, 'A'], [39, 'A'], [40, null], [41, null],
+  ] as const)('only caps the skill role at %i tenths of weighted chance', (chance, skill) => {
     expect(chanceLimit('skill', chance)).toBe(skill)
-    expect(chanceLimit('ingredient', chance)).toBe(ingredient)
+    expect(chanceLimit('ingredient', chance)).toBeNull()
+    expect(chanceLimit('berry', chance)).toBeNull()
   })
 
   // #82 の採点用入力を現行の配点で評価する。SPは例の識別用。
@@ -226,7 +226,7 @@ describe('rank table v3', () => {
     ['カヌチャン', 515, 16, 'きのみ', 'せっかち', ['あんみんトマト', 'あんみんトマト', 'ほっこりポテト'],
       [berry, bonus, '最大所持数アップS', speedS, 'スキルレベルアップS'], 'SS', 102, 'SS', 105],
     ['パンプジン', 3101, 54, '食材', 'ゆうかん', ['ずっしりカボチャ', 'ずっしりカボチャ', 'ずっしりカボチャ'],
-      ['スキルレベルアップM', 'リサーチEXPボーナス', speedM, speedS, bonus], 'A', 87, 'A', 110],
+      ['スキルレベルアップM', 'リサーチEXPボーナス', speedM, speedS, bonus], 'S', 87, 'SS', 110],
   ] as const)('scores #82 %s SP%i', (species, _sp, level, specialty, nature, food, skills, rank, score, finalRank, finalScore) => {
     const candidate = individual(skills, {
       species, form: species === 'ウパー' ? 'パルデア' : null, level, specialty, nature,
@@ -411,33 +411,31 @@ describe('rank table v3', () => {
     expect(rankIndividual(candidate, settings()).results).toEqual(automatic.results)
   })
 
-  it('keeps the probability cap separate from the composition and helping bonus', () => {
+  it('ranks by total score even when ingredient chance is zero or negative', () => {
     const candidate = individual([speedM, speedS, bonus])
     for (const result of Object.values(rankIndividual(candidate, settings()).results)) {
       expect(result).toMatchObject({
-        score: 100, provisionalRank: 'SS', rank: 'A', chance: 0,
-        caps: [{ limit: 'A', reason: '食材確率補正が0点（0点以下）' }],
+        score: 100, provisionalRank: 'SS', rank: 'SS', chance: 0, caps: [],
       })
     }
     const negative = individual([speedM, speedS, bonus, ingredientS], { nature: 'いじっぱり' })
-    expect(rankIndividual(negative, settings())).toMatchObject({
-      score: 96, provisionalRank: 'S', rank: 'A', chance: -14,
-      caps: [{ limit: 'A', reason: '食材確率補正が-1.4点（0点以下）' }],
+    expect(rankIndividual(negative, settings()).results).toMatchObject({
+      practical: { score: 96, provisionalRank: 'S', rank: 'S', chance: -14, caps: [] },
+      complete: { score: 100, provisionalRank: 'SS', rank: 'SS', chance: -10, caps: [] },
     })
   })
 
   it.each([
-    ['いじっぱり', 140],
-    ['わんぱく', 130],
-    ['しんちょう', 130],
-    ['ようき', 130],
-  ] as const)('applies the ingredient penalty for %s separately from speed and clears both with a mint', (nature, score) => {
+    ['いじっぱり', 140, 'SS'],
+    ['わんぱく', 130, 'S'],
+    ['しんちょう', 130, 'S'],
+    ['ようき', 130, 'S'],
+  ] as const)('applies the ingredient penalty for %s separately from speed and clears both with a mint', (nature, score, practicalRank) => {
     const candidate = individual([bonus, speedM, speedS, ingredientS, ingredientM], { level: 50, nature })
     const ranked = rankIndividual(candidate, settings())
     expect(ranked.reasons).toContain(`性格「${nature}」食材おてつだい確率↓（-3点）`)
     expect(ranked.results.practical).toMatchObject({
-      score: score - 32, chance: -2, rank: 'A',
-      caps: [{ limit: 'A', reason: '食材確率補正が-0.2点（0点以下）' }],
+      score: score - 32, chance: -2, rank: practicalRank, caps: [],
     })
     expect(ranked.results.complete).toMatchObject({ score, chance: 30, rank: 'SSS', caps: [] })
     const minted = rankIndividual({ ...candidate, mintUsed: true }, settings())
