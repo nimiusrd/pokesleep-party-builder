@@ -11,6 +11,7 @@ import { createIndexedDbRepository, type AppRepository } from '../storage/reposi
 import * as dictionary from '../ocr/ingredientDictionary.ts'
 import * as engine from '../ocr/engine.ts'
 import * as speciesSuggestions from '../ocr/suggestSpecies.ts'
+import * as worker from '../pwa/register.ts'
 import { loadLocalIngredientFeatures } from '../ocr/featureStore.ts'
 import type { RecognitionOutput } from '../ocr/pipeline.ts'
 import type { DetailExtraction, IngredientRanking } from '../ocr/types.ts'
@@ -271,11 +272,14 @@ describe('Import page', () => {
     it('discards a failed engine and aborts a pending retry on cancel', async () => {
       const user = userEvent.setup()
       const reset = vi.spyOn(engine, 'resetOcrEngine')
+      const check = vi.spyOn(worker, 'checkForAppUpdate')
       recognizeScreenshot
         .mockRejectedValueOnce(new Error('初期化に失敗しました。'))
         .mockImplementationOnce(() => new Promise(() => {}))
       renderImport()
       await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), new File(['image'], 'test.png', { type: 'image/png' }))
+      expect(await screen.findByText(/初期化に失敗しました。/)).toBeVisible()
+      expect(check).not.toHaveBeenCalled()
       await user.click(await screen.findByRole('button', { name: '再試行' }))
       expect(screen.getByRole('status')).toHaveClass('status-running')
       expect(reset).toHaveBeenCalledOnce()
@@ -284,6 +288,43 @@ describe('Import page', () => {
       await user.click(screen.getByRole('button', { name: '中止' }))
       expect(signal.aborted).toBe(true)
       expect(reset).toHaveBeenCalledTimes(2)
+    })
+
+    it('offers an offline retry of the same file without suggesting an update', async () => {
+      const user = userEvent.setup()
+      const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+      const check = vi.spyOn(worker, 'checkForAppUpdate')
+      recognizeScreenshot.mockRejectedValueOnce(new engine.OcrModuleLoadError(new TypeError('offline')))
+        .mockResolvedValueOnce(detailResult())
+      renderImport()
+      const file = new File(['detail'], 'test.png', { type: 'image/png' })
+      await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), file)
+      const message = await screen.findByText(/インターネットに接続して「再試行」/)
+      expect(message).not.toHaveTextContent(/更新|再読み込み/)
+      expect(check).not.toHaveBeenCalled()
+      online.mockReturnValue(true)
+      await user.click(screen.getByRole('button', { name: '再試行' }))
+      expect(await screen.findByDisplayValue('すず')).toBeInTheDocument()
+      expect(recognizeScreenshot.mock.calls[1][0]).toBe(file)
+    })
+
+    it('checks for an update and gives batch-specific recovery steps without discarding the queue', async () => {
+      const user = userEvent.setup()
+      const check = vi.spyOn(worker, 'checkForAppUpdate').mockResolvedValue()
+      recognizeScreenshot.mockRejectedValueOnce(new engine.OcrModuleLoadError(new TypeError('missing')))
+        .mockResolvedValue(detailResult())
+      renderImport()
+      const files = ['first.png', 'second.png'].map(name => new File(['detail'], name, { type: 'image/png' }))
+      await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), files)
+      const message = await screen.findByText(/「連続評価を中止」.*「更新あり」/)
+      expect(message).not.toHaveTextContent('キャンセル')
+      expect(check).toHaveBeenCalledOnce()
+      await user.click(screen.getByRole('button', { name: '再試行' }))
+      expect(await screen.findByText('1 / 2 枚目')).toBeVisible()
+      await user.click(await screen.findByRole('button', { name: '保存せず次へ' }))
+      expect(await screen.findByText('2 / 2 枚目')).toBeVisible()
+      expect(recognizeScreenshot.mock.calls[1][0]).toBe(files[0])
+      expect(recognizeScreenshot.mock.calls[2][0]).toBe(files[1])
     })
 
     it('shows Android update steps on demand when the app is missing from the share sheet', async () => {

@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import App from '../App.tsx'
+import { OcrModuleLoadError } from '../ocr/engine.ts'
 import { extractDetail } from '../ocr/extractDetail.ts'
 import * as pipeline from '../ocr/pipeline.ts'
 import * as worker from '../pwa/register.ts'
@@ -170,14 +171,21 @@ describe('OfflineStatus', () => {
     expect(await indexedDbRepository.listIndividuals()).toHaveLength(1)
   })
 
-  it('protects a retryable image and respects an earlier choice to update later', async () => {
-    vi.spyOn(pipeline, 'recognizeScreenshot').mockRejectedValue(new Error('読み取り失敗'))
-    renderWithUpdate('/roster/add')
+  it('explains how to recover a missing OCR module without applying a deferred update', async () => {
+    const cause = new TypeError('Failed to fetch dynamically imported module: https://example.test/assets/dist-old.js')
+    vi.spyOn(pipeline, 'recognizeScreenshot').mockRejectedValue(new OcrModuleLoadError(cause))
+    const { waiting } = renderWithUpdate('/roster/add')
     fireEvent.click(await screen.findByRole('button', { name: 'あとで' }))
     fireEvent.change(screen.getByLabelText('PNG / JPEG を選ぶ'), {
       target: { files: [new File(['image'], 'selected.png', { type: 'image/png' })] },
     })
     await screen.findByRole('button', { name: '再試行' })
+    const message = screen.getByRole('status')
+    expect(message).toHaveTextContent(/OCRツールを読み込めませんでした。.*「キャンセル」.*「更新あり」.*スクショを選び直し/)
+    expect(message).not.toHaveTextContent(/dynamically imported|https:/)
+    expect(screen.getByRole('button', { name: '手入力で続ける' })).toBeEnabled()
+    expect(waiting.postMessage).not.toHaveBeenCalled()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '更新あり' })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'キャンセル' }))
     expect(await screen.findByRole('button', { name: '更新あり' })).toBeVisible()

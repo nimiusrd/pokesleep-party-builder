@@ -41,6 +41,19 @@ export async function registerAppServiceWorker(
   }
 }
 
+// 開いたままの画面でも更新を検出する。適用は既存の更新ダイアログに任せる。
+export async function checkForAppUpdate(registration?: ServiceWorkerRegistration): Promise<void> {
+  try {
+    const scope = resolvePublicAsset('')
+    const current = registration ?? await navigator.serviceWorker?.getRegistration(scope)
+    if (current?.scope === scope && current.active && !current.installing && !current.waiting) {
+      await current.update()
+    }
+  } catch {
+    // 確認できなくても再試行や手入力を妨げない。
+  }
+}
+
 // キャッシュの有無では判定できない。実際の共有先を担当する Worker に、画像や POST を使わずに問い合わせる。
 export async function canReceiveShare(): Promise<boolean> {
   const workers = navigator.serviceWorker
