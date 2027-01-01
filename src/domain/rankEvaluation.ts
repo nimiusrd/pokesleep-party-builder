@@ -9,12 +9,14 @@ import {
 import type { EvaluationSettings } from './evaluationSettings.ts'
 import { HELPING_BONUS_NAME } from './partySummary.ts'
 import {
+  BERRY_FINDING,
   chanceLimit,
   compareRanks,
   DEFERRED_SLOTS,
   formatPoints,
   FULL_WEIGHT,
   INGREDIENT_PATTERN_POINTS,
+  isInventoryUpgrade,
   natureEffect,
   NATURE_POINTS,
   NATURE_STAT_LABELS,
@@ -23,6 +25,9 @@ import {
   RANK_TABLE_VERSION,
   RANK_VALUE_LABELS,
   rankFromScore,
+  SKILL_INVENTORY_LIMIT,
+  skillBerryBase,
+  skillInventoryBase,
   specialtyToRole,
   SUBSKILL_POINTS,
   TARGET_INGREDIENT_WEIGHTS,
@@ -49,7 +54,7 @@ type ScoredSlot = {
 }
 
 export type RankResult = {
-  // 0.1点単位。表示する時だけ formatPoints を使う。
+  // 表示点の10倍。Lv.80枠の半点も丸めず、表示時だけ formatPoints を使う。
   slots: ScoredSlot[]
   chance: number | null
   composition: { pattern: string; score: number } | null
@@ -81,18 +86,20 @@ export type RankedIndividual = RankResult & {
   evaluated: RankInput
 }
 
-export function resolveRankedMainSkill(evaluated: EvaluatedIndividual): RankedMainSkill {
-  const display = evaluated.mainSkill ?? (evaluated.currentSpecies ? evaluated.recordedMainSkill : null)
+export function resolveRankedMainSkill(evaluated: EvaluatedIndividual, fallback: string | null = null): RankedMainSkill {
+  const recorded = evaluated.currentSpecies ? evaluated.recordedMainSkill : null
+  const display = evaluated.mainSkill ?? recorded ?? fallback
   if (!display) {
     return { display: null, classified: null, source: 'missing' }
   }
   const mew = parseMewSkill(display)
+  const fromMaster = evaluated.mainSkill
+    ? evaluated.assumedMasterId !== evaluated.evolution.currentMasterId
+    : !recorded
   return {
     display,
     classified: mew ? mew.effect : identifyMainSkill(display),
-    source: evaluated.assumedMasterId !== evaluated.evolution.currentMasterId && evaluated.mainSkill
-      ? 'master'
-      : 'individual',
+    source: fromMaster ? 'master' : 'individual',
   }
 }
 
@@ -163,7 +170,9 @@ function checkInputs(evaluated: RankInput, role: RankRole | null) {
   missing.push(...missingSkills)
   const unconfirmed = [...missingIngredients, ...missingSkills]
   if (role === 'skill' && !evaluated.mainSkill) {
-    unconfirmed.push('仮定した姿のメインスキル（発動適性のみ評価）')
+    unconfirmed.push(skills.some(s => s.name === BERRY_FINDING)
+      ? '仮定した姿のメインスキル（きのみの数Sの配点は評価の前提を参照）'
+      : '仮定した姿のメインスキル（発動適性のみ評価）')
   }
   if (evaluated.mainSkill && parseMewSkill(evaluated.mainSkill)?.effect === null) {
     unconfirmed.push('オールマイティーの設定中のスキル')
@@ -192,11 +201,34 @@ function fixedPoints(evaluated: RankInput, role: RankRole) {
   return { composition, nature, chance, reasons }
 }
 
+// 同じ組み合わせを実用・完成で使い、係数だけを方式ごとに変える。
+function prepareSkills(skills: Skill[], role: RankRole, mainSkill: RankedMainSkill, capacity: number | null) {
+  const berry = skills.find(s => s.name === BERRY_FINDING)
+  const seen = new Set<string>()
+  let remaining = SKILL_INVENTORY_LIMIT
+  return skills.map(({ unlockLevel, name }) => {
+    const row = SUBSKILL_POINTS.find(item => item.name === name)
+    const duplicate = seen.has(name)
+    seen.add(name)
+    let base = row?.[role] ?? 0
+    let effectiveLevel = unlockLevel
+    if (role === 'skill' && name === BERRY_FINDING) {
+      base = skillBerryBase(mainSkill.classified)
+    } else if (role === 'skill' && isInventoryUpgrade(name) && !duplicate) {
+      // 解放順に上限枠を消費。きのみSが後なら、両方が揃う時点で評価する。
+      base = Math.min(remaining, skillInventoryBase(name, capacity, !!berry))
+      remaining -= base
+      if (base && berry) effectiveLevel = Math.max(unlockLevel, berry.unlockLevel)
+    }
+    return { unlockLevel, name, base, effectiveLevel, duplicate, chance: row?.chance }
+  })
+}
+
 function scoreMode(
   mode: RankMode,
   role: RankRole | null,
   currentLevel: number | null,
-  skills: Skill[],
+  skills: ReturnType<typeof prepareSkills>,
   fixed: ReturnType<typeof fixedPoints> | null,
   missing: string[],
 ): RankResult {
@@ -208,28 +240,23 @@ function scoreMode(
   }
 
   const caps: RankResult['caps'] = []
-  const seen = new Set<string>()
   let score = (fixed.composition?.score ?? 0) + fixed.nature
   let chance = fixed.chance
-  const slots = skills.map(({ unlockLevel, name }) => {
+  const slots = skills.map(({ unlockLevel, name, base, effectiveLevel, duplicate, chance: affectsChance }) => {
     // 現在Lvが空欄なら、実用の採点に限ってLv.70・80枠を未解放とみなす。
-    const deferred = mode === 'practical' && (currentLevel == null || currentLevel < unlockLevel)
-      ? DEFERRED_SLOTS[unlockLevel] : undefined
+    const deferred = mode === 'practical' && (currentLevel == null || currentLevel < effectiveLevel)
+      ? DEFERRED_SLOTS[effectiveLevel] : undefined
     const weight = deferred?.weight ?? FULL_WEIGHT
-    const row = SUBSKILL_POINTS.find((item) => item.name === name)
-    const base = row?.[role] ?? 0
-    const duplicate = seen.has(name)
-    seen.add(name)
     const points = duplicate ? 0 : base * weight
     score += points
-    if (row?.chance) chance += points
-    if (role === 'berry' && name === 'きのみの数S' && deferred && !duplicate) {
+    if (affectsChance) chance += points
+    if (role === 'berry' && name === BERRY_FINDING && deferred && !duplicate) {
       caps.push({ limit: deferred.berryLimit, reason: `きのみの数SがLv${unlockLevel}で未解放` })
     }
     return { unlockLevel, name, base, weight, score: points, duplicate }
   })
 
-  if (role === 'berry' && !seen.has('きのみの数S')) {
+  if (role === 'berry' && !skills.some(s => s.name === BERRY_FINDING)) {
     caps.push({ limit: 'B', reason: 'きのみの数Sなし' })
   }
   const limit = chanceLimit(role, chance)
@@ -263,14 +290,16 @@ export function rankEvaluated(
   const role = evaluated.specialty === 'オール' && settings.rankRole !== 'auto'
     ? settings.rankRole : specialtyToRole(evaluated.specialty)
   const roleLabel = role ? RANK_ROLE_LABELS[role] : '役割未確定'
-  const mainSkill = resolveRankedMainSkill(evaluated)
   const { missing, unconfirmed, skills, ingredientsReady } = checkInputs(evaluated, role)
+  const skillBerry = role === 'skill' && skills.some(s => s.name === BERRY_FINDING)
+  const mainSkill = resolveRankedMainSkill(evaluated, skillBerry ? evaluated.masterMainSkill : null)
   const targetIngredient = role === 'ingredient'
     ? settings.targetIngredient ?? (ingredientsReady ? bestIngredient(evaluated.ingredients) : null)
     : null
   const targetIngredientAssumed = Boolean(targetIngredient && !settings.targetIngredient)
   const fixed = role && !missing.length ? fixedPoints(evaluated, role) : null
-  const score = (mode: RankMode) => scoreMode(mode, role, evaluated.currentLevel, skills, fixed, missing)
+  const prepared = role && !missing.length ? prepareSkills(skills, role, mainSkill, evaluated.baseInventory) : []
+  const score = (mode: RankMode) => scoreMode(mode, role, evaluated.currentLevel, prepared, fixed, missing)
   const results = { practical: score('practical'), complete: score('complete') }
 
   const bonus = skills.find(({ name }) => name === HELPING_BONUS_NAME)
@@ -288,6 +317,19 @@ export function rankEvaluated(
       ? `（分類: ${mainSkill.classified}）` : ''
     const source = mainSkill.source === 'individual' ? '個体の記録' : '仮定した姿'
     premises.push(`メインスキル: ${mainSkill.display}${classified} / ${source}`)
+  }
+  if (skillBerry) {
+    const base = skillBerryBase(mainSkill.classified)
+    premises.push(`きのみの数Sの基礎点は${base}点（${mainSkill.classified ?? '分類未確認のため標準点'}）`)
+  }
+  if (role === 'skill' && skills.some(s => isInventoryUpgrade(s.name))) {
+    const capacity = evaluated.baseInventory
+    premises.push(capacity == null
+      ? '基準所持数が不明のため最大所持数アップは0点'
+      : `基準所持数${capacity}個・きのみの数S${skillBerry ? 'あり' : 'なし'}。最大所持数アップは解放順に合計${SKILL_INVENTORY_LIMIT}点まで`)
+    if (prepared.some(s => s.effectiveLevel > s.unlockLevel)) {
+      premises.push('実用では、きのみの数Sより先に解放する最大所持数アップにも、きのみの数Sの枠の係数を使います。')
+    }
   }
 
   const selected = results[settings.rankMode]

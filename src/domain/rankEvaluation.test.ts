@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { publishedMasterCatalog } from '../data/masterCatalog.ts'
-import { evaluateIndividual, evaluatePartyMember, evaluatedAsIndividual } from './evaluation.ts'
+import { evaluateIndividual, evaluatePartyMember, evaluatedAsIndividual, evaluateTrainingPreview } from './evaluation.ts'
 import { DEFAULT_EVALUATION_SETTINGS, type EvaluationSettings } from './evaluationSettings.ts'
 import { createEmptyDraft, createIndividual } from './individual.ts'
-import { rankIndividual, resolveRankedMainSkill } from './rankEvaluation.ts'
+import { rankEvaluated, rankIndividual, resolveRankedMainSkill } from './rankEvaluation.ts'
 import { chanceLimit, rankFromScore, RANK_TABLE_VERSION } from './rankTable.ts'
 import { createParty } from './party.ts'
 import { summarizeParty } from './partySummary.ts'
@@ -54,6 +54,105 @@ const abb: IndividualDraft['ingredients'] = [
   { name: leek, count: 2 },
   { name: leek, count: 3 },
 ]
+
+describe('スキル役のきのみの数Sと最大所持数アップ', () => {
+  const inventoryS = '最大所持数アップS'
+  const inventoryM = '最大所持数アップM'
+  const inventoryL = '最大所持数アップL'
+  const sleep = '睡眠EXPボーナス'
+
+  it.each([
+    ['りゅうせいぐん(きのみバースト)', 2],
+    ['たくわえる(エナジーチャージS)', 1.5],
+    ['エナジーチャージS(ゆめのかけら)', 1.5],
+    ['エナジーチャージM', 1.5],
+    ['おてつだいサポートS', 1],
+    ['おてつだいサポートM', 1],
+    ['おてつだいブースト(でんき)', 1],
+    ['きのみジュース(げんきオールS)', 0],
+    ['マイナス(料理パワーアップS)', 0],
+    ['料理チャンスS', 0],
+    ['プラス(食材ゲットS)', 0],
+    ['はどうだん(ゆめのかけらゲットS)', 0],
+    ['料理アシストS', 2],
+    ['げんきエールS', 2],
+    [null, 2],
+  ] as const)('メインスキル %s の配点を確率小計から除外する', (mainSkill, base) => {
+    const candidate = individual([berry, skillM, skillS, bonus, sleep], {
+      species: 'テスト用', specialty: 'スキル', mainSkill,
+    })
+    const { complete } = rankIndividual(candidate, settings()).results
+    expect(complete.slots[0].base).toBe(base)
+    expect(complete).toMatchObject({ score: 100 + base * 10, chance: 70 })
+  })
+
+  it('個体の記録が空なら評価する姿のメインスキルを使い、記録があれば優先する', () => {
+    const candidate = individual([skillM, skillS, bonus, berry, inventoryM], { species: 'ミミッキュ' })
+    const ranked = rankIndividual(candidate, settings())
+    expect(ranked.mainSkill).toMatchObject({ classified: 'きのみバースト', source: 'master' })
+    expect(ranked.results.complete).toMatchObject({ score: 130, rank: 'SSS', chance: 70 })
+    const mew = individual([skillM, skillS, bonus, berry, sleep], {
+      species: 'ミュウ', mainSkill: 'オールマイティー(料理チャンスS)',
+    })
+    const recorded = rankIndividual(mew, settings({ rankRole: 'skill' }))
+    expect(recorded.mainSkill).toMatchObject({ classified: '料理チャンスS', source: 'individual' })
+    expect(recorded.results.complete.score).toBe(100)
+  })
+
+  it('進化先のメインスキルと基準所持数を取込プレビューでも使う', () => {
+    const candidate = individual([skillM, skillS, speedM, berry, inventoryM], {
+      species: 'イーブイ', mainSkill: '食材ゲットS',
+    })
+    const config = settings({ evolutionByIndividualId: { candidate: '0196' } })
+    const ranked = rankIndividual(candidate, config)
+    expect(ranked.evaluated).toMatchObject({ mainSkill: 'エナジーチャージM', baseInventory: 21 })
+    expect(ranked.results.complete).toMatchObject({ score: 115, rank: 'SS' })
+    const { input } = evaluateTrainingPreview(candidate, config, [], '0196')
+    expect(rankEvaluated(input, config).results).toEqual(ranked.results)
+  })
+
+  it.each([
+    [15, [0.5, 1, 1], 0.5],
+    [16, [0.5, 1, 1], 0],
+    [22, [0.5, 1, 1], 0],
+    [23, [0.5, 0.5, 0.5], 0],
+    [27, [0.5, 0.5, 0.5], 0],
+    [28, [0, 0, 0], 0],
+    [null, [0, 0, 0], 0],
+  ] as const)('基準所持数 %s でS・M・Lをきのみの数Sの有無で採点する', (capacity, withBerry, withoutBerry) => {
+    const catalog = structuredClone(publishedMasterCatalog)
+    catalog.pokemonById.get('0702')!.baseInventory = capacity
+    for (const [index, name] of [inventoryS, inventoryM, inventoryL].entries()) {
+      for (const other of [berry, sleep]) {
+        const candidate = individual([skillM, skillS, speedM, other, name], { species: 'デデンネ' })
+        const input = evaluateIndividual(candidate, settings(), catalog)
+        const { complete } = rankEvaluated(input, settings()).results
+        const base = other === berry ? withBerry[index] : withoutBerry
+        expect(complete.slots[4].base).toBe(base)
+        expect(complete).toMatchObject({ score: 90 + 10 * base, rank: base === 1 ? 'SS' : 'S', chance: 70 })
+      }
+    }
+  })
+
+  it.each([[50, 87.5, 8], [70, 91.5, 10], [80, 95, 10]])(
+    'Lv.%iで両方が揃う枠の係数を使い、所持数は合計1点までとする',
+    (level, score, weight) => {
+      const candidate = individual([inventoryS, skillM, skillS, berry, inventoryM], { species: 'エーフィ', level })
+      const { practical, complete } = rankIndividual(candidate, settings()).results
+      expect(practical).toMatchObject({ score, chance: 70 })
+      expect(practical.slots[0]).toMatchObject({ base: 0.5, weight })
+      expect(complete.score).toBe(95)
+      expect(complete.slots[4]).toMatchObject({ base: 0.5, score: 5 })
+    },
+  )
+
+  it('重複枠は上限を消費せず、所持数が加点されても確率上限を維持する', () => {
+    const candidate = individual([inventoryS, inventoryS, bonus, inventoryM, berry], { species: 'ミミッキュ' })
+    const { practical, complete } = rankIndividual(candidate, settings()).results
+    expect(practical.slots.map(slot => slot.score)).toEqual([1.5, 0, 30, 1.5, 6])
+    expect(complete).toMatchObject({ score: 60, chance: 0, provisionalRank: 'A', rank: 'B' })
+  })
+})
 
 describe('rank table v3', () => {
   it.each([

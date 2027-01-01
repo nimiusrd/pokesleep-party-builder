@@ -305,6 +305,15 @@ describe('重複判定と必要個数', () => {
 })
 
 describe('評価の前提と保留', () => {
+  it('きのみの数Sがあるデデンネは所持数SからMへの強化で完成がSSに届く', () => {
+    const individual = sample('デデンネ', 25, [inventory, berry, 'スキル確率アップM', trigger, 'おてつだいスピードM'])
+    const [period] = simulate(individual, 'complete').periods
+    expect(period.before.complete).toMatchObject({ rank: 'S', score: 95, chance: 70 })
+    expect(period.best).toMatchObject({
+      from: inventory, after: { complete: { rank: 'SS', score: 100, chance: 70 } },
+    })
+  })
+
   it('両方式でスキル確率の上限を再計算し、元の評価・個体・設定を変えない', () => {
     const individual = sample('イーブイ', 25, [trigger, berry, 'おてつだいスピードM', bonus, exp], 'ゆうかん')
     const config = { ...settings, evolutionByIndividualId: { sample: '0134' }, targetIngredient: soy }
@@ -313,7 +322,10 @@ describe('評価の前提と保留', () => {
     const { periods } = simulateSubskillSeed(ranked)
     for (const mode of ['practical', 'complete'] as const) {
       expect(periods[0].before[mode]).toMatchObject({ rank: 'A', chance: 20, caps: [{ limit: 'A' }] })
-      expect(periods[0].best?.after[mode]).toMatchObject({ rank: mode === 'practical' ? 'SS' : 'SSS', chance: 50, caps: [] })
+      // 進化先のシャワーズは食材ゲットSなので、きのみの数Sは0点。
+      expect(periods[0].best?.after[mode]).toMatchObject({
+        rank: 'SS', score: mode === 'practical' ? 104 : 110, chance: 50, caps: [],
+      })
     }
     expect({ individual, config, ranked }).toEqual(original)
     expect(rankIndividual(individual, config)).toEqual(original.ranked)

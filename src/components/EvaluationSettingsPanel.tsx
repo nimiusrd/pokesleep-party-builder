@@ -12,6 +12,7 @@ import {
   RANK_ROLE_LABELS,
   RANK_TABLE_SOURCE_NOTE,
   RANK_TABLE_VERSION,
+  SKILL_INVENTORY_LIMIT,
 } from '../domain/rankTable.ts'
 
 const ingredientPoints = Object.entries(INGREDIENT_PATTERN_POINTS)
@@ -139,6 +140,10 @@ export function EvaluationSettingsPanel({ comparing = false }: { comparing?: boo
         目的の食材は一致の確認に使い、点数やランクには影響しません。
         空欄なら初期・Lv.30・Lv.60の重みを1・1・2として、合計が最大の食材を仮選択します。同じなら早い枠を優先します。
         {comparing ? '比較では起点の仮選択を全員に適用します。起点を外した場合や食材が不明な場合は、ほかの候補を使います。' : ''}
+      </p>
+      <p className="hint">
+        スキル役のきのみの数Sはメインスキルに応じて0〜2点です。
+        最大所持数アップは評価する姿の基準所持数ときのみの数Sの有無に応じて合計{SKILL_INVENTORY_LIMIT}点まで加算します。
       </p>
       <p className="hint">
         {RANK_TABLE_SOURCE_NOTE} 評価表の版は {RANK_TABLE_VERSION} です。
