@@ -68,7 +68,7 @@ describe('まっしろミントとたねの併用', () => {
   charizard.ingredients[2].name = 'げきからハーブ'
   const duck = quaxlyAbb(13, [bonus, levelUp, food, '食材確率アップM', trigger], 'さみしがり')
   it.each([
-    [sample('ワニノコ', 14, [berry, bonus, inventory, exp, sleep], 'ひかえめ'), 'A', 60, 'S', 80],
+    [sample('ワニノコ', 14, [berry, bonus, inventory, exp, sleep], 'ひかえめ'), 'A', 70, 'SS', 90],
     [sample('ヨーギラス', 16, [sleep, berry, trigger, exp, speed], 'ずぶとい', 'あったかジンジャー'), 'C', 33, 'B', 43],
     [charizard, 'B', 56, 'A', 66],
     [chimchar, 'SS', 100, 'S', 70],
@@ -154,8 +154,8 @@ describe('サブスキルのたねの使用時期', () => {
     ['エルフーン SP2986', sample('エルフーン', 51, [food, bonus, energy, speed, exp], 'ひかえめ', nuts),
       food, 51, 69, 'SS', 113, 'SSS', 133, speed],
     ['クワッス SP484', quaxly, food, 14, 49, 'S', 80, 'SS', 100, levelUp],
-    ['タツベイ SP534', bagon, speed, 50, 70, 'A', 60, 'S', 80, null],
-    ['カヌチャン SP539', tinkatink, speed, 25, 49, 'A', 60, 'S', 80, levelUp],
+    ['タツベイ SP534', bagon, speed, 50, 70, 'A', 75, 'S', 85, null],
+    ['カヌチャン SP539', tinkatink, speed, 25, 49, 'A', 75, 'S', 85, levelUp],
     ['ヒコザル SP587', sample('ヒコザル', 15, ['おてつだいスピードM', sleep, trigger, exp, energy], 'なまいき'),
       trigger, 50, 70, 'S', 70, 'SS', 100, null],
     ['ヒコザル SP544', sample('ヒコザル', 15, [sleep, trigger, energy, speed, exp], 'おとなしい'),
@@ -203,9 +203,9 @@ describe('サブスキルのたねの使用時期', () => {
     expect(later.plans[0]).toMatchObject({ certain: null, target: { from: speed, minimum: 1, guaranteed: 2 } })
   })
 
-  it('タツベイはLv.25で点数不変、Lv.50で速度ならS、食材ならA', () => {
+  it('タツベイは食材確率Mに強化すると0.5点下がり、速度MならSになる', () => {
     const { periods, plans } = simulate({ ...bagon, level: 25 })
-    expect(periods[0].outcomes).toMatchObject([{ from: food, delta: { practical: 0, complete: 0 } }])
+    expect(periods[0].outcomes).toMatchObject([{ from: food, delta: { practical: -5, complete: -5 } }])
     expect(periods[1].outcomes.map((result) => result.after.practical.rank)).toEqual(['S', 'A'])
     expect(plans[0]).toMatchObject({ certain: null, target: { from: speed, minimum: 1, guaranteed: 2 } })
   })

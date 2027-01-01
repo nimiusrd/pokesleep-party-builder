@@ -82,6 +82,7 @@ export function natureEffect(nature: string | null) {
 
 export const HELPING_BONUS_POINTS = 3
 export const BERRY_FINDING = 'きのみの数S'
+export const BERRY_FINDING_POINTS = 6
 export const DEFAULT_SKILL_BERRY_POINTS = 2
 export const SKILL_INVENTORY_LIMIT = 1
 
@@ -126,7 +127,7 @@ export function skillInventoryBase(name: InventoryUpgrade, capacity: number | nu
   return capacity < 23 && name !== '最大所持数アップS' ? 1 : 0.5
 }
 
-// 各行はきのみ・食材・スキル役の独自配点。確率補正だけを上限判定に使う。
+// chanceRole はそのサブスキルを確率小計にも含める役割。
 export const SUBSKILL_POINTS = [
   {
     name: 'おてつだいボーナス',
@@ -134,13 +135,13 @@ export const SUBSKILL_POINTS = [
     ingredient: HELPING_BONUS_POINTS,
     skill: HELPING_BONUS_POINTS,
   },
-  { name: BERRY_FINDING, berry: 5, ingredient: 0, skill: DEFAULT_SKILL_BERRY_POINTS },
-  { name: 'おてつだいスピードM', berry: 3, ingredient: 2, skill: 2 },
-  { name: 'おてつだいスピードS', berry: 1, ingredient: 1, skill: 1 },
-  { name: '食材確率アップM', berry: 0, ingredient: 4, skill: 0, chance: true },
-  { name: '食材確率アップS', berry: 0, ingredient: 2, skill: 0, chance: true },
-  { name: 'スキル確率アップM', berry: 0, ingredient: 0, skill: 5, chance: true },
-  { name: 'スキル確率アップS', berry: 0, ingredient: 0, skill: 2, chance: true },
+  { name: BERRY_FINDING, berry: BERRY_FINDING_POINTS, ingredient: 0, skill: DEFAULT_SKILL_BERRY_POINTS },
+  { name: 'おてつだいスピードM', berry: 2.5, ingredient: 2, skill: 2 },
+  { name: 'おてつだいスピードS', berry: 1.5, ingredient: 1, skill: 1 },
+  { name: '食材確率アップM', berry: -0.5, ingredient: 4, skill: 0, chanceRole: 'ingredient' },
+  { name: '食材確率アップS', berry: 0, ingredient: 2, skill: 0, chanceRole: 'ingredient' },
+  { name: 'スキル確率アップM', berry: 0, ingredient: 0, skill: 5, chanceRole: 'skill' },
+  { name: 'スキル確率アップS', berry: 0, ingredient: 0, skill: 2, chanceRole: 'skill' },
 ]
 
 export const INGREDIENT_NATURE_POINTS = { up: 2.5, down: -3 } as const
@@ -148,17 +149,14 @@ export const INGREDIENT_NATURE_POINTS = { up: 2.5, down: -3 } as const
 type NaturePoints = Record<keyof NatureEffect, number>
 
 export const NATURE_POINTS: Record<RankRole, Partial<Record<NatureStat, NaturePoints>>> = {
-  berry: { speed: { up: 2, down: -2 } },
+  berry: { speed: { up: 2, down: -1.5 }, ingredient: { up: -0.5, down: 0.5 } },
   ingredient: { speed: { up: 1, down: -1 }, ingredient: INGREDIENT_NATURE_POINTS },
   skill: { speed: { up: 1, down: -1 }, skill: { up: 3, down: -3 } },
 }
 
 // 表示点の10倍で保持する。半点の30%は内部値1.5のまま丸めない。
 export const FULL_WEIGHT = 10
-export const DEFERRED_SLOTS: Partial<Record<number, { weight: number; berryLimit: RankLetter }>> = {
-  70: { weight: 8, berryLimit: 'S' },
-  80: { weight: 3, berryLimit: 'A' },
-}
+export const DEFERRED_WEIGHTS: Partial<Record<number, number>> = { 70: 8, 80: 3 }
 
 export const INGREDIENT_PATTERN_POINTS = { AAA: 40, ABB: 35, 'AAB・AAC': 10, ABA: -15, ABC: -20 } as const
 

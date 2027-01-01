@@ -546,7 +546,7 @@ describe('v3 comparison conditions', () => {
     const bonus = 'おてつだいボーナス'
     const origin = berry('first', [finder, speed])
     const roster = [
-      berry('capped', [speed, bonus, 'おてつだいスピードS'], 'ゆうかん'),
+      berry('no-finder', [speed, bonus, 'おてつだいスピードS'], 'ゆうかん'),
       berry('low', []),
       berry('late', [speed, bonus, 'おてつだいスピードS', finder], 'ゆうかん'),
       berry('strong', [finder, speed, bonus]),
@@ -559,8 +559,8 @@ describe('v3 comparison conditions', () => {
     const config = trained({ rankMode })
     const result = compareSameSpecies(origin, roster, config)
     expect(result.aligned.map(({ ranked, place }) => [ranked.rank, ranked.score, place])).toEqual([
-      ...(rankMode === 'practical' ? [['SSS', 110, 1], ['S', 130, 2]] : [['SSS', 140, 1], ['SSS', 110, 2]]),
-      ['S', 80, 3], ['S', 80, 3], ['S', 80, 3], ['B', 90, 6], ['B', 50, 7], ['C', 0, 8],
+      ['SSS', rankMode === 'practical' ? 138 : 150, 1], ['SSS', 115, 2],
+      ['SS', 90, 3], ['SS', 90, 3], ['S', 85, 5], ['S', 85, 5], ['A', 60, 7], ['C', 0, 8],
     ])
     expect(result.pending.map(({ place }) => place)).toEqual([null])
     const sorted = [...rankRoster(roster, config).values()].sort(compareRanked)

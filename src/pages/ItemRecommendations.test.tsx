@@ -78,8 +78,8 @@ describe('手持ちの育成アイテム候補', () => {
     await user.selectOptions(panel.getByLabelText('評価方式'), 'practical')
     await user.click(within(list).getByText(/ほかの時期・アイテム/))
     expect(list).toHaveTextContent('抽選・2通り中1通りでランク上昇')
-    expect(list).toHaveTextContent('最良 A 6点 → S 8点（+2点）')
-    expect(list).toHaveTextContent('最悪 A 6点 → A 6点（点数不変）')
+    expect(list).toHaveTextContent('最良 A 7.5点 → S 8.5点（+1点）')
+    expect(list).toHaveTextContent('最悪 A 7.5点 → A 7.5点（点数不変）')
     // jsdom にはネイティブダイアログの開閉処理がない。
     const dialog = panel.getByRole('dialog', { hidden: true }) as HTMLDialogElement
     dialog.showModal = () => { dialog.open = true }
@@ -89,8 +89,8 @@ describe('手持ちの育成アイテム候補', () => {
     expect(dialog).toHaveTextContent('実用 サブスキルのたね 1個 Lv.50〜70')
     expect(dialog).toHaveTextContent('狙う強化 Lv.25枠 おてつだいスピードS → M')
     const table = within(dialog).getByRole('table', { name: 'Lv.50〜70の評価比較' })
-    expect(table).toHaveTextContent('たねのみ最良S 8点+2点')
-    expect(table).toHaveTextContent('たねのみ最悪A 6点点数不変')
+    expect(table).toHaveTextContent('たねのみ最良S 8.5点+1点')
+    expect(table).toHaveTextContent('たねのみ最悪A 7.5点点数不変')
     await user.click(within(dialog).getByRole('button', { name: '閉じる' }))
     expect(dialog).not.toBeVisible()
     expect(await repository.listIndividuals()).toEqual([member])

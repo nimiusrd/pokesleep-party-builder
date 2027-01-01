@@ -457,9 +457,9 @@ describe('Import page', () => {
     await user.click(screen.getByText('基本情報を編集'))
     await user.type(screen.getByLabelText('種族'), 'ピカチュウ{Enter}')
     await user.type(screen.getByLabelText('Lv.50'), 'おてつだいスピードM{Enter}')
-    expect(within(preview).getByText('完成 SSS 12点')).toBeVisible()
+    expect(within(preview).getByText('完成 SSS 13点')).toBeVisible()
     await user.type(screen.getByLabelText('性格'), 'ゆうかん{Enter}')
-    expect(within(preview).getByText('完成 SSS 14点')).toBeVisible()
+    expect(within(preview).getByText('完成 SSS 15点')).toBeVisible()
     const breakdown = within(preview).getByRole('region', { name: '役割別の評価' })
     expect(breakdown).not.toBeVisible()
     await user.click(within(preview).getByText('評価結果'))
@@ -467,10 +467,10 @@ describe('Import page', () => {
     expect(await repository.listIndividuals()).toHaveLength(0)
     await user.click(screen.getByRole('button', { name: '手持ちに追加' }))
     const saved = await screen.findByRole('region', { name: '保存した個体の評価' })
-    expect(within(saved).getByText('完成 SSS 14点')).toBeVisible()
+    expect(within(saved).getByText('完成 SSS 15点')).toBeVisible()
     expect(saved).not.toHaveTextContent('段階差')
     await user.click(within(saved).getByText('評価の詳細'))
-    expect(within(saved).getByText('13.8点・SSS')).toBeVisible()
+    expect(within(saved).getByText('14.7点・SSS')).toBeVisible()
     await user.click(screen.getByRole('link', { name: '手持ちに戻る' }))
     expect(await screen.findByText('すず')).toBeVisible()
   })
@@ -596,16 +596,16 @@ describe('Import page', () => {
   })
 
   it.each([
-    ['complete', '完成 SSS 14点', '実用 S（2段階差）'],
-    ['practical', '実用 S 13点', '完成 SSS（2段階差）'],
+    ['complete', '完成 SS 9点', '実用 A（2段階差）'],
+    ['practical', '実用 A 7.8点', '完成 SS（2段階差）'],
   ] as const)('shows the same large rank gap before and after saving a scan in %s mode', async (rankMode, score, badge) => {
     const user = userEvent.setup()
     const read = (value: string) => ({ raw: value, value, status: 'ok' as const, score: 1 })
     const detail = detailExtraction({
       level: { raw: null, value: null, status: 'unread', score: null },
-      nickname: read('ピカチュウ'), nature: read('ゆうかん'),
+      nickname: read('ピカチュウ'), nature: read('まじめ'),
       subskills: [
-        read('おてつだいボーナス'), read('おてつだいスピードM'), read('おてつだいスピードS'),
+        read('おてつだいボーナス'), read('睡眠EXPボーナス'), read('最大所持数アップS'),
         read('きのみの数S'), read('最大所持数アップL'),
       ],
     })
@@ -627,7 +627,7 @@ describe('Import page', () => {
     expect(within(comparison).getByText(badge)).toBeVisible()
     await user.click(within(comparison).getByRole('link', { name: '取り込みに戻る' }))
 
-    // 同じ構成でもLv.70で実用の上限が外れ、両方ともSSSになる。
+    // 同じ構成でもLv.70できのみの数Sが満額になり、両方ともSSになる。
     await user.type(screen.getByLabelText('Lv'), '70{Enter}')
     expect(preview).not.toHaveTextContent('段階差')
     await user.clear(screen.getByLabelText('Lv'))
@@ -635,7 +635,7 @@ describe('Import page', () => {
     await user.clear(screen.getByLabelText('性格'))
     expect(preview).toHaveTextContent('判定保留')
     expect(preview).not.toHaveTextContent('段階差')
-    await user.type(screen.getByLabelText('性格'), 'ゆうかん{Enter}')
+    await user.type(screen.getByLabelText('性格'), 'まじめ{Enter}')
     await user.click(screen.getByRole('button', { name: '手持ちに追加' }))
     const saved = await screen.findByRole('region', { name: '保存した個体の評価' })
     expect(within(saved).getByText(score)).toBeVisible()

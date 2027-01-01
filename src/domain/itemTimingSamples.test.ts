@@ -56,8 +56,8 @@ describe('育成アイテムの使用区間と抽選結果', () => {
     const simulations = itemTimingSamples.map(simulate)
     const changes = simulations.map(([now]) => compareRanks(now.mint!.practical.rank, now.before.practical.rank))
     expect(changes.filter((change) => change < 0)).toHaveLength(3)
-    expect(changes.filter((change) => change === 0)).toHaveLength(25)
-    expect(changes.filter((change) => change > 0)).toHaveLength(14)
+    expect(changes.filter((change) => change === 0)).toHaveLength(22)
+    expect(changes.filter((change) => change > 0)).toHaveLength(17)
     const betterTogether = simulations.filter((periods) => periods.some(({ before, mint, best, combined }) => {
       const both = combined?.best?.both?.practical
       return both && [before, mint!, best!.after].every((result) => compareRanked(both, result.practical) < 0)
@@ -89,12 +89,12 @@ describe('育成アイテムの使用区間と抽選結果', () => {
       return totals
     }
     expect(counts(false)).toEqual({ available: 9, possible: 5, guaranteed: 4, mint: 3, any: 8 })
-    expect(counts(true)).toEqual({ available: 37, possible: 13, guaranteed: 10, mint: 3, any: 16 })
+    expect(counts(true)).toEqual({ available: 37, possible: 12, guaranteed: 10, mint: 3, any: 15 })
   })
 
   it.each([
     ['now', 5, 4, 8],
-    ['future', 13, 10, 16],
+    ['future', 12, 10, 15],
   ] as const)('#84 の一覧を合成42件の実用評価から抽出する（%s）', (timing, seed, guaranteed, total) => {
     const { candidates, pending } = itemRecommendations(itemTimingSamples.map(sampleIndividual), {
       ...DEFAULT_EVALUATION_SETTINGS, rankMode: 'practical',

@@ -41,19 +41,19 @@ function rows(individuals: Individual[], filters: Partial<ItemFilters> = {}) {
 
 describe('育成アイテム候補と個体詳細', () => {
   it.each([
-    [duck, 'seed', 14, 49, 'S', 80, 'SS', 100],
-    [tink, 'seed', 25, 49, 'A', 60, 'S', 80],
-    [cotton, 'seed', 51, 69, 'SS', 113, 'SSS', 133],
-    [mint, 'mint', 14, 70, 'A', 60, 'S', 80],
+    [duck, 'seed', 14, 49, 'S', 80, 'SS', 100, 1],
+    [tink, 'seed', 25, 49, 'A', 75, 'S', 85, 1],
+    [cotton, 'seed', 51, 69, 'SS', 113, 'SSS', 133, 1],
+    [mint, 'mint', 14, 70, 'A', 70, 'SS', 90, 2],
     [sample('ヨーギラス', 16, [sleep, berry, levelUp, exp, speed], 'ずぶとい', 'あったかジンジャー'),
-      'mint', 16, 70, 'C', 33, 'B', 43],
+      'mint', 16, 70, 'C', 33, 'B', 43, 1],
     [sample('リザードン', 66, ['食材確率アップM', sleep, speed, levelUp, 'おてつだいスピードM'],
-      'ずぶとい', 'マメミート', 'マメミート', 'げきからハーブ'), 'mint', 66, 70, 'B', 56, 'A', 66],
-  ] as const)('$species の代表案は個体詳細と同じLv・評価条件で比較する', (individual, item, start, end, rank, score, next, after) => {
+      'ずぶとい', 'マメミート', 'マメミート', 'げきからハーブ'), 'mint', 66, 70, 'B', 56, 'A', 66, 1],
+  ] as const)('$species の代表案は個体詳細と同じLv・評価条件で比較する', (individual, item, start, end, rank, score, next, after, rankGain) => {
     const [plan] = rows([individual])[0].plans
     expect(plan).toMatchObject({
       item, start, end, certain: { start, end }, before: { rank, score },
-      best: { after: { rank: next, score: after }, delta: after - score, rankGain: 1 },
+      best: { after: { rank: next, score: after }, delta: after - score, rankGain },
     })
     const detail = simulateSubskillSeed(rankIndividual(individual, settings))
     for (const level of [start, end]) {
@@ -72,7 +72,7 @@ describe('育成アイテム候補と個体詳細', () => {
     const [later] = rows([{ ...tink, level: 50 }])
     expect(later.plans).toMatchObject([{
       start: 50, end: 70, certain: null, guaranteedRankUp: false,
-      best: { target: { from: speed }, delta: 20 }, worst: { target: { from: levelUp }, delta: 0 },
+      best: { target: { from: speed }, delta: 10 }, worst: { target: { from: levelUp }, delta: 0 },
     }])
     expect(rows([{ ...tink, level: 50 }], { certainOnly: true })).toEqual([])
     expect(rows([{ ...tink, level: 71 }])).toEqual([])
@@ -165,15 +165,14 @@ describe('育成アイテム候補と個体詳細', () => {
   it('ランク上昇の時期が確定期間より短い場合は、Lv.70で再判定する', () => {
     const early = sample('カヌチャン', 49, [berry, speed, exp, bonus, sleep], 'ずぶとい')
     const seedOnly = { item: 'seed' } as const
-    const [before, after] = rows([early], seedOnly)[0].plans
-    expect(before).toMatchObject({
-      start: 70, end: 70, certain: { start: 49, end: 70 }, best: { rankGain: 2 },
-    })
-    expect(after).toMatchObject({
+    expect(rows([early], seedOnly)[0].plans).toMatchObject([{
       start: 49, end: 69, certain: { start: 49, end: 70 }, best: { rankGain: 1 },
-    })
-    expect(rows([early], { ...seedOnly, sort: 'timing' })[0].plans[0].start).toBe(49)
-    expect(rows([{ ...early, level: 70 }], seedOnly)[0].plans).toMatchObject([{ start: 70, best: { rankGain: 2 } }])
+    }])
+    const unlocked = { ...early, level: 70 }
+    expect(rows([unlocked], seedOnly)).toEqual([])
+    expect(rows([unlocked], { ...seedOnly, includePoints: true })[0].plans).toMatchObject([{
+      start: 70, end: 70, best: { rankGain: 0, delta: 10 },
+    }])
   })
 
   it('空の手持ちと進化先・Lv・サブスキルが不明な個体を順位に入れない', () => {
@@ -198,7 +197,7 @@ describe('候補の並べ替え', () => {
   const order = (filters: Partial<ItemFilters>) => rows(roster, filters).map(row => row.individual.id)
   it('上昇幅は段階数・点差・保証・残りLv順、同順位は手持ち順。重複はIDで除く', () => {
     expect(order({ includePoints: true })).toEqual([
-      big.id, duck.id, cotton.id, mint.id, tied.id, tink.id, dragon.id, monkey.id,
+      big.id, mint.id, duck.id, cotton.id, dragon.id, tied.id, tink.id, monkey.id,
     ])
   })
   it('確定時期は開始と終了までの残りLvを比べ、点差のみの確定も抽選より先に置く', () => {

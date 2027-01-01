@@ -214,7 +214,7 @@ describe('rank table v3', () => {
     ['ウパー', 449, 15, '食材', 'なまいき', ['リラックスカカオ', 'リラックスカカオ', 'リラックスカカオ'],
       ['スキルレベルアップM', ingredientS, ingredientM, bonus, '最大所持数アップM'], 'SS', 124, 'SSS', 130],
     ['ミズゴロウ', 668, 15, 'きのみ', 'わんぱく', ['ワカクサコーン', 'ワカクサコーン', 'モーモーミルク'],
-      [berry, '最大所持数アップS', ingredientM, speedM, skillS], 'A', 74, 'S', 80],
+      [berry, '最大所持数アップS', ingredientM, speedM, skillS], 'S', 80, 'S', 85],
     ['ヒコザル', 649, 15, 'スキル', 'なまいき', ['げきからハーブ', 'あったかジンジャー', 'めざましコーヒー'],
       [berry, '睡眠EXPボーナス', speedS, skillM, '最大所持数アップM'], 'SS', 100, 'SS', 110],
     ['ヒコザル', 544, 15, 'スキル', 'おとなしい', ['げきからハーブ', 'げきからハーブ', 'めざましコーヒー'],
@@ -222,9 +222,9 @@ describe('rank table v3', () => {
     ['ラウドボーン', 4213, 62, '食材', 'れいせい', ['とくせんリンゴ', 'とくせんリンゴ', 'とくせんリンゴ'],
       ['スキルレベルアップM', speedS, speedM, ingredientM, '最大所持数アップM'], 'SS', 127, 'SSS', 135],
     ['カヌチャン', 516, 14, 'きのみ', 'なまいき', ['あんみんトマト', 'あんみんトマト', 'リラックスカカオ'],
-      [bonus, '最大所持数アップS', 'げんき回復ボーナス', 'スキルレベルアップS', berry], 'B', 45, 'S', 80],
+      [bonus, '最大所持数アップS', 'げんき回復ボーナス', 'スキルレベルアップS', berry], 'B', 48, 'SS', 90],
     ['カヌチャン', 515, 16, 'きのみ', 'せっかち', ['あんみんトマト', 'あんみんトマト', 'ほっこりポテト'],
-      [berry, bonus, '最大所持数アップS', speedS, 'スキルレベルアップS'], 'S', 88, 'SS', 90],
+      [berry, bonus, '最大所持数アップS', speedS, 'スキルレベルアップS'], 'SS', 102, 'SS', 105],
     ['パンプジン', 3101, 54, '食材', 'ゆうかん', ['ずっしりカボチャ', 'ずっしりカボチャ', 'ずっしりカボチャ'],
       ['スキルレベルアップM', 'リサーチEXPボーナス', speedM, speedS, bonus], 'A', 87, 'A', 110],
   ] as const)('scores #82 %s SP%i', (species, _sp, level, specialty, nature, food, skills, rank, score, finalRank, finalScore) => {
@@ -243,22 +243,29 @@ describe('rank table v3', () => {
   })
 
   it.each([
-    [70, [berry, '最大所持数アップL'], 130, 'SSS', 'S', 8],
-    [80, ['最大所持数アップL', berry], 105, 'SS', 'A', 3],
-  ] as const)('caps a late berry finder until Lv%i and retains its points', (level, last, score, provisionalRank, rank, weight) => {
+    [70, [berry, '最大所持数アップL'], 138, 'SSS', 8],
+    [80, ['最大所持数アップL', berry], 108, 'SS', 3],
+  ] as const)('weights a late berry finder before Lv%i without a rank cap', (level, last, score, rank, weight) => {
     const candidate = individual([bonus, speedM, speedS, ...last], {
       species: 'ミズゴロウ', nature: 'ゆうかん', level: level - 1,
     })
     const before = rankIndividual(candidate, settings({ partyTargetLevel: 100 }))
     expect(before).toMatchObject({
-      role: 'berry', score, provisionalRank, rank,
-      caps: [{ limit: rank, reason: `きのみの数SがLv${level}で未解放` }],
+      role: 'berry', score, provisionalRank: rank, rank, caps: [],
     })
-    expect(before.slots.find((slot) => slot.name === berry)).toMatchObject({ base: 5, weight, score: 5 * weight })
-    expect(before.results.complete).toMatchObject({ score: 140, rank: 'SSS', caps: [] })
+    expect(before.slots.find((slot) => slot.name === berry)).toMatchObject({ base: 6, weight, score: 6 * weight })
+    expect(before.results.complete).toMatchObject({ score: 150, rank: 'SSS', caps: [] })
     const after = rankIndividual({ ...candidate, level }, settings({ partyMode: 'current' })).results.practical
-    expect(after).toMatchObject({ score: 140, rank: 'SSS', caps: [] })
+    expect(after).toMatchObject({ score: 150, rank: 'SSS', caps: [] })
     expect(after.slots.map(({ weight }) => weight)).toEqual([10, 10, 10, 10, level === 70 ? 3 : 10])
+  })
+
+  it('allows practical SSS even when berry finding unlocks at Lv80', () => {
+    const candidate = individual([bonus, speedM, speedS, '睡眠EXPボーナス', berry], {
+      species: 'ピカチュウ', nature: 'いじっぱり', level: 50,
+    })
+    const { practical } = rankIndividual(candidate, settings()).results
+    expect(practical).toMatchObject({ score: 113, rank: 'SSS', caps: [] })
   })
 
   it('does not cap other roles for a late berry finder', () => {
@@ -269,13 +276,36 @@ describe('rank table v3', () => {
     expect(food).toMatchObject({ score: 132, chance: 32, rank: 'SSS', caps: [] })
   })
 
-  it('only caps confirmed absence, including in complete mode', () => {
+  it('allows SS without berry finding in both modes', () => {
     const candidate = individual([bonus, speedM, speedS], { species: 'ピカチュウ', nature: 'ゆうかん' })
     for (const result of Object.values(rankIndividual(candidate, settings()).results)) {
-      expect(result).toMatchObject({ score: 90, provisionalRank: 'SS', rank: 'B', caps: [{ limit: 'B', reason: 'きのみの数Sなし' }] })
+      expect(result).toMatchObject({ score: 90, provisionalRank: 'SS', rank: 'SS', caps: [] })
     }
     const early = rankIndividual(individual([speedM, speedS, berry], { species: 'ピカチュウ', nature: 'ゆうかん' }), settings())
-    expect(early).toMatchObject({ score: 110, rank: 'SSS', caps: [] })
+    expect(early).toMatchObject({ score: 120, rank: 'SSS', caps: [] })
+  })
+
+  it.each([
+    [[berry], 'まじめ', 60, 'A'],
+    [[speedM, speedS], 'ゆうかん', 60, 'A'],
+    [[berry, speedS], 'おくびょう', 60, 'A'],
+    [[berry, ingredientS], 'ようき', 65, 'A'],
+    [[berry, ingredientM], 'まじめ', 55, 'B'],
+    [[berry], 'れいせい', 55, 'B'],
+    [[berry, ingredientM], 'ひかえめ', 35, 'C'],
+    [[bonus, speedM, speedS], 'いじっぱり', 95, 'SS'],
+  ] as const)('scores berry builds by points alone: %s, %s', (skills, nature, score, rank) => {
+    const candidate = individual(skills, { species: 'ピカチュウ', nature })
+    for (const result of Object.values(rankIndividual(candidate, settings()).results)) {
+      expect(result).toMatchObject({ score, chance: 0, provisionalRank: rank, rank, caps: [] })
+    }
+  })
+
+  it('weights the berry role ingredient penalty without rounding or adding to chance', () => {
+    const candidate = individual([berry, bonus, speedM, skillS, ingredientM], { species: 'ピカチュウ' })
+    const { practical, complete } = rankIndividual(candidate, settings()).results
+    expect(practical).toMatchObject({ score: 113.5, chance: 0, rank: 'SSS' })
+    expect(complete).toMatchObject({ score: 110, chance: 0, rank: 'SSS' })
   })
 
   it.each(SUBSKILL_UNLOCK_LEVELS)('holds an unread Lv%i slot in both modes', (level) => {
@@ -461,21 +491,21 @@ describe('rank table v3', () => {
   })
 
   it.each([
-    [null, 8, 3, 109, 'S'],
-    [1, 8, 3, 109, 'S'],
-    [69, 8, 3, 109, 'S'],
-    [70, 10, 3, 119, 'SSS'],
-    [75, 10, 3, 119, 'SSS'],
-    [79, 10, 3, 119, 'SSS'],
-    [80, 10, 10, 140, 'SSS'],
-    [100, 10, 10, 140, 'SSS'],
+    [null, 8, 3, 117, 'SSS'],
+    [1, 8, 3, 117, 'SSS'],
+    [69, 8, 3, 117, 'SSS'],
+    [70, 10, 3, 129, 'SSS'],
+    [75, 10, 3, 129, 'SSS'],
+    [79, 10, 3, 129, 'SSS'],
+    [80, 10, 10, 150, 'SSS'],
+    [100, 10, 10, 150, 'SSS'],
   ] as const)('applies the recorded level %s only to practical scoring', (level, weight70, weight80, score, rank) => {
     const candidate = individual([speedM, speedS, '最大所持数アップL', berry, bonus], {
       species: 'ピカチュウ', nature: 'ゆうかん', level,
     })
     const ranked = rankIndividual(candidate, { ...DEFAULT_EVALUATION_SETTINGS, partyTargetLevel: 100 })
     expect(ranked).toMatchObject({
-      mode: 'complete', rank: 'SSS', score: 140, missing: [], caps: [],
+      mode: 'complete', rank: 'SSS', score: 150, missing: [], caps: [],
       evaluated: { currentLevel: level, assumedLevel: level },
     })
     const { practical, complete } = ranked.results
