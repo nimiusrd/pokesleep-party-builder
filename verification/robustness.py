@@ -125,6 +125,18 @@ def weight_checks():
     yield check("weights/current-optimal-iff", [*domain, t == 3, f == 4],
                 (successes == optimum) == (y >= x))
 
+    # #106. Keep all non-type score terms fixed. The answer has a known
+    # type, while the competitor's type may be absent.
+    read, correct, known, same = z.Bools("readType correctType rivalKnown rivalMatches")
+    other = z.Real("otherMargin")
+
+    def margin(weight):
+        return other + signed(read, correct, weight) - signed(z.And(read, known), same, weight)
+
+    yield check("weights/type-margin", [],
+                z.If(read, z.If(correct, margin(5) >= margin(3), margin(5) <= margin(3)),
+                     margin(5) == margin(3)))
+
 
 def limits():
     """Claims expected to be false. Keep their SAT witnesses out of proof totals."""

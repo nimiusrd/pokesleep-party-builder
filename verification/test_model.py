@@ -29,6 +29,16 @@ class ModelTest(unittest.TestCase):
             self.assertTrue(failures({"checks": [], "limits": [{"status": status}]}))
         self.assertTrue(failures({"checks": examples, "limits": []}))
 
+    def test_type_weight_five_replays_the_wooper_fixture(self):
+        # Match derivation.test.ts without depending on which witness Z3 prints.
+        case = next(c for c in limits() if c["property"] == "limit/weights-optimal-for-every-sample")
+        solver = z.Solver()
+        solver.from_string(case["smt2"])
+        weight, cocoa = z.Int("alternativeTypeWeight"), z.Bool("regionalFood")
+        self.assertEqual(solver.check(weight == 5, cocoa), z.sat)
+        self.assertEqual(solver.check(weight == 3, cocoa), z.unsat)
+        self.assertEqual(solver.check(weight == 5, z.Not(cocoa)), z.unsat)
+
     def test_refutes_filling_first_row_when_two_counts_agree(self):
         def unsafe(counts, name, count, custom, hold, image):
             n, c = resolve_slot(counts, name, count, custom, hold, image)

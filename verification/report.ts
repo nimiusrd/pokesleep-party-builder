@@ -3,10 +3,12 @@ import master from '../src/data/pokemon-master.json' with { type: 'json' }
 import { analyzeMaster } from './identifiability.ts'
 import { evaluateRanking } from './ranking.ts'
 import { evaluateBerryRanking } from './berryRanking.ts'
+import { evaluateTypeFoodRanking } from './typeFoodRanking.ts'
 
 const report = analyzeMaster(master.pokemon)
 const ranking = evaluateRanking(master.pokemon)
 const berryRanking = evaluateBerryRanking(master.pokemon)
+const typeFoodRanking = evaluateTypeFoodRanking(master.pokemon)
 const out = new URL('./out/', import.meta.url)
 mkdirSync(out, { recursive: true })
 writeFileSync(new URL('identifiability.json', out), JSON.stringify({
@@ -14,6 +16,7 @@ writeFileSync(new URL('identifiability.json', out), JSON.stringify({
   ...report,
   ranking,
   berryRanking,
+  typeFoodRanking,
 }, null, 2) + '\n')
 
 const summary = [
@@ -82,11 +85,36 @@ for (const unit of ['species', 'exact'] as const) {
   }
 }
 summary.push('', '同点時の表示順を含む。単独首位は同順位の別候補がない場合。実画像の精度やマスターの事実性は検査対象外。', '')
+const labels: Record<keyof typeof typeFoodRanking.scenarios, string> = {
+  clean: '正しい観測', noType: 'タイプ未読', noFoodName: '食材名未読', noFoodSlot: '食材名・個数未読',
+  wrongType: 'タイプだけ誤認', wrongFoodName: '食材名だけ誤認',
+  wrongTypeNoFoodName: 'タイプ誤認・食材名未読', wrongFoodNameNoType: '食材名誤認・タイプ未読',
+}
+summary.push('## タイプと初期食材の配点・保留の比較（#106）', '',
+  `正解の種族・すがた ${typeFoodRanking.included.length} 件、対象外 ${typeFoodRanking.skipped.length} 件。表示名は種族名、固定スキルは正しいと仮定。別のタイプ、同じ個数で成立する別の初期食材名を各1回ずつ使用。実画像の誤認頻度は反映していません。`, '',
+  '食材名と個数の組は4点。タイプの重み t=3、矛盾時の保留あり（#101）が現行です。自動入力欄は正解 / 誤り / 保留。保留規則の有無で順位は変わりません。', '',
+  '| 観測 | t | 例数 | 正解が候補外 | 単独首位の正解 | 単独首位の誤り | 首位同点 | 自動入力（#101あり） | 自動入力（#101なし） |',
+  '| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |')
+for (const key of Object.keys(labels) as Array<keyof typeof labels>) {
+  const { current, alternative } = typeFoodRanking.scenarios[key]
+  for (const { typeWeight, cases, rank, guarded, unguarded } of [current, alternative]) {
+    const values = [labels[key], typeWeight, cases, rank.absent, rank.correct, rank.wrong, rank.tied,
+      ...[guarded, unguarded].map(({ correct, wrong, held }) => [correct, wrong, held].join(' / '))]
+    summary.push('| ' + values.join(' | ') + ' |')
+  }
+}
+const { clean } = typeFoodRanking.scenarios
+summary.push('', `正しい観測で t=3 → 5 により単独首位の正解を失った例は ${clean.lostCorrectLeader} 件、#101適用後の自動入力の正解を失った例は ${clean.lostCorrectPrefill} 件。対象ID・除外理由・条件別の退行件数は identifiability.json の typeFoodRanking に収録。`, '')
 const markdown = summary.join('\n')
 console.log(markdown)
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, markdown)
 if (!berryRanking.included || comparisons.some((row) => row.dropped || row.absent)) {
   console.error('きのみ・得意の順位検査で対象または正解候補が欠落しました。')
+  process.exitCode = 1
+}
+if (Object.values(typeFoodRanking.scenarios).some((row) => !row.current.cases) ||
+    clean.current.rank.absent || clean.lostCorrectLeader || clean.lostCorrectPrefill) {
+  console.error('タイプ・初期食材の比較に空の条件、または正しい観測での脱落・退行があります。')
   process.exitCode = 1
 }
 if (report.unsatisfiable.length) {
