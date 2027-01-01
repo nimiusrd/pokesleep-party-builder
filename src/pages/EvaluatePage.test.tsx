@@ -7,6 +7,7 @@ import { createBackupDocument, parseBackupText, serializeBackup } from '../domai
 import { createEmptyDraft } from '../domain/individual.ts'
 import { createParty } from '../domain/party.ts'
 import { EVALUATION_SETTINGS_KEY } from '../domain/evaluationSettings.ts'
+import { SUBSKILL_UNLOCK_LEVELS } from '../domain/types.ts'
 import { createIndexedDbRepository } from '../storage/repository.ts'
 
 function renderEvaluate(repository = createIndexedDbRepository()) {
@@ -18,6 +19,64 @@ function renderEvaluate(repository = createIndexedDbRepository()) {
 }
 
 describe('Roster evaluation', () => {
+  it('shows seed competition by level and keeps the preview local to the open detail', async () => {
+    const user = userEvent.setup()
+    const repository = createIndexedDbRepository()
+    const names = ['きのみの数S', 'おてつだいスピードS', 'スキルレベルアップS', '睡眠EXPボーナス', 'げんき回復ボーナス']
+    const member = await repository.createIndividual({
+      ...createEmptyDraft(), species: 'カヌチャン', level: 14, nature: 'まじめ',
+      subskills: SUBSKILL_UNLOCK_LEVELS.map((unlockLevel, i) => ({ unlockLevel, name: names[i] })),
+    })
+    const party = createParty('元の編成', [member.id, null, null, null, null])
+    await repository.saveParty(party)
+    const config = JSON.stringify({ partyTargetLevel: 80, rankMode: 'practical' })
+    localStorage.setItem(EVALUATION_SETTINGS_KEY, config)
+    renderEvaluate(repository)
+    await user.click(await screen.findByRole('button', { name: 'カヌチャンの評価の詳細' }))
+    const detail = screen.getByRole('region', { name: 'カヌチャンの役割ランク' })
+    const before = detail.textContent
+    const toggle = within(detail).getByText('サブスキルのたね')
+    await user.click(toggle)
+    const target = await within(detail).findByRole('combobox', { name: '狙う強化' })
+    expect(detail).toHaveTextContent('現在Lv.14 使用不可')
+    expect(detail).toHaveTextContent('推奨 Lv.25〜49 1個で確定')
+    expect(detail).toHaveTextContent('Lv.50からスキルレベルアップSも抽選対象')
+    const period = within(detail).getByRole('region', { name: 'Lv.50〜70' })
+    expect(period).toHaveTextContent('最少1個・最大2個で確定')
+    expect(period).toHaveTextContent(/最良.*実用A 6点 → S 8点\+2点.*完成A 6点 → S 8点\+2点/)
+    expect(period).toHaveTextContent(/最悪.*A 6点 → A 6点点数不変/)
+    await user.selectOptions(target, within(target).getByRole('option', { name: /スキルレベルアップS/ }))
+    expect(detail).toHaveTextContent('1個で狙った強化が確定する期間はありません')
+    expect(detail).not.toHaveTextContent('推奨')
+    await user.click(toggle)
+    await waitFor(() => expect(detail.textContent).toBe(before))
+    expect(await repository.listIndividuals()).toEqual([member])
+    expect(await repository.listParties()).toEqual([party])
+    expect(localStorage.getItem(EVALUATION_SETTINGS_KEY)).toBe(config)
+  })
+
+  it('switches seed comparisons between practical and complete without unlocking more slots', async () => {
+    const user = userEvent.setup()
+    const repository = createIndexedDbRepository()
+    const names = ['きのみの数S', '睡眠EXPボーナス', 'おてつだいスピードS', 'スキル確率アップM', '最大所持数アップM']
+    await repository.createIndividual({
+      ...createEmptyDraft(), species: 'ヒコザル', level: 15, nature: 'なまいき',
+      subskills: SUBSKILL_UNLOCK_LEVELS.map((unlockLevel, i) => ({ unlockLevel, name: names[i] })),
+    })
+    renderEvaluate(repository)
+    await user.click(await screen.findByRole('button', { name: 'ヒコザルの評価の詳細' }))
+    await user.click(screen.getByText('サブスキルのたね'))
+    const period = await screen.findByRole('region', { name: 'Lv.50〜69' })
+    expect(period).toHaveTextContent('実用SS 10点 → SS 11点+1点')
+    expect(period).toHaveTextContent('完成SS 11点 → SS 12点+1点')
+    expect(screen.getByText(/推奨.*Lv.70/)).toBeVisible()
+    await user.click(screen.getByRole('button', { name: '評価設定' }))
+    await user.click(screen.getByRole('radio', { name: '完成' }))
+    expect(screen.getByText(/推奨.*Lv.50〜69/)).toBeVisible()
+    expect(screen.getByText(/現在Lv.15.*使用不可/)).toBeVisible()
+    expect(screen.queryByRole('combobox', { name: '狙う強化' })).not.toBeInTheDocument()
+  })
+
   it('searches comparison choices by display name and keeps the selected form distinct', async () => {
     const user = userEvent.setup()
     const repository = createIndexedDbRepository()
