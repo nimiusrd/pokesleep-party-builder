@@ -2,11 +2,16 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import App from '../App.tsx'
+import { extractDetail } from '../ocr/extractDetail.ts'
+import * as pipeline from '../ocr/pipeline.ts'
 import * as worker from '../pwa/register.ts'
+import * as screenshots from '../pwa/screenshots.ts'
 import * as status from '../pwa/status.ts'
+import { indexedDbRepository } from '../storage/repository.ts'
 import { OfflineStatus } from './OfflineStatus.tsx'
 
-function renderWithUpdate() {
+function renderWithUpdate(entry?: string) {
   const serviceWorker = Object.assign(document.createDocumentFragment(), { controller: { postMessage: vi.fn() } })
   vi.stubGlobal('navigator', { userAgent: 'test', serviceWorker, onLine: true })
   const waiting = { postMessage: vi.fn() }
@@ -17,8 +22,19 @@ function renderWithUpdate() {
     supported: true, online: true, controlled: true, shellReady: true, ocrReady: false,
     quotaExceeded: false, updateWaiting: true, error: null,
   })
-  render(<MemoryRouter><OfflineStatus /></MemoryRouter>)
+  render(
+    <MemoryRouter initialEntries={entry ? [entry] : undefined}>
+      {entry ? <App /> : <OfflineStatus />}
+    </MemoryRouter>,
+  )
   return { serviceWorker, waiting }
+}
+
+function mockSuccessfulScan() {
+  const size = { width: 1080, height: 2400 }
+  vi.spyOn(pipeline, 'recognizeScreenshot').mockResolvedValue({
+    ...size, detail: extractDetail([], size), features: [], dictionaryError: null, backend: 'wasm', elapsedMs: 1,
+  })
 }
 
 describe('OfflineStatus', () => {
@@ -75,6 +91,97 @@ describe('OfflineStatus', () => {
     expect(dialog).toHaveAccessibleDescription(/別の画面でアプリを更新しました。.*未保存の変更は失われます/)
     expect(within(dialog).getByRole('button', { name: '画面を再読み込みする' })).toBeVisible()
     expect(screen.queryByRole('button', { name: 'アプリを更新する' })).not.toBeInTheDocument()
+  })
+
+  it('waits for the shared screenshot to be received, reviewed and saved before offering an update', async () => {
+    let deliver!: (file: File) => void
+    vi.spyOn(screenshots, 'takeSharedScreenshot').mockReturnValue(new Promise((resolve) => { deliver = resolve }))
+    mockSuccessfulScan()
+    const { waiting } = renderWithUpdate('/roster/add#share=one')
+    await screen.findByText('画像を受け取っています…')
+    await screen.findByText(/オフラインでも手持ち/)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '更新あり' })).not.toBeInTheDocument()
+
+    deliver(new File(['image'], 'shared.png', { type: 'image/png' }))
+    await screen.findByText('読み取り結果は下の入力欄で修正できます。')
+    fireEvent.click(screen.getByText('基本情報を編集'))
+    fireEvent.change(screen.getByLabelText('表示名'), { target: { value: 'すず' } })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '手持ちに追加' }))
+    await screen.findByText('個体を保存しました。')
+    expect(await screen.findByRole('dialog', { name: 'アプリを更新しますか？' })).toBeVisible()
+    expect(await indexedDbRepository.listIndividuals()).toMatchObject([{ nickname: 'すず' }])
+    expect(waiting.postMessage).not.toHaveBeenCalled()
+  })
+
+  it('keeps the update dialog closed during a failed save and opens it when review is cancelled', async () => {
+    vi.spyOn(screenshots, 'takeSharedScreenshot').mockResolvedValue(new File(['image'], 'shared.png'))
+    mockSuccessfulScan()
+    let failSave!: (error: Error) => void
+    vi.spyOn(indexedDbRepository, 'createIndividual').mockImplementationOnce(
+      () => new Promise((_, reject) => { failSave = reject }),
+    )
+    const { waiting } = renderWithUpdate('/roster/add#share=one')
+    await screen.findByText('読み取り結果は下の入力欄で修正できます。')
+    fireEvent.click(screen.getByRole('button', { name: '手持ちに追加' }))
+    await screen.findByRole('button', { name: '保存しています…' })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+    failSave(new Error('保存に失敗しました。'))
+    await screen.findByText('保存に失敗しました。')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'キャンセル' }))
+    expect(await screen.findByRole('dialog', { name: 'アプリを更新しますか？' })).toBeVisible()
+    expect(await indexedDbRepository.listIndividuals()).toHaveLength(0)
+    expect(waiting.postMessage).not.toHaveBeenCalled()
+  })
+
+  it('defers a reload requested by another tab until the scan is cancelled', async () => {
+    vi.spyOn(screenshots, 'takeSharedScreenshot').mockResolvedValue(new File(['image'], 'shared.png'))
+    vi.spyOn(pipeline, 'recognizeScreenshot').mockReturnValue(new Promise(() => {}))
+    const { serviceWorker } = renderWithUpdate('/roster/add#share=one')
+    const cancel = await screen.findByRole('button', { name: '中止' })
+    fireEvent(serviceWorker, new Event('controllerchange'))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '更新あり' })).not.toBeInTheDocument()
+    fireEvent.click(cancel)
+    expect(await screen.findByRole('dialog', { name: '画面を再読み込みしますか？' })).toBeVisible()
+  })
+
+  it('reopens an update dialog interrupted by the file chooser only after the whole batch', async () => {
+    mockSuccessfulScan()
+    renderWithUpdate('/roster/add')
+    const input = screen.getByLabelText('PNG / JPEG を選ぶ')
+    const prompt = { name: 'アプリを更新しますか？' }
+    // ファイル選択中に更新案内が開き、「あとで」を押す前に選択結果が届く。
+    expect(await screen.findByRole('dialog', prompt)).toBeVisible()
+    fireEvent.change(input, {
+      target: { files: ['first.png', 'second.png'].map(name => new File(['image'], name, { type: 'image/png' })) },
+    })
+    await screen.findByText('読み取り結果は下の入力欄で修正できます。')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '手持ちに追加' }))
+    await screen.findByText('2 / 2 枚目')
+    const next = await screen.findByRole('button', { name: '保存せず次へ' })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    fireEvent.click(next)
+    expect(await screen.findByRole('dialog', prompt)).toBeVisible()
+    expect(await indexedDbRepository.listIndividuals()).toHaveLength(1)
+  })
+
+  it('protects a retryable image and respects an earlier choice to update later', async () => {
+    vi.spyOn(pipeline, 'recognizeScreenshot').mockRejectedValue(new Error('読み取り失敗'))
+    renderWithUpdate('/roster/add')
+    fireEvent.click(await screen.findByRole('button', { name: 'あとで' }))
+    fireEvent.change(screen.getByLabelText('PNG / JPEG を選ぶ'), {
+      target: { files: [new File(['image'], 'selected.png', { type: 'image/png' })] },
+    })
+    await screen.findByRole('button', { name: '再試行' })
+    expect(screen.queryByRole('button', { name: '更新あり' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'キャンセル' }))
+    expect(await screen.findByRole('button', { name: '更新あり' })).toBeVisible()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('ignores the first install but offers to reload on the next activation in the same tab', async () => {

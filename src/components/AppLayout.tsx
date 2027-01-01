@@ -1,4 +1,5 @@
-import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { useLayoutEffect, useState } from 'react'
+import { NavLink, Outlet, useLocation, useOutletContext } from 'react-router-dom'
 import { NAV_ITEMS } from '../routes.ts'
 import { Icon } from './Icon.tsx'
 import { OfflineStatus, StorageMenu } from './OfflineStatus.tsx'
@@ -8,8 +9,18 @@ const navIcons = {
   '/party': 'party',
 } as const
 
+export function useDeferAppUpdate(active: boolean) {
+  const setDeferred = useOutletContext<(deferred: boolean) => void>()
+  useLayoutEffect(() => {
+    if (!active) return
+    setDeferred(true)
+    return () => setDeferred(false)
+  }, [active, setDeferred])
+}
+
 export function AppLayout({ demo = false }: { demo?: boolean }) {
   const { pathname } = useLocation()
+  const [deferUpdate, setDeferUpdate] = useState(false)
   return (
     <div className="app-shell">
       <header className="app-header">
@@ -26,7 +37,7 @@ export function AppLayout({ demo = false }: { demo?: boolean }) {
           }>
             <p>サンプルの手持ちと編成だけを書き出し・復元できます。</p>
           </StorageMenu>
-        ) : <OfflineStatus />}
+        ) : <OfflineStatus deferUpdate={deferUpdate} />}
       </header>
 
       <nav className="app-nav" aria-label="主要画面">
@@ -44,7 +55,7 @@ export function AppLayout({ demo = false }: { demo?: boolean }) {
       </nav>
 
       <main className="app-main">
-        <Outlet />
+        <Outlet context={setDeferUpdate} />
       </main>
       <footer className="app-footer">
         <Icon name="lock" size={15} />

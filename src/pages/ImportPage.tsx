@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { useDeferAppUpdate } from '../components/AppLayout.tsx'
 import { EvaluationActions } from '../components/EvaluationActions.tsx'
 import { IndividualForm } from '../components/IndividualForm.tsx'
 import { IndividualRating } from '../components/IndividualRating.tsx'
@@ -468,6 +469,10 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
     null,
   )
 
+  // 共有キーは受け取り時に消える。連続評価中は残りの画像も再読み込みで復元できない。
+  const hasShare = hash.startsWith('#share=')
+  useDeferAppUpdate(hasShare || receiving || state !== 'idle' || saving)
+
   useEffect(() => () => {
     abortRef.current?.abort()
     void resetOcrEngine()
@@ -509,14 +514,14 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
   })
 
   useEffect(() => {
-    if (!hash.startsWith('#share=')) return
+    if (!hasShare) return
     // StrictMode の初回再マウント後に一度だけ共有画像を受け取る。
     let active = true
     queueMicrotask(() => {
       if (active) openShare(hash.slice('#share='.length))
     })
     return () => { active = false }
-  }, [hash])
+  }, [hasShare, hash])
 
   async function refreshIndividualsAfterSave() {
     try {

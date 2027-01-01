@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Icon } from './Icon.tsx'
 import { InstallAppButton } from './InstallAppButton.tsx'
@@ -83,17 +83,29 @@ export function StorageMenu({ summary, children, autoOpen = false }: {
   )
 }
 
-function AppUpdatePrompt({ updatedElsewhere, onUpdate }: {
+function AppUpdatePrompt({ deferred, updatedElsewhere, onUpdate }: {
+  deferred: boolean
   updatedElsewhere: boolean
   onUpdate: () => void
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
+  const dismissed = useRef(false)
 
   function openPrompt() {
+    dismissed.current = false
     if (!dialog.current?.open) dialog.current?.showModal()
   }
 
-  useEffect(openPrompt, [])
+  function dismissPrompt() {
+    dismissed.current = true
+    dialog.current?.close()
+  }
+
+  useEffect(() => {
+    if (!deferred && !dismissed.current) openPrompt()
+  }, [deferred])
+
+  if (deferred) return null
 
   return (
     <>
@@ -103,6 +115,7 @@ function AppUpdatePrompt({ updatedElsewhere, onUpdate }: {
       <dialog
         className="dialog update-dialog"
         ref={dialog}
+        onCancel={dismissPrompt}
         aria-labelledby="update-title"
         aria-describedby="update-notice"
       >
@@ -118,7 +131,7 @@ function AppUpdatePrompt({ updatedElsewhere, onUpdate }: {
           </p>
         </div>
         <div className="button-row">
-          <button type="button" className="secondary-button" onClick={() => dialog.current?.close()}>
+          <button type="button" className="secondary-button" onClick={dismissPrompt}>
             あとで
           </button>
           <button
@@ -134,7 +147,7 @@ function AppUpdatePrompt({ updatedElsewhere, onUpdate }: {
   )
 }
 
-export function OfflineStatus() {
+export function OfflineStatus({ deferUpdate = false }: { deferUpdate?: boolean }) {
   const android = /Android/.test(navigator.userAgent)
   const [shareReady, setShareReady] = useState<boolean | null>(null)
   const [readiness, setReadiness] = useState<OfflineReadiness>(EMPTY_READINESS)
@@ -146,6 +159,11 @@ export function OfflineStatus() {
   const reloadAfterUpdate = useRef(false)
   const registrationRef = useRef<ServiceWorkerRegistration | null>(null)
   const [checking, setChecking] = useState(true)
+
+  // 更新を要求した後に取り込みが始まった場合も、切り替え時の自動再読み込みを止める。
+  useLayoutEffect(() => {
+    if (deferUpdate) reloadAfterUpdate.current = false
+  }, [deferUpdate])
 
   async function reportClientCache() {
     const manifest = await readPrecacheManifest()
@@ -281,7 +299,7 @@ export function OfflineStatus() {
   return (
     <>
       {(waitingWorker || updatedElsewhere) && (
-        <AppUpdatePrompt updatedElsewhere={updatedElsewhere} onUpdate={onApplyUpdate} />
+        <AppUpdatePrompt deferred={deferUpdate} updatedElsewhere={updatedElsewhere} onUpdate={onApplyUpdate} />
       )}
       <StorageMenu
         autoOpen={!!warning}
