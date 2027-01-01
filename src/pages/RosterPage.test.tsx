@@ -16,12 +16,17 @@ function renderApp(repository?: AppRepository) {
   )
 }
 
+async function addAndReturnToRoster(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole('button', { name: '手持ちに追加' }))
+  await user.click(await screen.findByRole('link', { name: '手持ちに戻る' }))
+}
+
 describe('Roster page', () => {
   it('updates the rank gap in the unsaved preview when adding and editing by hand', async () => {
     const user = userEvent.setup()
     const repository = createIndexedDbRepository()
     renderApp(repository)
-    await user.click(await screen.findByRole('button', { name: '個体を追加' }))
+    await user.click(await screen.findByRole('button', { name: '個体を評価' }))
     await user.type(screen.getByLabelText('ニックネーム'), 'ひかり')
     await user.type(screen.getByLabelText('種族'), 'ピカチュウ{Enter}')
     await user.type(screen.getByLabelText('Lv10'), 'おてつだいボーナス{Enter}')
@@ -29,7 +34,7 @@ describe('Roster page', () => {
     await user.type(screen.getByLabelText('Lv50'), 'おてつだいスピードS{Enter}')
     await user.type(screen.getByLabelText('Lv70'), 'きのみの数S{Enter}')
     await user.type(screen.getByLabelText('Lv80'), '最大所持数アップL{Enter}')
-    const preview = screen.getByRole('region', { name: '保存前の評価' })
+    const preview = screen.getByRole('region', { name: '評価結果' })
     expect(preview).toHaveTextContent('判定保留')
     expect(preview).not.toHaveTextContent('段階差')
 
@@ -47,11 +52,12 @@ describe('Roster page', () => {
     expect(preview).not.toHaveTextContent('段階差')
     await user.click(mint)
     expect(within(preview).getByText('実用 S（2段階差）')).toBeVisible()
-    await user.click(screen.getByRole('button', { name: '保存' }))
+    await addAndReturnToRoster(user)
 
     await user.click(await screen.findByText('ひかり'))
     await user.click(screen.getByRole('button', { name: '編集' }))
     const editing = screen.getByRole('region', { name: '保存前の評価' })
+    expect(screen.queryByRole('button', { name: '保存せず次へ' })).not.toBeInTheDocument()
     expect(within(editing).getByText('実用 S（2段階差）')).toBeVisible()
     await user.click(screen.getByRole('button', { name: '評価設定' }))
     await user.click(screen.getByRole('radio', { name: '実用' }))
@@ -104,7 +110,7 @@ describe('Roster page', () => {
   it('follows the detail screen through empty slots in the editor and the saved record', async () => {
     const user = userEvent.setup()
     renderApp()
-    await user.click(await screen.findByRole('button', { name: '個体を追加' }))
+    await user.click(await screen.findByRole('button', { name: '個体を評価' }))
     const fields = [
       'SP', 'タイプ', '得意', 'Lv', 'ニックネーム', '種族',
       '食材1', '食材1の個数', '食材2', '食材2の個数', '食材3', '食材3の個数',
@@ -123,7 +129,7 @@ describe('Roster page', () => {
     await user.type(screen.getByLabelText('性格'), 'ずぶとい{Enter}')
     expect(screen.getByText('げんき回復量')).toHaveTextContent('上昇')
     expect(screen.getByText('おてつだいスピード')).toHaveTextContent('下降')
-    await user.click(screen.getByRole('button', { name: '保存' }))
+    await addAndReturnToRoster(user)
     expect(await screen.findByText('SP 1234')).toAppearBefore(screen.getByText('でんき'))
     expect(screen.getByText('でんき')).toAppearBefore(screen.getByText('スキル'))
     expect(screen.getByText('スキル')).toAppearBefore(screen.getByText('Lv.30', { selector: 'strong' }))
@@ -162,7 +168,7 @@ describe('Roster page', () => {
   it('distinguishes a neutral nature from an empty selection', async () => {
     const user = userEvent.setup()
     renderApp()
-    await user.click(await screen.findByRole('button', { name: '個体を追加' }))
+    await user.click(await screen.findByRole('button', { name: '個体を評価' }))
     const nature = screen.getByLabelText('性格')
     await user.type(nature, 'まじめ{Enter}')
     expect(screen.getByText('性格による補正なし')).toBeVisible()
@@ -174,7 +180,7 @@ describe('Roster page', () => {
     const user = userEvent.setup()
     const repository = createIndexedDbRepository()
     renderApp(repository)
-    await user.click(await screen.findByRole('button', { name: '個体を追加' }))
+    await user.click(await screen.findByRole('button', { name: '個体を評価' }))
     await user.type(screen.getByRole('combobox', { name: '種族' }), 'うぱ')
     expect(screen.getByLabelText('タイプ')).toHaveValue('')
     await user.click(screen.getByRole('option', { name: 'ウパー' }))
@@ -190,7 +196,7 @@ describe('Roster page', () => {
     await user.type(screen.getByLabelText('メインスキルLv'), '9{Enter}')
     expect(screen.getByText('一致する候補がありません')).toBeInTheDocument()
     await user.type(screen.getByLabelText('Lv10'), '候補外')
-    await user.click(screen.getByRole('button', { name: '保存' }))
+    await addAndReturnToRoster(user)
     await screen.findByText('記録を確認')
     const [saved] = await repository.listIndividuals()
     expect(saved).toMatchObject({
@@ -223,7 +229,7 @@ describe('Roster page', () => {
     const user = userEvent.setup()
     const repository = createIndexedDbRepository()
     renderApp(repository)
-    await user.click(await screen.findByRole('button', { name: '個体を追加' }))
+    await user.click(await screen.findByRole('button', { name: '個体を評価' }))
     const species = screen.getByLabelText('種族')
     const name = screen.getByLabelText('食材1')
     const count = screen.getAllByLabelText('個数')[0]
@@ -245,7 +251,7 @@ describe('Roster page', () => {
     await user.type(name, 'リラックスカカオ{Enter}')
     expect(count).toHaveValue('2')
     await user.clear(count)
-    await user.click(screen.getByRole('button', { name: '保存' }))
+    await addAndReturnToRoster(user)
     await screen.findByText('記録を確認')
     const [saved] = await repository.listIndividuals()
     expect(saved.ingredients[0]).toEqual({ name: 'リラックスカカオ', count: null })
@@ -255,7 +261,7 @@ describe('Roster page', () => {
     const user = userEvent.setup()
     const repository = createIndexedDbRepository()
     renderApp(repository)
-    await user.click(await screen.findByRole('button', { name: '個体を追加' }))
+    await user.click(await screen.findByRole('button', { name: '個体を評価' }))
     const counts = screen.getAllByLabelText('個数')
     await user.type(counts[0], '2{Enter}')
     await user.type(counts[2], '7{Enter}')
@@ -280,7 +286,7 @@ describe('Roster page', () => {
     await user.clear(counts[2])
     await user.type(counts[2], '6{Enter}')
     expect(screen.getByLabelText('食材3')).toHaveValue('げきからハーブ')
-    await user.click(screen.getByRole('button', { name: '保存' }))
+    await addAndReturnToRoster(user)
     await screen.findByText('記録を確認')
     const [saved] = await repository.listIndividuals()
     expect(saved.form).toBeNull()
@@ -316,7 +322,7 @@ describe('Roster page', () => {
     const user = userEvent.setup()
     const repository = createIndexedDbRepository()
     renderApp(repository)
-    await user.click(await screen.findByRole('button', { name: '個体を追加' }))
+    await user.click(await screen.findByRole('button', { name: '個体を評価' }))
     await user.type(screen.getByLabelText('食材1'), 'リラックスカカオ{Enter}')
     await user.type(screen.getByLabelText('食材2'), 'リラックスカカオ{Enter}')
     await user.type(screen.getByLabelText('種族'), 'イーブイ{Enter}')
@@ -325,7 +331,7 @@ describe('Roster page', () => {
     expect(counts[0]).toHaveValue('')
     expect(counts[1]).toHaveValue('1')
     expect(counts[2]).toHaveValue('2')
-    await user.click(screen.getByRole('button', { name: '保存' }))
+    await addAndReturnToRoster(user)
     await user.click(await screen.findByText('記録を確認'))
     await user.click(await screen.findByRole('button', { name: '編集' }))
     await user.type(screen.getByLabelText('フォルム'), 'ハロウィン・オレンジ{Enter}')
@@ -346,7 +352,7 @@ describe('Roster page', () => {
     const user = userEvent.setup()
     const repository = createIndexedDbRepository()
     renderApp(repository)
-    await user.click(await screen.findByRole('button', { name: '個体を追加' }))
+    await user.click(await screen.findByRole('button', { name: '個体を評価' }))
     await user.type(screen.getByLabelText('種族'), 'ピカチュウ{Enter}')
     expect(screen.getByLabelText('タイプ')).toHaveValue('でんき')
     expect(screen.getByLabelText('得意')).toHaveValue('きのみ')
@@ -355,7 +361,7 @@ describe('Roster page', () => {
     await user.type(screen.getByLabelText('フォルム'), 'ホリデー{Enter}')
     expect(screen.getByLabelText('得意')).toHaveValue('スキル')
     expect(screen.getByLabelText('メインスキル')).toHaveValue('ゆめのかけらゲットS')
-    await user.click(screen.getByRole('button', { name: '保存' }))
+    await addAndReturnToRoster(user)
     await user.click(await screen.findByText('記録を確認'))
     await user.click(await screen.findByRole('button', { name: '編集' }))
     const [saved] = await repository.listIndividuals()
@@ -373,7 +379,7 @@ describe('Roster page', () => {
   it('does not assume a configurable skill or accept an unknown form', async () => {
     const user = userEvent.setup()
     renderApp()
-    await user.click(await screen.findByRole('button', { name: '個体を追加' }))
+    await user.click(await screen.findByRole('button', { name: '個体を評価' }))
     const species = screen.getByLabelText('種族')
     const skill = screen.getByLabelText('メインスキル')
     await user.type(species, 'ミュウ{Enter}')
@@ -420,17 +426,17 @@ describe('Roster page', () => {
     const user = userEvent.setup()
     renderApp()
 
-    await user.click(await screen.findByRole('button', { name: '個体を追加' }))
+    await user.click(await screen.findByRole('button', { name: '個体を評価' }))
     await user.type(screen.getByLabelText('種族'), 'ピカチュウ{Enter}')
     await user.type(screen.getByLabelText('ニックネーム'), 'いち')
-    await user.click(screen.getByRole('button', { name: '保存' }))
+    await addAndReturnToRoster(user)
 
     expect(await screen.findByText('いち')).toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: '個体を追加' }))
+    await user.click(screen.getByRole('button', { name: '個体を評価' }))
     await user.type(screen.getByLabelText('種族'), 'ピカチュウ{Enter}')
     await user.type(screen.getByLabelText('ニックネーム'), 'に')
-    await user.click(screen.getByRole('button', { name: '保存' }))
+    await addAndReturnToRoster(user)
 
     expect(await screen.findByText('に')).toBeInTheDocument()
     expect(screen.getAllByText(/ピカチュウ/)).toHaveLength(2)
@@ -449,7 +455,7 @@ describe('Roster page', () => {
     const user = userEvent.setup()
     renderApp()
 
-    await user.click(await screen.findByRole('button', { name: '個体を追加' }))
+    await user.click(await screen.findByRole('button', { name: '個体を評価' }))
     expect(screen.getByLabelText('Lv10')).toBeInTheDocument()
     expect(screen.getByLabelText('Lv25')).toBeInTheDocument()
     expect(screen.getByLabelText('Lv50')).toBeInTheDocument()
@@ -476,16 +482,17 @@ describe('Roster page', () => {
 
     renderApp(repository)
 
-    await user.click(await screen.findByRole('button', { name: '個体を追加' }))
+    await user.click(await screen.findByRole('button', { name: '個体を評価' }))
     await user.type(screen.getByLabelText('種族'), 'ヒトカゲ{Enter}')
     await user.type(screen.getByLabelText('ニックネーム'), 'ひとかげ')
-    await user.click(screen.getByRole('button', { name: '保存' }))
+    await user.click(screen.getByRole('button', { name: '手持ちに追加' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('個体を保存できませんでした。')
     expect(screen.getByLabelText('種族')).toHaveValue('ヒトカゲ')
     expect(screen.getByLabelText('ニックネーム')).toHaveValue('ひとかげ')
 
     await user.click(screen.getByRole('button', { name: '再試行' }))
+    await user.click(await screen.findByRole('link', { name: '手持ちに戻る' }))
     expect(await screen.findByText('ひとかげ')).toBeInTheDocument()
   })
 

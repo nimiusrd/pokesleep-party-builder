@@ -117,9 +117,9 @@ export function RosterPage() {
   }
 
   const empty = !loading && !loadError && individuals.length === 0
-  const addButton = (
-    <button type="button" className="primary-button add-individual" onClick={() => navigate('/roster/add')}>
-      <Icon name="add" />個体を追加
+  const evaluateButton = (
+    <button type="button" className="primary-button evaluate-individual" onClick={() => navigate('/roster/add')}>
+      <Icon name="evaluate" />個体を評価
     </button>
   )
 
@@ -130,7 +130,7 @@ export function RosterPage() {
         {editor.mode === 'closed' ? (
           <>
             {!loading && !loadError && <span className="roster-count">{individuals.length}匹</span>}
-            {!empty && !loading && addButton}
+            {!empty && !loading && evaluateButton}
           </>
         ) : (
           <h3 tabIndex={-1} ref={editorHeading}>個体を編集</h3>
@@ -141,9 +141,9 @@ export function RosterPage() {
           <div className="roster-welcome">
             <img className="campsite" src={campsite} alt="" />
             <div className="welcome-body">
-              <h3>最初の1匹を登録しましょう</h3>
-              <p>個体詳細を見ながら入力するか、スクリーンショットから取り込めます。</p>
-              {addButton}
+              <h3>まずは1匹、評価してみましょう</h3>
+              <p>スクショか手入力で評価して、育成候補だけを手持ちに追加できます。</p>
+              {evaluateButton}
             </div>
           </div>
         )
@@ -154,8 +154,7 @@ export function RosterPage() {
           <IndividualForm
             key={editor.individual.id}
             initial={editor.individual}
-            submitLabel="変更を保存"
-            busy={saving}
+            saving={saving}
             error={saveError}
             onSubmit={persist}
             onCancel={() => {

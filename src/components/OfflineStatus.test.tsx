@@ -104,11 +104,11 @@ describe('OfflineStatus', () => {
     expect(screen.queryByRole('button', { name: '更新あり' })).not.toBeInTheDocument()
 
     deliver(new File(['image'], 'shared.png', { type: 'image/png' }))
-    await screen.findByText('読み取り結果を確認して保存してください。')
+    await screen.findByText('読み取り結果は下の入力欄で修正できます。')
     fireEvent.click(screen.getByText('基本情報を編集'))
     fireEvent.change(screen.getByLabelText('表示名'), { target: { value: 'すず' } })
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: '保存' }))
+    fireEvent.click(screen.getByRole('button', { name: '手持ちに追加' }))
     await screen.findByText('個体を保存しました。')
     expect(await screen.findByRole('dialog', { name: 'アプリを更新しますか？' })).toBeVisible()
     expect(await indexedDbRepository.listIndividuals()).toMatchObject([{ nickname: 'すず' }])
@@ -123,8 +123,8 @@ describe('OfflineStatus', () => {
       () => new Promise((_, reject) => { failSave = reject }),
     )
     const { waiting } = renderWithUpdate('/roster/add#share=one')
-    await screen.findByText('読み取り結果を確認して保存してください。')
-    fireEvent.click(screen.getByRole('button', { name: '保存' }))
+    await screen.findByText('読み取り結果は下の入力欄で修正できます。')
+    fireEvent.click(screen.getByRole('button', { name: '手持ちに追加' }))
     await screen.findByRole('button', { name: '保存しています…' })
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 
@@ -149,7 +149,7 @@ describe('OfflineStatus', () => {
     expect(await screen.findByRole('dialog', { name: '画面を再読み込みしますか？' })).toBeVisible()
   })
 
-  it('reopens an update dialog interrupted by the file chooser when the import finishes', async () => {
+  it('reopens an update dialog interrupted by the file chooser only after the whole batch', async () => {
     mockSuccessfulScan()
     renderWithUpdate('/roster/add')
     const input = screen.getByLabelText('PNG / JPEG を選ぶ')
@@ -157,12 +157,17 @@ describe('OfflineStatus', () => {
     // ファイル選択中に更新案内が開き、「あとで」を押す前に選択結果が届く。
     expect(await screen.findByRole('dialog', prompt)).toBeVisible()
     fireEvent.change(input, {
-      target: { files: [new File(['image'], 'selected.png', { type: 'image/png' })] },
+      target: { files: ['first.png', 'second.png'].map(name => new File(['image'], name, { type: 'image/png' })) },
     })
-    await screen.findByText('読み取り結果を確認して保存してください。')
+    await screen.findByText('読み取り結果は下の入力欄で修正できます。')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'キャンセル' }))
+    fireEvent.click(screen.getByRole('button', { name: '手持ちに追加' }))
+    await screen.findByText('2 / 2 枚目')
+    const next = await screen.findByRole('button', { name: '保存せず次へ' })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    fireEvent.click(next)
     expect(await screen.findByRole('dialog', prompt)).toBeVisible()
+    expect(await indexedDbRepository.listIndividuals()).toHaveLength(1)
   })
 
   it('protects a retryable image and respects an earlier choice to update later', async () => {
