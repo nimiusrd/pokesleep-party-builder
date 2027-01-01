@@ -1299,6 +1299,38 @@ describe('Import page', () => {
     expect(screen.getByLabelText('食材1の個数')).toHaveValue('')
   })
 
+  it('keeps the inferred first count only for the matching confirmed name when species are tied', async () => {
+    const user = userEvent.setup()
+    const repository = createIndexedDbRepository()
+    const extraction = regularWooperExtraction()
+    extraction.nickname = { raw: 'すず', value: 'すず', status: 'ok', score: 1 }
+    const [first] = extraction.ingredients
+    const mushroom = 'あじわいキノコ'
+    first.image = { ...ranked(mushroom, 'とくせんエッグ'), clipped: true, accepted: false }
+    first.count = { raw: null, value: null, status: 'unread', score: null }
+    recognizeScreenshot.mockResolvedValueOnce(detailResult(extraction))
+    renderImport(repository)
+    await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), new File(['test'], 'detail.png', { type: 'image/png' }))
+    expect(await screen.findByLabelText('種族')).toHaveValue('')
+    const count = screen.getByLabelText('食材1の個数')
+    expect(screen.getByLabelText('食材1')).toHaveValue(mushroom)
+    expect(count).toHaveValue('2')
+    const candidate = screen.getByText(/あじわいキノコ（類似度/)
+    await user.click(candidate.closest('details')!.querySelector('summary')!)
+    await user.click(candidate)
+    expect(count).toHaveValue('2')
+    expect(screen.getByText(/食材名は確認済み・種族候補に共通する個数「×2」/)).toBeInTheDocument()
+    await user.click(screen.getByText(/とくせんエッグ（類似度/))
+    expect(count).toHaveValue('')
+    await user.click(candidate)
+    expect(count).toHaveValue('2')
+    await user.click(screen.getByRole('button', { name: '手持ちに追加' }))
+    await screen.findByText('個体を保存しました。')
+    const [saved] = await repository.listIndividuals()
+    expect(saved.species).toBeNull()
+    expect(saved.ingredients[0]).toEqual({ name: mushroom, count: 2 })
+  })
+
   it('keeps an untrusted first count for review without replacing it with the consensus', async () => {
     const user = userEvent.setup()
     const extraction = regularWooperExtraction()

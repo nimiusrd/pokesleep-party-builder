@@ -76,9 +76,9 @@ export function resolveSpeciesTraits(fields: SpeciesFields, existing?: Individua
     // 個数を手で消した場合は枠内の画像候補だけを使い、マスターから補い直さない。
     const unique = !fields.holdIngredients?.[index] && !slot?.customizable && matching.length === 1 && (count === null || digits)
       ? matching[0] : null
-    const inferred = index === 0 && inputName === null && fields.firstIngredientFromSpecies &&
-      (count === null || digits === String(fields.firstIngredientFromSpecies.count))
-      ? fields.firstIngredientFromSpecies : null
+    const pair = index === 0 ? fields.firstIngredientFromSpecies : null
+    const inferred = pair && (inputName === null || (inputName === pair.name && count === null)) &&
+      (count === null || digits === String(pair.count)) ? pair : null
     const name = inputName ?? inferred?.name ?? imageCandidate ?? unique?.name ?? ''
     return {
       name,

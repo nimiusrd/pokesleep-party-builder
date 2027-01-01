@@ -782,9 +782,9 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
     reviewIngredient(image, index, evidence, selected || undefined, explicitSpecies,
       leaders.map(({ entry }) => entry)))
   const clippedFirst = detailForm?.ingredientImages[0]?.clipped || detailForm?.ingredientObservations[0]?.clipped
-  // 個数が未読なら組ごと補える。低信頼の読取値や明示的な削除はそのまま残す。
+  // 名前を確認した後も未読の個数は再推定し、観測値にはしない。
   const firstIngredientFromSpecies = detailForm && evidence && clippedFirst &&
-    detailForm.ingredientSources[0] === 'unconfirmed' &&
+    (detailForm.ingredientSources[0] === 'unconfirmed' || confirmedIngredient(detailForm.ingredientSources[0])) &&
     (detailForm.ingredientCounts[0] === null || evidence.ingredients[0].count != null)
     ? inferClippedFirstIngredient(evidence, selected || undefined, explicitSpecies) : null
   const traits = detailForm && resolveSpeciesTraits({
@@ -1000,7 +1000,9 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
             const slot = selected?.slots[index]
             const options = slot?.known ?? []
             let hint = candidate || matching.length ? '候補あり・未採用' : '候補なし・要確認'
-            if (ingredient.fromSpecies) {
+            if (ingredient.fromSpecies && confirmedIngredient(source)) {
+              hint = `食材名は確認済み・種族候補に共通する個数「×${count}」を自動入力・要確認`
+            } else if (ingredient.fromSpecies) {
               hint = `種族候補に共通する「${name} ×${count}」を自動入力・要確認`
             } else if (source === 'unconfirmed' && candidate) {
               const others = reviews?.[index]?.alternatives.length
