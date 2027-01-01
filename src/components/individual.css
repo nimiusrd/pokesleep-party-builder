@@ -1160,3 +1160,20 @@
   .record-actions { gap: 5px; }
   .record-actions button { padding-inline: 8px; }
 }
+
+.training-preview {
+  display: grid;
+  gap: 6px;
+  border-top: 1px solid var(--line);
+  padding-block: 8px;
+  scroll-margin-top: 76px;
+}
+
+.training-preview p {
+  margin: 0;
+}
+
+.training-preview summary {
+  color: var(--accent);
+  cursor: pointer;
+}

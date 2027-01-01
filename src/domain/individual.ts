@@ -149,7 +149,7 @@ export function displayName(individual: Individual): string {
   return '（未入力の個体）'
 }
 
-export function displaySpecies(individual: Individual): string {
+export function displaySpecies(individual: Pick<Individual, 'species' | 'form'>): string {
   if (!individual.species && !individual.form) {
     return '種族未入力'
   }

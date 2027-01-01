@@ -3,11 +3,12 @@ import { evolutionStage, publishedMasterCatalog } from '../data/masterCatalog.ts
 import { SPECIES } from '../ocr/dictionaries.ts'
 import type { BerryMatch } from '../ocr/berryIcon.ts'
 import {
-  orderSpeciesSuggestions, suggestSpeciesForms, type SpeciesEvidence, type SuggestionPurpose,
+  orderSpeciesSuggestions, type SpeciesEvidence, type SpeciesSuggestion, type SuggestionPurpose,
 } from '../ocr/suggestSpecies.ts'
 
 type Props = {
   evidence: SpeciesEvidence
+  ranked: readonly SpeciesSuggestion[]
   purpose: SuggestionPurpose
   onPurposeChange: (purpose: SuggestionPurpose) => void
   berry?: BerryMatch
@@ -26,13 +27,11 @@ const holds = {
 }
 
 export function SpeciesSuggestions({
-  evidence, purpose, onPurposeChange, berry, onSelect, species, form, autoFilled,
+  evidence, ranked, purpose, onPurposeChange, berry, onSelect, species, form, autoFilled,
 }: Props) {
   const { inferredSpecialty: inferred } = evidence
   const [limit, setLimit] = useState(3)
-  const ranked = suggestSpeciesForms(evidence)
   const candidates = orderSpeciesSuggestions(ranked, purpose)
-  const firstLabel = ranked[0] === candidates[0] ? '第一候補' : '並べ替え前の第一候補'
   const nameOnly = SPECIES.includes(evidence.displayName.trim()) && !candidates.some((item) => item.sameName)
   const visible = candidates.filter(({ sameName, entry }, index) =>
     index < limit || sameName || (entry.species === species && (entry.form ?? '') === form))
@@ -62,7 +61,7 @@ export function SpeciesSuggestions({
       ) : <p className="hint">選択した得意を優先しています。</p>}
       <p className="hint">
         {autoFilled
-          ? `${firstLabel}「${species}（${form || '通常'}）」を自動入力しました。変更や保留ができます。`
+          ? `第一候補「${species}（${form || '通常'}）」を自動入力しました。変更や保留ができます。`
           : candidates.length ? '読み取り結果と入力内容に基づく候補です。選択しても表示名は変わりません。'
             : '該当する候補がありません。種族を一覧から選ぶか、空欄で保留できます。'}
       </p>

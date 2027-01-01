@@ -121,10 +121,22 @@ export function suggestSpeciesForms(input: SpeciesEvidence, bases: ReadonlyMap<s
     (candidate, inventoryRank) => ({ ...candidate, inventoryRank }))
 }
 
-type SpeciesSuggestion = ReturnType<typeof suggestSpeciesForms>[number]
+export type SpeciesSuggestion = ReturnType<typeof suggestSpeciesForms>[number]
 
 export function sameSpeciesRank(a: SpeciesSuggestion, b: SpeciesSuggestion) {
   return a.score === b.score && a.conflicts.length === b.conflicts.length && a.inventoryRank === b.inventoryRank
+}
+
+// 用途による並べ替え・表示件数の制限をかける前の全候補を受け取る。
+export function leadingSpecies(ranked: readonly SpeciesSuggestion[]) {
+  return ranked.filter((item) => sameSpeciesRank(item, ranked[0]))
+}
+
+export function trainingCandidateIds(leaders: readonly SpeciesSuggestion[]) {
+  // 表示名だけ、推定だけ、矛盾のある候補は育成先の仮定に使わない。
+  if (leaders.some((item) => !item.directMatch || item.matches.length < 2 ||
+    item.conflicts.length || item.inventoryRank === 'mismatch')) return []
+  return leaders.map(({ entry }) => entry.id)
 }
 
 const priorities = {

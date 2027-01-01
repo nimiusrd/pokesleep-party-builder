@@ -14,6 +14,7 @@ import type { EvaluationSettings } from './evaluationSettings.ts'
 import { displayName, displaySpecies, shortId } from './individual.ts'
 import { compareRanked, rankEvaluated, type RankedIndividual } from './rankEvaluation.ts'
 import { savedIngredientPattern } from './speciesTraits.ts'
+import { resolveTrainingTargets } from './trainingTargets.ts'
 import type { Individual } from './types.ts'
 
 export type CompareSortKey = 'rank' | 'name' | 'recordedLevel'
@@ -67,7 +68,8 @@ export function compareIdentity(individual: Individual): CompareIdentity {
     recordedLevel: individual.level,
     recordedLevelLabel,
     ingredientPattern: savedIngredientPattern(individual),
-    label: `${displayName(individual)} / ${displaySpecies(individual)} / ${recordedLevelLabel} / ID:${shortId(individual.id)}`,
+    label: `${displayName(individual)} / ${displaySpecies(individual)} / ${recordedLevelLabel}` +
+      (individual.id ? ` / ID:${shortId(individual.id)}` : ''),
   }
 }
 
@@ -372,6 +374,44 @@ export function compareSameSpecies(
     return { individual, ranked, reasons }
   })
 
+  const sharedPokemon = sharedEvolutionId ? catalog.pokemonById.get(sharedEvolutionId) : undefined
+  return {
+    originId: origin.id,
+    species: origin.species,
+    sharedEvolutionId,
+    sharedEvolutionLabel: sharedPokemon ? displaySpecies(sharedPokemon) : null,
+    sharedEvolutionChoices: choices,
+    needsSharedEvolutionChoice,
+    cannotShareEvolution,
+    ...compareRankings(origin, candidates, settings),
+  }
+}
+
+// 取込中の起点は現在種族を仮定し直さず、確認画面と同じ評価結果を使う。
+export function compareTrainingPreview(
+  origin: Individual,
+  ranked: RankedIndividual,
+  roster: Individual[],
+  settings: EvaluationSettings,
+) {
+  const target = ranked.evaluated.assumedMasterId
+  if (!target || ranked.needsEvolutionChoice) return null
+  const candidates = [{ individual: origin, ranked, reasons: [] as string[] }]
+  for (const individual of roster) {
+    if (individual.id === origin.id) continue
+    const id = planEvolution(individual).currentMasterId
+    if (!id || resolveTrainingTargets([id], target).target?.id !== target) continue
+    const local = settingsForSharedCompare(individual, settings, target)
+    candidates.push({ individual, ranked: rankEvaluated(evaluateIndividual(individual, local), settings), reasons: [] })
+  }
+  return compareRankings(origin, candidates, settings)
+}
+
+function compareRankings(
+  origin: Individual,
+  candidates: { individual: Individual; ranked: RankedIndividual; reasons: string[] }[],
+  settings: EvaluationSettings,
+) {
   // 共通の目的食材は並べ替えで変えない。起点を外した場合は選択中の候補を使う。
   const eligible = candidates.filter(({ reasons }) => reasons.length === 0)
   const reference = eligible.find(({ individual, ranked }) => individual.id === origin.id && ranked.role)
@@ -407,22 +447,9 @@ export function compareSameSpecies(
   const pending = alignedEntries.filter((entry) => entry.ranked.rank === 'pending')
   const unaligned = compared.filter((entry) => !entry.aligned)
 
-  const sharedPokemon = sharedEvolutionId ? catalog.pokemonById.get(sharedEvolutionId) : undefined
-
   return {
-    originId: origin.id,
-    species: origin.species,
-    sharedEvolutionId,
     sharedIngredient,
     ingredientReference: autoTarget ? displayName(source.individual) : null,
-    sharedEvolutionLabel: sharedPokemon
-      ? sharedPokemon.form
-        ? `${sharedPokemon.species}（${sharedPokemon.form}）`
-        : sharedPokemon.species
-      : null,
-    sharedEvolutionChoices: choices,
-    needsSharedEvolutionChoice,
-    cannotShareEvolution,
     aligned: rankedAligned,
     pending,
     unaligned,

@@ -20,6 +20,7 @@ import {
 import {
   compareIdentity,
   compareSameSpecies,
+  compareTrainingPreview,
   sameSpeciesCandidates,
   settingsForSharedCompare,
   sortCompared,
@@ -27,6 +28,7 @@ import {
   type ComparedIndividual,
 } from '../domain/sameSpeciesCompare.ts'
 import { RANK_MODE_LABELS } from '../domain/rankTable.ts'
+import type { RankedIndividual } from '../domain/rankEvaluation.ts'
 import { savedIngredientPattern } from '../domain/speciesTraits.ts'
 import type { Individual, Party } from '../domain/types.ts'
 import { useEvaluation } from '../evaluation/EvaluationContext.tsx'
@@ -48,7 +50,7 @@ function CompareCard({
 }: {
   entry: ComparedIndividual
   headingPrefix: string
-  onTrial: (individualId: string) => void
+  onTrial?: (individualId: string) => void
 }) {
   return (
     <section className="summary-block compare-card" aria-label={`${entry.identity.label}の比較`}>
@@ -72,15 +74,42 @@ function CompareCard({
           </div>
         ))}
       </dl>
-      <button type="button" className="secondary-button" onClick={() => onTrial(entry.identity.individualId)}>
+      {onTrial && <button type="button" className="secondary-button" onClick={() => onTrial(entry.identity.individualId)}>
         {displayNameFromLabel(entry)}を編成案で試す
-      </button>
+      </button>}
     </section>
   )
 }
 
 function displayNameFromLabel(entry: ComparedIndividual): string {
   return entry.identity.label.split(' / ')[0] ?? entry.identity.individualId
+}
+
+export function TrainingComparison({ origin, ranked, roster }: {
+  origin: Individual
+  ranked: RankedIndividual
+  roster: Individual[]
+}) {
+  const { settings } = useEvaluation()
+  const result = compareTrainingPreview(origin, ranked, roster, settings)
+  if (!result) return null
+  const { assumedSpecies: species, assumedForm: form } = ranked.evaluated
+  const entries = [...result.aligned, ...result.pending, ...result.unaligned]
+  return (
+    <section className="panel" id="training-compare" aria-label="育成先で比較">
+      <h2>育成先で比較</h2>
+      <Link to="#review-rating" replace>取り込みに戻る</Link>
+      <p className="status">共通の進化先: {displaySpecies({ species, form })}</p>
+      <p>この姿まで育てられる手持ちと、各個体の現在Lvで比べます。{ranked.modeLabel}の順位に判定保留は含めません。</p>
+      {result.sharedIngredient && <p>共通の目的食材: {result.sharedIngredient}</p>}
+      {entries.length === 1 && <p className="hint">同じ育成先の手持ちはまだありません。</p>}
+      {entries.map((entry) => (
+        <CompareCard key={entry.identity.individualId} entry={entry}
+          headingPrefix={(entry.identity.individualId === origin.id ? '取込中 / ' : '') +
+            (entry.ranked.rank === 'pending' ? '判定保留 / ' : '')} />
+      ))}
+    </section>
+  )
 }
 
 export function ComparePage() {

@@ -88,6 +88,12 @@ function wooperExtraction() {
   return extraction
 }
 
+function regularWooperExtraction() {
+  const detail = wooperExtraction()
+  detail.berry = { type: 'みず', candidate: { name: 'オレンのみ', type: 'みず', score: 0.99, variant: 'top40' } }
+  return detail
+}
+
 function detailResult(
   detail: DetailExtraction = detailExtraction(),
   features: RecognitionOutput['features'] = [
@@ -347,7 +353,7 @@ describe('Import page', () => {
 
   it('prioritizes subskills, ingredients and nature while keeping other scan fields editable', async () => {
     const user = userEvent.setup()
-    recognizeScreenshot.mockResolvedValue(detailResult(wooperExtraction()))
+    recognizeScreenshot.mockResolvedValue(detailResult(regularWooperExtraction()))
     renderImport()
     expect(screen.getByLabelText('SP')).toBeVisible()
     await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), new File(['test'], 'detail.png', { type: 'image/png' }))
@@ -386,7 +392,7 @@ describe('Import page', () => {
 
   it('updates the ingredient pattern in the heading as the user corrects a scan', async () => {
     const user = userEvent.setup()
-    recognizeScreenshot.mockResolvedValue(detailResult(wooperExtraction()))
+    recognizeScreenshot.mockResolvedValue(detailResult(regularWooperExtraction()))
     renderImport()
     await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), new File(['test'], 'detail.png', { type: 'image/png' }))
     const heading = await screen.findByRole('heading', { name: /食材の構成/ })
@@ -412,7 +418,7 @@ describe('Import page', () => {
 
   it('puts collapsed recognition details below the actions', async () => {
     const user = userEvent.setup()
-    const detail = wooperExtraction()
+    const detail = regularWooperExtraction()
     detail.berryCount = { raw: '×1', value: 1, status: 'ok', score: 1 }
     recognizeScreenshot.mockResolvedValue(detailResult(detail))
     renderImport()
@@ -489,7 +495,7 @@ describe('Import page', () => {
 
   it('estimates unread berries from the current form and skills without using the estimate to rank species', async () => {
     const user = userEvent.setup()
-    const detail = wooperExtraction()
+    const detail = regularWooperExtraction()
     detail.level = { raw: '9', value: 9, status: 'ok', score: 1 }
     detail.subskills[0] = { raw: 'きのみの数S', value: 'きのみの数S', status: 'ok', score: 1 }
     recognizeScreenshot.mockResolvedValue(detailResult(detail))
@@ -529,7 +535,7 @@ describe('Import page', () => {
 
   it('keeps an observed berry count and only estimates an untrusted reading on a new import', async () => {
     const user = userEvent.setup()
-    const detail = wooperExtraction()
+    const detail = regularWooperExtraction()
     detail.level = { raw: '8', value: 8, status: 'ok', score: 1 }
     detail.berryCount = { raw: '×2', value: 2, status: 'ok', score: 1 }
     recognizeScreenshot.mockResolvedValueOnce(detailResult(detail)).mockResolvedValueOnce(detailResult({
@@ -562,7 +568,8 @@ describe('Import page', () => {
     expect(screen.getByText(/カゴのみ.*0.947/)).toBeInTheDocument()
     expect(screen.getByText(/得意の推定 食材・オール/)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'きのみのタイプ推定を解除' }))
-    expect(screen.getByLabelText('フォルム')).toHaveValue('')
+    expect(screen.getByLabelText('種族')).toHaveValue('')
+    expect(screen.queryByLabelText('フォルム')).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'きのみのタイプ推定を使う' }))
     await user.clear(screen.getByLabelText('タイプ'))
     await user.type(screen.getByLabelText('タイプ'), 'みず{Enter}')
@@ -834,7 +841,7 @@ describe('Import page', () => {
 
   it('fills an unread slot from its sole candidate and follows form changes without learning it', async () => {
     const user = userEvent.setup()
-    const extraction = wooperExtraction()
+    const extraction = regularWooperExtraction()
     for (const slot of extraction.ingredients) {
       slot.count = { raw: null, value: null, status: 'unread', score: null }
     }
@@ -1096,7 +1103,7 @@ describe('Import page', () => {
       new File(['synthetic'], 'detail.png', { type: 'image/png' }),
     )
     expect(await screen.findByDisplayValue('すず')).toBeInTheDocument()
-    expect(screen.getByLabelText('種族')).not.toHaveValue('')
+    expect(screen.getByLabelText('種族')).toHaveValue('')
 
     await user.selectOptions(screen.getByLabelText('保存方法'), 'link')
     expect(screen.queryByRole('region', { name: '保存前の評価' })).not.toBeInTheDocument()
@@ -1501,7 +1508,7 @@ describe('Import page', () => {
       new File(['synthetic'], 'detail.png', { type: 'image/png' }),
     )
     expect(await screen.findByDisplayValue('食材ゲットS')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: '種族・すがたを保留' }))
+    expect(screen.getByLabelText('種族')).toHaveValue('')
     expect(screen.getByText(/ニックネームの可能性/)).toBeInTheDocument()
 
     await user.type(screen.getByLabelText('種族'), 'リザードン{Enter}')
@@ -1609,6 +1616,90 @@ describe('Import page', () => {
     expect(saved.ingredients.every((slot) => slot.name === null)).toBe(true)
   })
 
+  describe('training preview before species selection', () => {
+    const read = <T,>(value: T) => ({ raw: String(value), value, score: 1, status: 'ok' as const })
+    function scan(mainSkill: string, food: string, counts: number[], inventory?: number) {
+      const detail = detailExtraction({
+        mainSkill: read(mainSkill), level: read(5), nature: read('まじめ'),
+        subskills: [read('きのみの数S'), read('おてつだいボーナス'), read('最大所持数アップM'),
+          read('食材確率アップM'), read('おてつだいスピードS')],
+      })
+      if (inventory) detail.observedInventory = read(inventory)
+      detail.ingredients.forEach((slot, i) => {
+        slot.image = ranked(food)
+        slot.count = read(counts[i])
+      })
+      recognizeScreenshot.mockResolvedValueOnce(detailResult(detail))
+    }
+
+    it('compares a single Dragonite preview without changing the scan, settings or stored species', async () => {
+      const user = userEvent.setup()
+      const existing = await seedIndividual({ nickname: '比較用', species: 'ハクリュー' })
+      const repository = createIndexedDbRepository()
+      const before = await repository.listIndividuals()
+      const settings = { ...DEFAULT_EVALUATION_SETTINGS, evolutionByIndividualId: { [existing.id]: '0148' } }
+      scan('げんきチャージS', 'げきからハーブ', [2, 5, 7], 17)
+      render(<MemoryRouter initialEntries={['/import']}><App repository={repository} evaluationSettings={settings} /></MemoryRouter>)
+      await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), new File(['test'], 'scan.png', { type: 'image/png' }))
+      const card = await screen.findByRole('region', { name: '保存前の評価' })
+      expect(screen.getByLabelText('種族')).toHaveValue('')
+      expect(screen.getByLabelText('食材3')).toHaveValue('げきからハーブ')
+      expect(card).toHaveTextContent('現在の種族は未確定')
+      expect(within(card).getByText('カイリューまで育成した場合')).toBeVisible()
+      expect(card).toHaveTextContent('ミニリュウ → ハクリュー → カイリュー')
+      expect(card).toHaveTextContent('実用8.5点・S')
+      expect(card).toHaveTextContent('完成10点・SS')
+      await user.selectOptions(screen.getByLabelText('用途（同順位の表示順）'), '育成済み')
+      expect(card).toHaveTextContent('カイリューまで育成した場合')
+      await user.click(within(card).getByRole('link', { name: '同じ育成先の手持ちと比較' }))
+      const compare = await screen.findByRole('region', { name: '育成先で比較' })
+      expect(compare).toHaveTextContent('共通の進化先: カイリュー')
+      expect(compare).toHaveTextContent('比較用')
+      expect(compare).toHaveTextContent('実用8.5点・S')
+      expect(compare).toHaveTextContent('完成10点・SS')
+      expect(await repository.listIndividuals()).toEqual(before)
+      expect(settings.evolutionByIndividualId[existing.id]).toBe('0148')
+      await user.click(screen.getByRole('link', { name: '取り込みに戻る' }))
+      expect(card).toBeVisible()
+      expect(screen.getByLabelText('種族')).toHaveValue('')
+      await user.clear(screen.getByLabelText('食材3'))
+      expect(card).toHaveTextContent('食材3枠の名前')
+      await user.type(screen.getByLabelText('食材3'), 'げきからハーブ{Enter}')
+      expect(card).toHaveTextContent('完成10点・SS')
+      expect(screen.getByText(/メインスキルの読取原文/)).toHaveTextContent('げんきチャージS')
+      expect(recognizeScreenshot).toHaveBeenCalledOnce()
+      await user.click(screen.getByRole('button', { name: '保存' }))
+      expect(await screen.findByRole('region', { name: '保存した個体の評価' })).toHaveTextContent('カイリューまで育成した場合')
+      const added = (await repository.listIndividuals()).find(({ id }) => id !== existing.id)!
+      expect(added).toMatchObject({ species: null, form: null, specialty: null, type: null, level: 5 })
+      expect(added).not.toHaveProperty('previewTargetId')
+    })
+
+    it('shows all branches and revalidates the target after selecting a current species', async () => {
+      const user = userEvent.setup()
+      scan('げんきオールS', 'とくせんリンゴ', [1, 2, 4])
+      renderImport()
+      await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), new File(['test'], 'scan.png', { type: 'image/png' }))
+      const card = await screen.findByRole('region', { name: '保存前の評価' })
+      expect(card).toHaveTextContent('判定保留')
+      expect(card).toHaveTextContent('ラルトス → キルリア → エルレイド')
+      const select = within(card).getByLabelText('評価する進化先')
+      expect(select).toHaveValue('')
+      expect(within(select).getByRole('option', { name: /エルレイド/ })).toBeDisabled()
+      await user.selectOptions(select, 'サーナイト')
+      expect(card).toHaveTextContent('サーナイトまで育成した場合')
+      expect(screen.getByLabelText('種族')).toHaveValue('')
+      await user.click(screen.getByRole('button', { name: 'ラルトス（通常）を選択' }))
+      expect(select).toHaveValue('')
+      await user.selectOptions(select, 'エルレイド')
+      expect(card).toHaveTextContent('エルレイドまで育成した場合')
+      await user.click(screen.getByRole('button', { name: 'サーナイト（通常）を選択' }))
+      expect(card).not.toHaveTextContent('エルレイド')
+      expect(card).toHaveTextContent('サーナイト / 現在Lv5')
+      expect(screen.getByLabelText('種族')).toHaveValue('サーナイト')
+    })
+  })
+
   describe('species suggestion purpose', () => {
     function scan(mainSkill: string, food: string, inventory?: number) {
       const extraction = detailExtraction({
@@ -1628,7 +1719,7 @@ describe('Import page', () => {
       return within(group).getAllByRole('button', { name: /を選択/ }).map((button) => button.textContent)
     }
 
-    it('reorders a tie within the matching inventories without changing the prefill or a manual choice', async () => {
+    it('reorders a tie within the matching inventories without picking the first species or changing a manual choice', async () => {
       const user = userEvent.setup()
       scan('エナジーチャージS', 'リラックスカカオ', 30)
       renderImport()
@@ -1637,12 +1728,12 @@ describe('Import page', () => {
       const purpose = screen.getByLabelText('用途（同順位の表示順）')
       expect(purpose).toHaveDisplayValue('指定なし')
       const original = choices()
-      expect(original.slice(0, 2)).toEqual(['ベイリーフ（通常）を選択中', 'メガニウム（通常）を選択'])
+      expect(original.slice(0, 2)).toEqual(['ベイリーフ（通常）を選択', 'メガニウム（通常）を選択'])
       await user.selectOptions(purpose, '育成済み')
       expect(choices().slice(0, 2)).toEqual([original[1], original[0]])
       expect(screen.getByText(/育成済みのため最終進化を優先/)).toBeInTheDocument()
-      expect(screen.getByText(/並べ替え前の第一候補「ベイリーフ（通常）」を自動入力/)).toBeInTheDocument()
-      expect(screen.getByLabelText('種族')).toHaveValue('ベイリーフ')
+      expect(screen.getByText('メガニウムまで育成した場合')).toBeVisible()
+      expect(screen.getByLabelText('種族')).toHaveValue('')
       await user.selectOptions(purpose, '指定なし')
       expect(choices()).toEqual(original)
       await user.click(screen.getByRole('button', { name: 'メガニウム（通常）を選択' }))
@@ -1670,8 +1761,9 @@ describe('Import page', () => {
       await user.selectOptions(purpose, '育成済み')
       expect(choices()).toEqual([
         'ピカチュウ（ハロウィン・オレンジ）を選択', 'ピカチュウ（ハロウィン・パープル）を選択',
-        'ライチュウ（通常）を選択', 'ピカチュウ（通常）を選択中',
+        'ライチュウ（通常）を選択',
       ])
+      await user.click(screen.getByRole('button', { name: 'ライチュウ（通常）を選択' }))
       await user.click(screen.getByRole('button', { name: '種族・すがたを保留' }))
       await user.selectOptions(purpose, '育成候補')
       expect(screen.getByLabelText('種族')).toHaveValue('')
@@ -1683,7 +1775,8 @@ describe('Import page', () => {
       expect(next).toHaveDisplayValue('指定なし')
       // 進化表に欠落がある同順位群は、段階が分かる候補も含めて動かさない。
       const original = choices()
-      expect(original).toEqual(['トゲピー（通常）を選択中', 'トゲチック（通常）を選択', 'トゲキッス（通常）を選択'])
+      expect(screen.getByText(/進化表に欠落/)).toBeVisible()
+      expect(original).toEqual(['トゲピー（通常）を選択', 'トゲチック（通常）を選択', 'トゲキッス（通常）を選択'])
       await user.selectOptions(next, '育成済み')
       expect(choices()).toEqual(original)
       expect(recognizeScreenshot).toHaveBeenCalledTimes(2)
@@ -1711,7 +1804,8 @@ describe('Import page', () => {
     const observed = screen.getByLabelText('最大所持数（表示値）')
     const level = screen.getByLabelText('Lv')
     expect(observed).toHaveValue('25')
-    expect(species).toHaveValue('チルット')
+    expect(species).toHaveValue('')
+    expect(screen.getByText('チルタリスまで育成した場合')).toBeVisible()
     expect(screen.getByText(/照合を保留中/)).toBeInTheDocument()
     const skill = screen.getByLabelText('Lv.25')
     await user.clear(skill)
@@ -1723,7 +1817,7 @@ describe('Import page', () => {
     await user.selectOptions(screen.getByLabelText('おやすみリボンの累計加算'), '0')
     await user.clear(level)
     await user.type(level, '24{Enter}')
-    expect(species).toHaveValue('チルット')
+    expect(species).toHaveValue('')
     await user.clear(level)
     await user.type(level, '25{Enter}')
     expect(species).toHaveValue('チルタリス')
@@ -1779,6 +1873,8 @@ describe('Import page', () => {
     extraction.nickname = { raw: 'すず', value: 'すず', score: 1, status: 'ok' }
     extraction.ingredients[0].image = ranked('リラックスカカオ')
     extraction.ingredients[2].image = ranked('めざましコーヒー')
+    extraction.level = { raw: '5', value: 5, status: 'ok', score: 1 }
+    extraction.observedInventory = { raw: '9', value: 9, status: 'ok', score: 1 }
     recognizeScreenshot.mockResolvedValue(detailResult(extraction))
     renderImport()
     await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), new File(['test'], 'detail.png', { type: 'image/png' }))
@@ -1822,7 +1918,7 @@ describe('Import page', () => {
 
   it('keeps manual traits and clears only automatic ones when the form is unknown', async () => {
     const user = userEvent.setup()
-    recognizeScreenshot.mockResolvedValue(detailResult(wooperExtraction()))
+    recognizeScreenshot.mockResolvedValue(detailResult(regularWooperExtraction()))
     renderImport()
     await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), new File(['test'], 'detail.png', { type: 'image/png' }))
     const type = await screen.findByLabelText('タイプ')
@@ -1862,13 +1958,16 @@ describe('Import page', () => {
     expect(screen.getByLabelText('フォルム')).toHaveValue('')
   })
 
-  it('prefills the first tied form and lets the user select another form or defer', async () => {
+  it('keeps tied forms blank until the user selects one and allows deferral', async () => {
     const user = userEvent.setup()
     const existing = await seedIndividual({ nickname: 'ウパー', species: 'ピカチュウ' })
     recognizeScreenshot.mockResolvedValue(detailResult(wooperExtraction()))
     renderImport()
     await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), new File(['test'], 'detail.png', { type: 'image/png' }))
-    expect(await screen.findByRole('button', { name: 'ウパー（通常）を選択中' })).toBeInTheDocument()
+    expect(await screen.findByLabelText('種族')).toHaveValue('')
+    expect(screen.getByLabelText('食材1')).toHaveValue('')
+    expect(screen.getByLabelText('タイプ')).toHaveValue('')
+    await user.click(screen.getByRole('button', { name: 'ウパー（通常）を選択' }))
     expect(screen.getByLabelText('種族')).toHaveValue('ウパー')
     expect(screen.getByLabelText('フォルム')).toHaveValue('')
     expect(screen.getByLabelText('タイプ')).toHaveValue('みず')
@@ -1912,7 +2011,7 @@ describe('Import page', () => {
   it('preserves a stored trait and fills the other when linking an individual without a species', async () => {
     const user = userEvent.setup()
     const existing = await seedIndividual({ type: 'どく' })
-    recognizeScreenshot.mockResolvedValue(detailResult(wooperExtraction()))
+    recognizeScreenshot.mockResolvedValue(detailResult(regularWooperExtraction()))
     renderImport()
     await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), new File(['test'], 'detail.png', { type: 'image/png' }))
     expect(await screen.findByLabelText('タイプ')).toHaveValue('みず')
@@ -1931,7 +2030,7 @@ describe('Import page', () => {
     recognizeScreenshot.mockResolvedValue(detailResult(wooperExtraction()))
     renderImport()
     await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), new File(['test'], 'detail.png', { type: 'image/png' }))
-    await user.click(await screen.findByRole('button', { name: 'ウパー（通常）を選択中' }))
+    await user.click(await screen.findByRole('button', { name: 'ウパー（通常）を選択' }))
     await user.selectOptions(screen.getByLabelText('保存方法'), 'link')
     await user.selectOptions(await screen.findByLabelText('既存個体'), existing.id)
     expect(screen.getByLabelText('フォルム')).toHaveValue('')
@@ -1974,18 +2073,23 @@ describe('Import page', () => {
     ['個数', '4', 'ウパー（パルデア）'],
     ['メインスキル', '食材ゲットS', 'フシギダネ（通常）'],
     ['得意', 'スキル', 'ヤドン（通常）'],
-  ])('follows the first candidate after correcting %s', async (label, value, expected) => {
+  ])('only fills a unique leader after correcting %s', async (label, value, expected) => {
     const user = userEvent.setup()
     recognizeScreenshot.mockResolvedValue(detailResult(label === '得意' ? detailExtraction() : wooperExtraction()))
     renderImport()
     await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), new File(['test'], 'detail.png', { type: 'image/png' }))
     const species = await screen.findByLabelText('種族')
-    expect(species).toHaveValue(label === '得意' ? 'ディグダ' : 'ウパー')
+    expect(species).toHaveValue('')
     const input = label === '個数' ? screen.getAllByLabelText(label)[1] : screen.getByLabelText(label)
     await user.clear(input)
     await user.type(input, value + '{Enter}')
-    expect(screen.getByRole('button', { name: expected + 'を選択中' })).toBeInTheDocument()
-    expect(screen.getByText(new RegExp('第一候補「' + expected + '」'))).toBeInTheDocument()
+    if (label === '得意' || label === 'メインスキル') {
+      expect(species).toHaveValue('')
+      expect(screen.getByRole('button', { name: expected + 'を選択' })).toBeInTheDocument()
+    } else {
+      expect(screen.getByRole('button', { name: expected + 'を選択中' })).toBeInTheDocument()
+      expect(screen.getByText(new RegExp('第一候補「' + expected + '」'))).toBeInTheDocument()
+    }
     expect(input).toHaveValue(value)
   })
 
@@ -2042,9 +2146,11 @@ describe('Import page', () => {
     try {
       renderImport()
       await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), new File(['test'], 'detail.png', { type: 'image/png' }))
-      expect(await screen.findByLabelText('種族')).toHaveValue('ウパー')
-      expect(screen.getByLabelText('フォルム')).toHaveValue('')
-      if (deferred) await user.click(screen.getByRole('button', { name: '種族・すがたを保留' }))
+      expect(await screen.findByLabelText('種族')).toHaveValue('')
+      if (deferred) {
+        await user.click(screen.getByRole('button', { name: 'ウパー（通常）を選択' }))
+        await user.click(screen.getByRole('button', { name: '種族・すがたを保留' }))
+      }
       await user.click(screen.getByRole('button', { name: '食材辞書を再試行' }))
       expect(screen.getByLabelText('食材1')).toHaveValue('')
       expect(screen.getByText('画像候補「リラックスカカオ」・要確認')).toBeInTheDocument()
