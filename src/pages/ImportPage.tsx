@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { EvaluationActions } from '../components/EvaluationActions.tsx'
 import { IndividualForm } from '../components/IndividualForm.tsx'
 import { IndividualRating } from '../components/IndividualRating.tsx'
 import { TrainingPreview } from '../components/TrainingPreview.tsx'
@@ -37,6 +38,12 @@ import { useStorage } from '../storage/StorageContext.tsx'
 import { readClipboardScreenshot, takeSharedScreenshot } from '../pwa/screenshots.ts'
 
 type ProcessState = 'idle' | 'running' | 'review' | 'error'
+
+type ScreenshotBatch = {
+  total: number
+  remaining: File[]
+  savedCount: number
+}
 
 type DetailForm = IndividualInput & {
   speciesEdited: boolean
@@ -439,6 +446,8 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
   const detailBaselineRef = useRef<DetailForm | null>(null)
   const lastLinkedRef = useRef<Individual | null>(null)
   const [fileName, setFileName] = useState('')
+  const [batch, setBatch] = useState<ScreenshotBatch | null>(null)
+  const [manualKey, setManualKey] = useState(0)
   const [receiving, setReceiving] = useState(false)
   const [sourceError, setSourceError] = useState('')
   const [state, setState] = useState<ProcessState>('idle')
@@ -466,9 +475,13 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
     fileRef.current = null
   }, [])
 
-  useEffect(() => {
+  function focusHeading() {
     heading.current?.focus({ preventScroll: true })
     heading.current?.scrollIntoView?.({ block: 'nearest' })
+  }
+
+  useEffect(() => {
+    focusHeading()
     void storage.listIndividuals().then(setIndividuals).catch(() => {
       setIndividuals([])
     })
@@ -480,7 +493,7 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
     setSourceError('')
     try {
       const file = await source
-      if (generation === generationRef.current) void processFile(file)
+      if (generation === generationRef.current) startScreenshots([file])
     } catch (error) {
       if (generation === generationRef.current) {
         setSourceError(error instanceof Error ? error.message : '画像を受け取れませんでした。')
@@ -513,20 +526,22 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
     }
   }
 
-  async function processFile(file: File) {
-    if (savingRef.current) {
-      return
-    }
+  function startScreenshots([first, ...remaining]: File[]) {
+    if (!first || savingRef.current) return
+    void processFile(first, remaining.length ? { total: remaining.length + 1, remaining, savedCount: 0 } : null)
+  }
+
+  function resetImport(file: File | null = null, batch: ScreenshotBatch | null = null) {
+    focusHeading()
     abortRef.current?.abort()
-    const controller = new AbortController()
-    abortRef.current = controller
-    const generation = generationRef.current + 1
-    generationRef.current = generation
+    abortRef.current = null
+    generationRef.current += 1
     fileRef.current = file
+    setBatch(batch)
     setSourceError('')
-    setFileName(file.name)
+    setFileName(file?.name ?? '')
     setSaved(null)
-    setState('running')
+    setState(file ? 'running' : 'idle')
     setSaveError(null)
     setDetailForm(null)
     detailBaselineRef.current = null
@@ -535,6 +550,13 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
     setRetrying(false)
     setDictionaryError(null)
     setMeta(null)
+  }
+
+  async function processFile(file: File, batch: ScreenshotBatch | null) {
+    resetImport(file, batch)
+    const controller = new AbortController()
+    abortRef.current = controller
+    const generation = generationRef.current
     setMessage('端末内で読み取っています…')
 
     try {
@@ -555,13 +577,13 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
       detailBaselineRef.current = nextForm
       setDetailForm(nextForm)
       setState('review')
-      setMessage('読み取り結果を確認して保存してください。')
+      setMessage('読み取り結果は下の入力欄で修正できます。')
     } catch (error) {
       if (generation !== generationRef.current) {
         return
       }
       if (error instanceof DOMException && error.name === 'AbortError') {
-        setState('idle')
+        resetImport()
         setMessage('読み取りを中止しました。')
         return
       }
@@ -576,27 +598,30 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
     }
   }
 
-  function resetImport() {
-    setSourceError('')
-    abortRef.current?.abort()
-    generationRef.current += 1
-    fileRef.current = null
-    setFileName('')
-    setDetailForm(null)
-    detailBaselineRef.current = null
-    lastLinkedRef.current = null
-    setFeatures([])
-    setRetrying(false)
-    setDictionaryError(null)
-    setMeta(null)
-    setSaveError(null)
-    setState('idle')
-  }
-
   function onCancel() {
     if (state === 'running') void resetOcrEngine()
     resetImport()
-    setMessage('取り込みをキャンセルしました。保存データは変更していません。')
+    setMessage(batch ? '連続評価を中止しました。保存済みの個体は手持ちに残ります。'
+      : '取り込みをキャンセルしました。保存データは変更していません。')
+  }
+
+  function finishEvaluation(result?: Individual) {
+    if (hash) void navigate({ pathname, search }, { replace: true })
+    const savedCount = (batch?.savedCount ?? 0) + (result ? 1 : 0)
+    if (batch?.remaining.length) {
+      const [next, ...remaining] = batch.remaining
+      void processFile(next, { ...batch, remaining, savedCount })
+      return
+    }
+
+    // キャンセル時だけ取り込み前の手入力に戻し、次の評価は空欄から始める。
+    setManualKey((key) => key + 1)
+    resetImport()
+    if (result) {
+      setSaved({ individual: result, candidates, previewTargetId: detailForm?.previewTargetId })
+    }
+    setMessage(batch ? `${batch.total}枚の評価が完了しました。${savedCount}件保存しました。`
+      : result ? '個体を保存しました。' : '保存せずに次の個体へ進みました。')
   }
 
   async function retryDictionary() {
@@ -629,7 +654,7 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
     lastLinkedRef.current = null
     setDetailForm(nextForm)
     setState('review')
-    setMessage('手入力で項目を埋めて保存できます。')
+    setMessage('手入力で評価できます。')
   }
 
   function unlinkIndividual(form: DetailForm, action: DetailForm['action']) {
@@ -645,14 +670,8 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
     setSaving(true)
     setSaveError(null)
     try {
-      if (!detailForm) {
-        await storage.createIndividual(draft)
-        if (generation === generationRef.current) navigate('/roster', { replace: true })
-        return
-      }
-
       let result: Individual
-      if (detailForm.action === 'link') {
+      if (detailForm?.action === 'link') {
         if (!detailForm.linkedId) {
           throw new Error('紐付ける個体を選んでください。')
         }
@@ -665,25 +684,23 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
         result = await storage.createIndividual(draft)
       }
 
-      try {
-        await Promise.all(
-          detailForm.ingredientNames.map(async (name, index) => {
-            const feature = features[index]
-            if (allowLocalFeatures && detailForm.ingredientSources[index] === 'manual' && name?.trim() && feature) {
-              await rememberIngredientFeature(name, feature)
-            }
-          }),
-        )
-      } catch {
-        // 個体保存は完了済み。特徴量学習の失敗で再作成させない。
+      if (detailForm && allowLocalFeatures) {
+        try {
+          await Promise.all(
+            detailForm.ingredientNames.map(async (name, index) => {
+              const feature = features[index]
+              if (detailForm.ingredientSources[index] === 'manual' && name?.trim() && feature) {
+                await rememberIngredientFeature(name, feature)
+              }
+            }),
+          )
+        } catch {
+          // 個体保存は完了済み。特徴量学習の失敗で再作成させない。
+        }
       }
 
       await refreshIndividualsAfterSave()
-      if (generation === generationRef.current) {
-        resetImport()
-        setSaved({ individual: result, candidates, previewTargetId: detailForm.previewTargetId })
-        setMessage('個体を保存しました。')
-      }
+      if (generation === generationRef.current) finishEvaluation(result)
     } catch (error) {
       setSaveError(error instanceof Error ? error.message : '個体を保存できませんでした。')
     } finally {
@@ -1040,23 +1057,30 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
     </details>
   )
 
+  const screenshotInput = (
+    <ScreenshotInput
+      compact={!!meta}
+      disabled={receiving || state === 'running' || saving}
+      onFiles={startScreenshots}
+      onPaste={() => void receiveScreenshot(readClipboardScreenshot())}
+    />
+  )
   const importPanel = (
     <section className="import-panel" hidden={!!comparing}>
-      <div className={meta ? 'review-heading' : undefined}>
+      <div className={meta || batch ? 'review-heading' : undefined}>
         <div className="roster-heading">
           <h2><Link to="/roster" aria-label="手持ち一覧に戻る">手持ち</Link></h2>
-          <h3 tabIndex={-1} ref={heading}>個体を追加</h3>
+          <h3 tabIndex={-1} ref={heading}>個体を評価</h3>
         </div>
-        <ScreenshotInput
-          compact={!!meta}
-          disabled={receiving || state === 'running' || saving}
-          onFile={processFile}
-          onPaste={() => void receiveScreenshot(readClipboardScreenshot())}
-        />
+        {batch ? (
+          <div className="batch-progress" aria-live="polite" aria-atomic="true">
+            <strong>{batch.total - batch.remaining.length} / {batch.total} 枚目</strong>
+            <span>保存 {batch.savedCount}件</span>
+            <button type="button" onClick={onCancel} disabled={saving || receiving}>連続評価を中止</button>
+          </div>
+        ) : !saved && screenshotInput}
       </div>
       {isScanReview && card}
-      <p className={meta ? 'visually-hidden' : 'hint'} id="import-description">個体詳細のスクリーンショット（PNG / JPEG）を1枚ずつ端末内で読み取ります。画像は処理後に破棄します。</p>
-      {!meta && state !== 'running' && <ScreenshotGuide />}
       {sourceError && <p role="alert" className="status status-error">{sourceError}</p>}
       {fileName && !detailForm && <p className="hint">選択中: {fileName}</p>}
 
@@ -1067,26 +1091,34 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
       {saved && (
         <div className="saved-review">
           {card}
-          <div className="button-row">
-            <Link className="primary-button" to="/roster" replace>手持ちに戻る</Link>
-            <button type="button" className="secondary-button" onClick={() => {
-              setSaved(null)
-              setMessage('')
-            }}>手入力で追加</button>
+          <div className="review-heading">
+            <h3>次の個体を評価</h3>
+            <Link to="/roster" replace>手持ちに戻る</Link>
           </div>
+          {screenshotInput}
+          <button type="button" className="secondary-button" disabled={receiving} onClick={() => {
+            setSaved(null)
+            setMessage('')
+            focusHeading()
+          }}><Icon name="pencil" size={17} />手入力で評価</button>
         </div>
       )}
+      <p className={meta || batch ? 'visually-hidden' : 'hint'} id="import-description">
+        個体詳細のスクリーンショット（PNG / JPEG）は複数選べます。端末内で1枚ずつ読み取り、処理後に破棄します。
+      </p>
+      {!meta && !batch && state !== 'running' && <ScreenshotGuide />}
       {state === 'idle' && !saved && <h3 className="manual-heading"><Icon name="pencil" size={17} />手入力</h3>}
       <IndividualForm
+        key={manualKey}
         active={state === 'idle' && !saved}
-        submitLabel="保存"
-        busy={saving || receiving}
+        saving={saving}
+        receiving={receiving}
         error={saveError}
         onSubmit={save}
-        onCancel={() => navigate('/roster', { replace: true })}
+        onNext={() => finishEvaluation()}
       />
 
-      {state === 'running' ? (
+      {state === 'running' && !batch ? (
         <button type="button" className="secondary-button" onClick={onCancel}>
           中止
         </button>
@@ -1099,7 +1131,7 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
             className="primary-button"
             onClick={() => {
               if (fileRef.current) {
-                void processFile(fileRef.current)
+                void processFile(fileRef.current, batch)
               }
             }}
           >
@@ -1108,7 +1140,11 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
           <button type="button" className="secondary-button" onClick={startManual}>
             手入力で続ける
           </button>
-          <button type="button" className="secondary-button" onClick={onCancel}>キャンセル</button>
+          {batch ? (
+            <button type="button" className="secondary-button" onClick={() => finishEvaluation()}>保存せず次へ<Icon name="next" /></button>
+          ) : (
+            <button type="button" className="secondary-button" onClick={onCancel}>キャンセル</button>
+          )}
         </div>
       ) : null}
 
@@ -1195,27 +1231,30 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
         </div>
       ) : null}
 
-      {detailForm && (input?.error || saveError) ? (
-        <div className="error-banner" role="alert">
-          <p>{input?.error ?? saveError}</p>
-        </div>
-      ) : null}
-
-      {detailForm ? (
-        <div className="button-row form-actions">
-          <button
-            type="button"
-            className="primary-button"
-            disabled={receiving || saving || !input?.draft}
-            onClick={() => input?.draft && void save(input.draft)}
-          >
-            <Icon name="check" />{saving ? '保存しています…' : '保存'}
-          </button>
-          <button type="button" className="secondary-button" onClick={onCancel} disabled={saving}>
+      {detailForm && !batch && (
+        <div className="review-cancel">
+          <button type="button" onClick={onCancel} disabled={saving || receiving}>
             キャンセル
           </button>
         </div>
-      ) : null}
+      )}
+      {detailForm && (
+        <div className="review-actions">
+          {(input?.error || saveError) && (
+            <div className="error-banner" role="alert">
+              <p>{input?.error ?? saveError}</p>
+            </div>
+          )}
+          <EvaluationActions
+            busy={saving || receiving}
+            saving={saving}
+            updating={detailForm.action === 'link'}
+            canSave={!!input?.draft}
+            onSave={() => input?.draft && void save(input.draft)}
+            onNext={() => finishEvaluation()}
+          />
+        </div>
+      )}
       {readingDetails}
     </section>
   )

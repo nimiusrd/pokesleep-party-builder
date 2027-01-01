@@ -1,9 +1,9 @@
 import { Icon } from './Icon.tsx'
 
-export function ScreenshotInput({ compact, disabled, onFile, onPaste }: {
+export function ScreenshotInput({ compact, disabled, onFiles, onPaste }: {
   compact: boolean
   disabled: boolean
-  onFile: (file: File) => void
+  onFiles: (files: File[]) => void
   onPaste: () => void
 }) {
   return (
@@ -15,11 +15,12 @@ export function ScreenshotInput({ compact, disabled, onFile, onPaste }: {
         className="visually-hidden"
         type="file"
         accept="image/png,image/jpeg"
+        multiple
         disabled={disabled}
         onChange={(event) => {
-          const file = event.target.files?.[0]
+          const files = Array.from(event.target.files ?? [])
           event.target.value = ''
-          if (file) onFile(file)
+          if (files.length) onFiles(files)
         }}
       />
       <label className="secondary-button file-button" htmlFor="import-file">
@@ -68,13 +69,13 @@ export function ScreenshotGuide() {
           <h4>iPhone で貼り付ける</h4>
           <ol>
             <li>「写真」でスクショを開き、「共有」→「写真をコピー」を選びます。</li>
-            <li>「手持ち」→「個体を追加」で「貼り付けて読み取る」を押します。</li>
+            <li>「手持ち」→「個体を評価」で「貼り付けて読み取る」を押します。</li>
             <li>確認が出たら「ペースト」を許可します。</li>
           </ol>
           <p>写真に残さずに使うには、撮影直後のプレビューで「完了」（✓）→「コピーして削除」を選び、手順2に進みます。</p>
         </section>
       </div>
-      <p>読み取り結果を確認し、必要な箇所を直して「保存」を押します。共有や貼り付けが使えないときは「スクショを選ぶ」から取り込めます。</p>
+      <p>読み取り結果を確認し、必要な箇所を直して「保存せず次へ」か「手持ちに追加」を選びます。「スクショを選ぶ」からは複数枚をまとめて選べます。</p>
     </details>
   )
 }
