@@ -25,26 +25,26 @@ draft.subskills.forEach((slot, i) => { slot.name = names[i] })
 
 const individual = createIndividual(draft, 'example')
 const ranked = rankIndividual(individual, DEFAULT_EVALUATION_SETTINGS)
-console.log(formatResult(ranked.results.practical)) // 8.6点・仮S → A
-console.log(formatResult(ranked.results.complete))  // 9点・仮S → A
+console.log(formatResult(ranked.results.practical)) // 9.6点・仮S → A
+console.log(formatResult(ranked.results.complete))  // 10点・仮SS → A
 JS
 ```
 
-### 8.6点でAになる理由
+### 9.6点でAになる理由
 
 評価する姿はウェーニバル、役割は食材役です。解放判定にはクワッスの現在Lvを使います。Lv.8でもLv.10・25・50の枠は満額です。この例で実用と完成の得点に差が出るのは、Lv.70の食材確率アップSだけです。
 
 | 内訳（表示点） | 実用 | 完成 |
 | --- | ---: | ---: |
-| 性格「いじっぱり」（速度上昇・食材確率下降） | 1 − 2 | 1 − 2 |
+| 性格「いじっぱり」（速度上昇・食材確率下降） | 1 − 3 | 1 − 3 |
 | 食材構成 AAA | 4 | 4 |
-| Lv.10・25・50の速度M・速度S・おてつだいボーナス | 2 ＋ 1 ＋ 1 | 2 ＋ 1 ＋ 1 |
+| Lv.10・25・50の速度M・速度S・おてつだいボーナス | 2 ＋ 1 ＋ 3 | 2 ＋ 1 ＋ 3 |
 | Lv.70の食材確率アップS | 2 × 0.8 | 2 |
 | Lv.80の最大所持数アップM | 0 | 0 |
-| **合計点** | **8.6** | **9** |
-| うち食材確率の小計 | −2 ＋ 1.6 ＝ −0.4 | −2 ＋ 2 ＝ 0 |
+| **合計点** | **9.6** | **10** |
+| うち食材確率の小計 | −3 ＋ 1.6 ＝ −1.4 | −3 ＋ 2 ＝ −1 |
 
-どちらも合計点は仮Sに届きます。食材確率の小計が0点以下なので、[食材役の上限](../RANKING.md#仮ランクと上限)が適用され、確定ランクはAです。小計に含まれる点数は合計点に織り込み済みです。
+仮ランクは実用でS、完成でSSです。どちらも食材確率の小計が0点以下なので、[食材役の上限](../RANKING.md#仮ランクと上限)が適用され、確定ランクはAです。小計に含まれる点数は合計点に織り込み済みです。
 
 ## 入力から確定ランクまで
 
@@ -94,7 +94,7 @@ $$
 | $k_M$ | スキル確率アップM |
 | $k_S$ | スキル確率アップS |
 
-性格による速度・食材確率・スキル確率の変化を順に $n_v,n_f,n_k$ とします。上昇は $+1$、下降は $-1$、補正なしは $0$ です。ミント使用済みなら3つとも $0$ です。
+性格による速度とスキル確率の変化を $n_v,n_k$ とし、上昇は $+1$、下降は $-1$ とします。食材確率の性格補正 $N_f$ には配点を直接使い、上昇は $+2.5$、下降は $-3$ です。各項目とも補正なしまたはミント使用済みなら $0$ です。
 
 ### 役割別の合計点と確率小計
 
@@ -102,18 +102,18 @@ $$
 
 $$
 \begin{aligned}
-Q_{\mathrm{ingredient}} &= 4f_M + 2f_S + 2n_f \\
+Q_{\mathrm{ingredient}} &= 4f_M + 2f_S + N_f \\
 Q_{\mathrm{skill}} &= 5k_M + 2k_S + 3n_k
 \end{aligned}
 $$
 
-食材役の $F$ は未解放を含む3枠の[食材構成点](../RANKING.md#食材構成と目的の食材)です。AAAは4、ABBは3.5、AAB・AACは1、ABA・ABCは0です。ほかの役割では食材構成点は0です。
+食材役の $F$ は未解放を含む3枠の[食材構成点](../RANKING.md#食材構成と目的の食材)です。AAAは4、ABBは3.5、AAB・AACは1、ABAは−1.5、ABCは−2です。ほかの役割では食材構成点は0です。
 
 $$
 \begin{aligned}
-P_{\mathrm{berry}} &= 5b + 3v_M + v_S + h + 2n_v \\
-P_{\mathrm{ingredient}} &= 2v_M + v_S + h + n_v + Q_{\mathrm{ingredient}} + F \\
-P_{\mathrm{skill}} &= 2b + 2v_M + v_S + h + n_v + Q_{\mathrm{skill}}
+P_{\mathrm{berry}} &= 5b + 3v_M + v_S + 3h + 2n_v \\
+P_{\mathrm{ingredient}} &= 2v_M + v_S + 3h + n_v + Q_{\mathrm{ingredient}} + F \\
+P_{\mathrm{skill}} &= 2b + 2v_M + v_S + 3h + n_v + Q_{\mathrm{skill}}
 \end{aligned}
 $$
 
@@ -153,8 +153,8 @@ $$
 
 $$
 \begin{aligned}
-Q_{\mathrm{ingredient}} &= 4(0) + 2(0.8) + 2(-1) = -0.4 \\
-P_{\mathrm{ingredient}} &= 2(1) + 1 + 1 + 1 - 0.4 + 4 = 8.6 \\
+Q_{\mathrm{ingredient}} &= 4(0) + 2(0.8) - 3 = -1.4 \\
+P_{\mathrm{ingredient}} &= 2(1) + 1 + 3(1) + 1 - 1.4 + 4 = 9.6 \\
 R_{\mathrm{final}} &= \min(\mathrm{S},\mathrm{A}) = \mathrm{A}
 \end{aligned}
 $$
@@ -165,14 +165,14 @@ $$
 
 | 項目 | 意味 | 上の例の実用 |
 | --- | --- | --- |
-| `score` | 合計点。内部では0.1点単位の整数 | `86`（8.6点） |
+| `score` | 合計点。内部では0.1点単位の整数 | `96`（9.6点） |
 | `slots` | 各枠の基礎点・係数・加点・重複の有無 | Lv.70は `base = 2`、`weight = 8`、`score = 16` |
 | `composition` | 食材構成と構成点。食材役以外は `null` | `{ pattern: 'AAA', score: 40 }` |
-| `chance` | 上限判定用の確率補正の小計。単位は `score` と同じ | `-4`（−0.4点） |
+| `chance` | 上限判定用の確率補正の小計。単位は `score` と同じ | `-14`（−1.4点） |
 | `provisionalRank` → `rank` | 仮ランク → 確定ランク | `'S'` → `'A'` |
 | `caps` | 条件に該当した上限と理由。仮ランクが変わらない場合も含む | 食材確率の小計が0点以下で上限A |
 
-各枠の `base` は表示上の基礎点で、`weight` は満額を10とした整数です。上の例では実用の合計が `(1 - 2) × 10 + 40 + (20 + 10 + 10 + 16 + 0) = 86` になります。
+各枠の `base` は表示上の基礎点で、`weight` は満額を10とした整数です。上の例では実用の合計が `(1 - 3) × 10 + 40 + (20 + 10 + 30 + 16 + 0) = 96` になります。
 
 点数だけを表示する場合は `formatPoints(score)`、保留やランクの変化も示す場合は `formatResult(result)` を使います。`compareRanked` は確定ランクを優先し、同ランクでは高得点を先に並べます。
 

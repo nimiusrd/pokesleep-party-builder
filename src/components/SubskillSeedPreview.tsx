@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { compareRanked, type RankedIndividual, type RankResult } from '../domain/rankEvaluation.ts'
-import { formatPoints, RANK_MODES, RANK_MODE_LABELS, type RankMode } from '../domain/rankTable.ts'
+import { formatPoints, formatSignedPoints, RANK_MODES, RANK_MODE_LABELS, type RankMode } from '../domain/rankTable.ts'
 import {
   compareItemChoices,
   seedTargetKey,
@@ -30,7 +30,7 @@ export function resultLabel(result: RankResult) {
 }
 
 export function deltaLabel(delta: number) {
-  return delta === 0 ? '点数不変' : `${delta > 0 ? '+' : ''}${formatPoints(delta)}`
+  return delta === 0 ? '点数不変' : formatSignedPoints(delta)
 }
 
 function capLabel(result: RankResult) {

@@ -3,12 +3,20 @@ import { useEvaluation } from '../evaluation/EvaluationContext.tsx'
 import { LEVEL_OPTIONS } from '../domain/individualOptions.ts'
 import { INGREDIENTS } from '../ocr/dictionaries.ts'
 import {
+  formatSignedPoints,
+  HELPING_BONUS_POINTS,
+  INGREDIENT_NATURE_POINTS,
+  INGREDIENT_PATTERN_POINTS,
   RANK_MODES,
   RANK_MODE_LABELS,
   RANK_ROLE_LABELS,
   RANK_TABLE_SOURCE_NOTE,
   RANK_TABLE_VERSION,
 } from '../domain/rankTable.ts'
+
+const ingredientPoints = Object.entries(INGREDIENT_PATTERN_POINTS)
+  .map(([pattern, points]) => `${pattern} ${formatSignedPoints(points)}`)
+  .join('、')
 
 export function PartySettingsPanel() {
   const { settings, setPartyMode, setPartyTargetLevel } = useEvaluation()
@@ -77,7 +85,7 @@ export function EvaluationSettingsPanel({ comparing = false }: { comparing?: boo
         最終進化先の得意で評価します。完成は常に全5枠が満額です。
         実用は現在Lvが未入力またはLv.1〜69なら、Lv.70枠を80%、Lv.80枠を30%で計算します。
         Lv.70で第4枠、Lv.80で第5枠も満額になります。ほかの3枠は常に満額です。
-        おてつだいボーナスは本人分の1点に同じ係数を掛け、1回だけ加算します。
+        おてつだいボーナスは全役割で基礎点を{HELPING_BONUS_POINTS}点とし、枠の係数を掛けて1回だけ加算します。
       </p>
       <div className="choice-set" role="radiogroup" aria-label="得意が「オール」の場合の役割">
         <p className="choice-legend">得意が「オール」の場合の役割</p>
@@ -126,7 +134,9 @@ export function EvaluationSettingsPanel({ comparing = false }: { comparing?: boo
         onChange={(name) => setTargetIngredient(name || null)}
       />
       <p className="hint">
-        食材役には未解放を含む3枠の並びに応じて加点します。目的の食材は一致の確認に使い、点数やランクには影響しません。
+        食材役は未解放を含む3枠の並びで採点します（{ingredientPoints}）。
+        性格による食材確率の補正は上昇で+{INGREDIENT_NATURE_POINTS.up}点、下降で{INGREDIENT_NATURE_POINTS.down}点です。
+        目的の食材は一致の確認に使い、点数やランクには影響しません。
         空欄なら初期・Lv.30・Lv.60の重みを1・1・2として、合計が最大の食材を仮選択します。同じなら早い枠を優先します。
         {comparing ? '比較では起点の仮選択を全員に適用します。起点を外した場合や食材が不明な場合は、ほかの候補を使います。' : ''}
       </p>

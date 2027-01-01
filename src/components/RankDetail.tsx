@@ -1,5 +1,5 @@
 import { formatResult, type RankedIndividual } from '../domain/rankEvaluation.ts'
-import { formatPoints, RANK_MODES, RANK_MODE_LABELS } from '../domain/rankTable.ts'
+import { formatPoints, formatSignedPoints, RANK_MODES, RANK_MODE_LABELS } from '../domain/rankTable.ts'
 import { SubskillSeedPreview } from './SubskillSeedPreview.tsx'
 
 export function RankDetail({
@@ -69,7 +69,7 @@ export function RankDetail({
             <h4>{ranked.modeLabel}の内訳</h4>
             <ul className="rank-list">
               {ranked.composition && (
-                <li>食材構成 {ranked.composition.pattern}（+{formatPoints(ranked.composition.score)}）</li>
+                <li>食材構成 {ranked.composition.pattern}（{formatSignedPoints(ranked.composition.score)}）</li>
               )}
               {ranked.slots.map((slot) => (
                 <li key={slot.unlockLevel} className="rank-slot">

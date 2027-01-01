@@ -80,9 +80,16 @@ export function natureEffect(nature: string | null) {
   return nature && Object.hasOwn(NATURE_EFFECTS, nature) ? NATURE_EFFECTS[nature] : null
 }
 
+export const HELPING_BONUS_POINTS = 3
+
 // 各行はきのみ・食材・スキル役の独自配点。確率補正だけを上限判定に使う。
 export const SUBSKILL_POINTS = [
-  { name: 'おてつだいボーナス', berry: 1, ingredient: 1, skill: 1 },
+  {
+    name: 'おてつだいボーナス',
+    berry: HELPING_BONUS_POINTS,
+    ingredient: HELPING_BONUS_POINTS,
+    skill: HELPING_BONUS_POINTS,
+  },
   { name: 'きのみの数S', berry: 5, ingredient: 0, skill: 2 },
   { name: 'おてつだいスピードM', berry: 3, ingredient: 2, skill: 2 },
   { name: 'おてつだいスピードS', berry: 1, ingredient: 1, skill: 1 },
@@ -92,10 +99,14 @@ export const SUBSKILL_POINTS = [
   { name: 'スキル確率アップS', berry: 0, ingredient: 0, skill: 2, chance: true },
 ]
 
-export const NATURE_POINTS: Record<RankRole, Partial<Record<NatureStat, number>>> = {
-  berry: { speed: 2 },
-  ingredient: { speed: 1, ingredient: 2 },
-  skill: { speed: 1, skill: 3 },
+export const INGREDIENT_NATURE_POINTS = { up: 2.5, down: -3 } as const
+
+type NaturePoints = Record<keyof NatureEffect, number>
+
+export const NATURE_POINTS: Record<RankRole, Partial<Record<NatureStat, NaturePoints>>> = {
+  berry: { speed: { up: 2, down: -2 } },
+  ingredient: { speed: { up: 1, down: -1 }, ingredient: INGREDIENT_NATURE_POINTS },
+  skill: { speed: { up: 1, down: -1 }, skill: { up: 3, down: -3 } },
 }
 
 // 合計・小計・境界はすべて0.1点単位。係数をそのまま基礎点に掛ける。
@@ -105,7 +116,7 @@ export const DEFERRED_SLOTS: Partial<Record<number, { weight: number; berryLimit
   80: { weight: 3, berryLimit: 'A' },
 }
 
-export const INGREDIENT_PATTERN_POINTS = { AAA: 40, ABB: 35, 'AAB・AAC': 10, ABA: 0, ABC: 0 } as const
+export const INGREDIENT_PATTERN_POINTS = { AAA: 40, ABB: 35, 'AAB・AAC': 10, ABA: -15, ABC: -20 } as const
 
 // 目的食材の自動選択だけに使う重み。個体点やランク上限には使わない。
 export const TARGET_INGREDIENT_WEIGHTS = { 1: 1, 2: 1, 3: 2 } as const
@@ -131,6 +142,10 @@ export function chanceLimit(role: RankRole, chance: number): RankLetter | null {
 
 export function formatPoints(score: number): string {
   return `${score / FULL_WEIGHT}点`
+}
+
+export function formatSignedPoints(score: number): string {
+  return `${score > 0 ? '+' : ''}${formatPoints(score)}`
 }
 
 export function compareRanks(left: RankValue, right: RankValue): number {

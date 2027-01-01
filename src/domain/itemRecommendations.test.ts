@@ -41,10 +41,10 @@ function rows(individuals: Individual[], filters: Partial<ItemFilters> = {}) {
 
 describe('育成アイテム候補と個体詳細', () => {
   it.each([
-    [duck, 'seed', 14, 49, 'A', 75, 'S', 95],
+    [duck, 'seed', 14, 49, 'S', 80, 'SS', 100],
     [tink, 'seed', 25, 49, 'A', 60, 'S', 80],
-    [cotton, 'seed', 51, 69, 'S', 88, 'SS', 108],
-    [mint, 'mint', 14, 70, 'B', 40, 'A', 60],
+    [cotton, 'seed', 51, 69, 'SS', 113, 'SSS', 133],
+    [mint, 'mint', 14, 70, 'A', 60, 'S', 80],
     [sample('ヨーギラス', 16, [sleep, berry, levelUp, exp, speed], 'ずぶとい', 'あったかジンジャー'),
       'mint', 16, 70, 'C', 33, 'B', 43],
     [sample('リザードン', 66, ['食材確率アップM', sleep, speed, levelUp, 'おてつだいスピードM'],
@@ -89,12 +89,14 @@ describe('育成アイテム候補と個体詳細', () => {
       start: 50, end: 69, certain: { start: 50, end: 70 }, before: { rank: 'SS', score: 100 },
       best: { rankGain: 0, delta: 10, after: { rank: 'SS', score: 110 } },
     })
-    for (const plan of [second, rows([quag], withPoints)[0].plans[0]]) {
-      expect(plan).toMatchObject({
-        start: 70, end: 70, before: { rank: 'SS', score: 110 },
-        best: { rankGain: 0, delta: 10, after: { rank: 'SS', score: 120 } },
-      })
-    }
+    expect(second).toMatchObject({
+      start: 70, end: 70, before: { rank: 'SS', score: 110 },
+      best: { rankGain: 0, delta: 10, after: { rank: 'SS', score: 120 } },
+    })
+    expect(rows([quag], withPoints)[0].plans[0]).toMatchObject({
+      start: 70, end: 70, before: { rank: 'SSS', score: 130 },
+      best: { rankGain: 0, delta: 10, after: { rank: 'SSS', score: 140 } },
+    })
     const [complete] = itemRecommendations([monkey], DEFAULT_EVALUATION_SETTINGS).candidates
     expect(complete.plans).toMatchObject([{ start: 50, end: 70, before: { score: 110 } }])
     expect(rows([{ ...monkey, level: 70 }], withPoints)[0].plans).toMatchObject([{ start: 70, end: 70 }])
@@ -104,11 +106,11 @@ describe('育成アイテム候補と個体詳細', () => {
     const [now, later] = rows([{ ...dragon, level: 69 }])[0].plans
     expect(now).toMatchObject({ start: 69, end: 69, outcomes: [{}, {}] })
     expect(later).toMatchObject({
-      start: 70, end: 70, certain: null, guaranteedRankUp: false, before: { rank: 'S', score: 90 },
+      start: 70, end: 70, certain: null, guaranteedRankUp: false, before: { rank: 'S', score: 95 },
       outcomes: [
-        { target: { from: food }, after: { rank: 'SS', score: 110 } },
-        { target: { from: speed }, after: { rank: 'SS', score: 100 } },
-        { target: { from: inventory }, after: { rank: 'S', score: 90 } },
+        { target: { from: food }, after: { rank: 'SS', score: 115 } },
+        { target: { from: speed }, after: { rank: 'SS', score: 105 } },
+        { target: { from: inventory }, after: { rank: 'S', score: 95 } },
       ],
     })
     expect(later.best).toBe(later.outcomes[0])
@@ -122,16 +124,28 @@ describe('育成アイテム候補と個体詳細', () => {
       certain: null, guaranteedRankUp: true, best: { delta: 20 }, worst: { delta: 10 },
     }])
     expect(rows([bothUp], { certainOnly: true })).toEqual([])
-    expect(rows([cotton])[0].plans[1]).toMatchObject({ start: 70, certain: null, guaranteedRankUp: true })
+  })
+
+  it('エルフーンはLv.69までたねでSSSが確定し、Lv.70では速度との抽選になる', () => {
+    const [now, later] = rows([cotton])[0].plans
+    expect(rows([cotton], { timing: 'now' })[0].plans).toEqual([now])
+    expect(now).toMatchObject({
+      start: 51, end: 69, certain: { start: 51, end: 69 }, best: { rankGain: 1, delta: 20 },
+    })
+    expect(later).toMatchObject({
+      start: 70, certain: null, guaranteedRankUp: false,
+      best: { target: { from: food }, after: { rank: 'SSS' } },
+      worst: { target: { from: speed }, after: { rank: 'SS' } },
+    })
   })
 
   it('併用は単独の最良結果を超える場合だけ提案し、使用済みならたねだけにする', () => {
     const mix = sample('クワッス', 25, [food, 'おてつだいスピードM', bonus, energy, exp], 'ようき')
     const plans = rows([mix])[0].plans
     expect(plans).toMatchObject([
-      { item: 'both', cost: { seed: 1, mint: 1 }, best: { rankGain: 2, delta: 40, after: { rank: 'SS' } } },
-      { item: 'seed', best: { rankGain: 1, delta: 20 } },
-      { item: 'mint', best: { rankGain: 1, delta: 20 } },
+      { item: 'both', cost: { seed: 1, mint: 1 }, best: { rankGain: 3, delta: 50, after: { rank: 'SSS' } } },
+      { item: 'mint', best: { rankGain: 2, delta: 30 } },
+      { item: 'seed', best: { rankGain: 2, delta: 20 } },
     ])
     expect(rows([{ ...mix, mintUsed: true }])[0].plans).toMatchObject([{ item: 'seed' }])
     expect(rows([tink, mint], { item: 'both' })).toEqual([])
@@ -149,16 +163,17 @@ describe('育成アイテム候補と個体詳細', () => {
   })
 
   it('ランク上昇の時期が確定期間より短い場合は、Lv.70で再判定する', () => {
-    const early = sample('カヌチャン', 49, [berry, speed, exp, bonus, sleep])
-    const [before, after] = rows([early])[0].plans
+    const early = sample('カヌチャン', 49, [berry, speed, exp, bonus, sleep], 'ずぶとい')
+    const seedOnly = { item: 'seed' } as const
+    const [before, after] = rows([early], seedOnly)[0].plans
     expect(before).toMatchObject({
       start: 70, end: 70, certain: { start: 49, end: 70 }, best: { rankGain: 2 },
     })
     expect(after).toMatchObject({
       start: 49, end: 69, certain: { start: 49, end: 70 }, best: { rankGain: 1 },
     })
-    expect(rows([early], { sort: 'timing' })[0].plans[0].start).toBe(49)
-    expect(rows([{ ...early, level: 70 }])[0].plans).toMatchObject([{ start: 70, best: { rankGain: 2 } }])
+    expect(rows([early], { ...seedOnly, sort: 'timing' })[0].plans[0].start).toBe(49)
+    expect(rows([{ ...early, level: 70 }], seedOnly)[0].plans).toMatchObject([{ start: 70, best: { rankGain: 2 } }])
   })
 
   it('空の手持ちと進化先・Lv・サブスキルが不明な個体を順位に入れない', () => {
@@ -193,7 +208,7 @@ describe('候補の並べ替え', () => {
   })
   it('絞り込みとソートごとに同一個体の代表案を選び直す', () => {
     const two = sample('クワッス', 14, [speed, food, inventory, '最大所持数アップM', exp],
-      'おっとり', 'ワカクサ大豆', 'ふといながねぎ')
+      'まじめ', 'ワカクサ大豆', 'ふといながねぎ')
     const candidates = itemRecommendations([two], settings).candidates
     const choose = (filters: Partial<ItemFilters>) =>
       selectItemCandidates(candidates, { ...DEFAULT_ITEM_FILTERS, includePoints: true, ...filters })[0].plans[0]

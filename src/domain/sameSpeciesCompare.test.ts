@@ -165,8 +165,8 @@ describe('same species comparison', () => {
     const [first, second] = result.aligned
     expect(first.fields.find((field) => field.key === 'team')?.value).toContain('おてつだいボーナスなし')
     expect(second.fields.find((field) => field.key === 'team')?.value).toContain('現在解放済み')
-    expect(first.ranked.score).toBe(120)
-    expect(second.ranked).toMatchObject({ score: 10, composition: { pattern: 'ABC', score: 0 } })
+    expect(first.ranked.score).toBe(125)
+    expect(second.ranked).toMatchObject({ score: 10, composition: { pattern: 'ABC', score: -20 } })
     expect(result.differingFieldKeys).toContain('team')
     expect(result.differingFieldKeys).toContain('ingredients')
   })
@@ -559,8 +559,8 @@ describe('v3 comparison conditions', () => {
     const config = trained({ rankMode })
     const result = compareSameSpecies(origin, roster, config)
     expect(result.aligned.map(({ ranked, place }) => [ranked.rank, ranked.score, place])).toEqual([
-      ...(rankMode === 'practical' ? [['SS', 90, 1], ['S', 110, 2]] : [['SSS', 120, 1], ['SS', 90, 2]]),
-      ['S', 80, 3], ['S', 80, 3], ['A', 60, 5], ['B', 70, 6], ['B', 50, 7], ['C', 0, 8],
+      ...(rankMode === 'practical' ? [['SSS', 110, 1], ['S', 130, 2]] : [['SSS', 140, 1], ['SSS', 110, 2]]),
+      ['S', 80, 3], ['S', 80, 3], ['S', 80, 3], ['B', 90, 6], ['B', 50, 7], ['C', 0, 8],
     ])
     expect(result.pending.map(({ place }) => place)).toEqual([null])
     const sorted = [...rankRoster(roster, config).values()].sort(compareRanked)
@@ -582,7 +582,7 @@ describe('v3 comparison conditions', () => {
       expect(ranked.targetIngredient).toBe('ピュアなオイル')
     }
     expect(assumed.aligned.map(({ ranked, place }) => [ranked.individualId, ranked.score, place])).toEqual([
-      ['other', 40, 1], ['origin', 0, 2],
+      ['other', 40, 1], ['origin', -20, 2],
     ])
     const explicit = compareSameSpecies(origin, selected, trained({ targetIngredient: 'ワカクサ大豆' }))
     expect(explicit.ingredientReference).toBeNull()

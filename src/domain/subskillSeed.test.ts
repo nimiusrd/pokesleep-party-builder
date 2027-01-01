@@ -50,12 +50,12 @@ describe('まっしろミントとたねの併用', () => {
     const [now, later] = simulate(individual).periods
     expect(now).toMatchObject({
       start: 51, end: 69,
-      before: { practical: { rank: 'S', score: 88, chance: 40 } },
-      mint: { practical: { rank: 'A', score: 78, chance: 20 } },
+      before: { practical: { rank: 'SS', score: 113, chance: 45 } },
+      mint: { practical: { rank: 'S', score: 98, chance: 20 } },
       outcomes: [{
         from: food,
-        after: { practical: { rank: 'SS', score: 108, chance: 60 } },
-        both: { practical: { rank: 'S', score: 98, chance: 40 } },
+        after: { practical: { rank: 'SSS', score: 133, chance: 65 } },
+        both: { practical: { rank: 'SS', score: 118, chance: 40 } },
       }],
     })
     expect(compareItemChoices(now, now.best, 'practical').preferred).toEqual(['seed'])
@@ -68,12 +68,12 @@ describe('まっしろミントとたねの併用', () => {
   charizard.ingredients[2].name = 'げきからハーブ'
   const duck = quaxlyAbb(13, [bonus, levelUp, food, '食材確率アップM', trigger], 'さみしがり')
   it.each([
-    [sample('ワニノコ', 14, [berry, bonus, inventory, exp, sleep], 'ひかえめ'), 'B', 40, 'A', 60],
+    [sample('ワニノコ', 14, [berry, bonus, inventory, exp, sleep], 'ひかえめ'), 'A', 60, 'S', 80],
     [sample('ヨーギラス', 16, [sleep, berry, trigger, exp, speed], 'ずぶとい', 'あったかジンジャー'), 'C', 33, 'B', 43],
     [charizard, 'B', 56, 'A', 66],
     [chimchar, 'SS', 100, 'S', 70],
-    [duck, 'SS', 107, 'S', 97],
-    [{ ...duck, level: 70 }, 'SS', 115, 'SS', 105],
+    [duck, 'SS', 127, 'SS', 117],
+    [{ ...duck, level: 70 }, 'SSS', 135, 'SS', 125],
   ] as const)('$species Lv.$level でのランクと点数を区別する', (individual, rank, score, nextRank, nextScore) => {
     const [period] = simulate(individual).periods
     expect(period.before.practical).toMatchObject({ rank, score })
@@ -81,13 +81,13 @@ describe('まっしろミントとたねの併用', () => {
     if (individual === charizard) expect(period.mint?.practical.composition?.pattern).toBe('AAC')
   })
 
-  it('食材確率の下降を消すと上限が外れ、どちらか1個では同点、併用でさらに上がる', () => {
+  it('食材確率下降と食材確率Sの上限はどちらか1個で外れ、ミント単独はたね単独を1点上回る', () => {
     const [period] = simulate(sample('クワッス', 25, [food, 'おてつだいスピードM', bonus, energy, exp], 'ようき')).periods
     for (const mode of ['practical', 'complete'] as const) {
-      expect(period.before[mode]).toMatchObject({ chance: 0, caps: [{ limit: 'A' }], score: 70 })
-      expect(period.mint?.[mode]).toMatchObject({ chance: 20, caps: [], rank: 'S', score: 90 })
-      expect(period.best?.after[mode]).toMatchObject({ chance: 20, caps: [], rank: 'S', score: 90 })
-      expect(period.best?.both?.[mode]).toMatchObject({ chance: 40, caps: [], rank: 'SS', score: 110 })
+      expect(period.before[mode]).toMatchObject({ chance: -10, caps: [{ limit: 'A' }], score: 80 })
+      expect(period.mint?.[mode]).toMatchObject({ chance: 20, caps: [], rank: 'SS', score: 110 })
+      expect(period.best?.after[mode]).toMatchObject({ chance: 10, caps: [], rank: 'SS', score: 100 })
+      expect(period.best?.both?.[mode]).toMatchObject({ chance: 40, caps: [], rank: 'SSS', score: 130 })
       expect(compareItemChoices(period, period.best, mode).preferred).toEqual(['both'])
     }
   })
@@ -98,7 +98,7 @@ describe('まっしろミントとたねの併用', () => {
     expect(period.mint?.practical).toMatchObject({ chance: 20, caps: [{ limit: 'A' }] })
     expect(period.combined).toMatchObject({
       best: { from: trigger, both: { practical: { chance: 50, caps: [], rank: 'S' } } },
-      worst: { from: levelUp, both: { practical: { chance: 20, caps: [{ limit: 'A' }], rank: 'B' } } },
+      worst: { from: levelUp, both: { practical: { chance: 20, caps: [{ limit: 'A' }], rank: 'A' } } },
       sameResult: false,
     })
     expect(compareItemChoices(period, period.best, 'practical').preferred).toEqual(['both'])
@@ -152,8 +152,8 @@ describe('サブスキルのたねの使用時期', () => {
   // #78 にない枠・性格・食材は同じ合計と抽選条件になる合成入力。SPは例の識別用。
   it.each([
     ['エルフーン SP2986', sample('エルフーン', 51, [food, bonus, energy, speed, exp], 'ひかえめ', nuts),
-      food, 51, 69, 'S', 88, 'SS', 108, speed],
-    ['クワッス SP484', quaxly, food, 14, 49, 'A', 75, 'S', 95, levelUp],
+      food, 51, 69, 'SS', 113, 'SSS', 133, speed],
+    ['クワッス SP484', quaxly, food, 14, 49, 'S', 80, 'SS', 100, levelUp],
     ['タツベイ SP534', bagon, speed, 50, 70, 'A', 60, 'S', 80, null],
     ['カヌチャン SP539', tinkatink, speed, 25, 49, 'A', 60, 'S', 80, levelUp],
     ['ヒコザル SP587', sample('ヒコザル', 15, ['おてつだいスピードM', sleep, trigger, exp, energy], 'なまいき'),
@@ -172,18 +172,18 @@ describe('サブスキルのたねの使用時期', () => {
     expect(plan.nextCompetition).toEqual(next ? { level: end + 1, names: [next] } : null)
   })
 
-  it('クワッス SP484 はLv.49でS確定、Lv.50からスキルレベルSが競合する', () => {
+  it('クワッス SP484 はLv.49でSS確定、Lv.50からスキルレベルSが競合する', () => {
     const [before] = simulate({ ...quaxly, level: 49 }).periods
     expect(before).toMatchObject({
-      start: 49, end: 49, before: { practical: { composition: { pattern: 'ABB' }, score: 75 } },
+      start: 49, end: 49, before: { practical: { composition: { pattern: 'ABB' }, score: 80 } },
       targets: [{ from: food, minimum: 1, guaranteed: 1 }],
-      outcomes: [{ from: food, after: { practical: { rank: 'S', score: 95 } } }],
+      outcomes: [{ from: food, after: { practical: { rank: 'SS', score: 100 } } }],
     })
     const { plans, periods } = simulate({ ...quaxly, level: 50 })
     expect(plans[0]).toMatchObject({ certain: null, target: { from: food, minimum: 1, guaranteed: 2 } })
     expect(periods[0].outcomes).toMatchObject([
-      { from: food, after: { practical: { rank: 'S', score: 95 } } },
-      { from: levelUp, after: { practical: { rank: 'A', score: 75 } } },
+      { from: food, after: { practical: { rank: 'SS', score: 100 } } },
+      { from: levelUp, after: { practical: { rank: 'S', score: 80 } } },
     ])
   })
 
@@ -244,8 +244,8 @@ describe('重複判定と必要個数', () => {
     const individual = quaxlyAbb(25, [bonus, levelUp, food, '食材確率アップM', trigger], 'さみしがり')
     const { periods, plans } = simulate(individual)
     expect(periods).toMatchObject([
-      { start: 25, end: 69, before: { practical: { rank: 'SS', score: 107 } } },
-      { start: 70, end: 70, before: { practical: { rank: 'SS', score: 115 } } },
+      { start: 25, end: 69, before: { practical: { rank: 'SS', score: 127 } } },
+      { start: 70, end: 70, before: { practical: { rank: 'SSS', score: 135 } } },
     ])
     expect(plans).toMatchObject([{ target: { from: levelUp }, outcome: { delta: { practical: 0 } } }])
     for (const period of periods) {
@@ -313,7 +313,7 @@ describe('評価の前提と保留', () => {
     const { periods } = simulateSubskillSeed(ranked)
     for (const mode of ['practical', 'complete'] as const) {
       expect(periods[0].before[mode]).toMatchObject({ rank: 'A', chance: 20, caps: [{ limit: 'A' }] })
-      expect(periods[0].best?.after[mode]).toMatchObject({ rank: 'SS', chance: 50, caps: [] })
+      expect(periods[0].best?.after[mode]).toMatchObject({ rank: mode === 'practical' ? 'SS' : 'SSS', chance: 50, caps: [] })
     }
     expect({ individual, config, ranked }).toEqual(original)
     expect(rankIndividual(individual, config)).toEqual(original.ranked)

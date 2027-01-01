@@ -360,9 +360,9 @@ describe('v3 comparison screen', () => {
     expect(original).toEqual([expect.stringMatching(/^1位 \/ 先頭/), expect.stringMatching(/^2位 \/ 試算/)])
     await user.click(toggle)
     const table = await within(detail).findByRole('table')
-    expect(table).toHaveTextContent('未使用C 0点上限A 食材確率補正が0点')
-    expect(table).toHaveTextContent('ミントのみC 2点+2点上限解除')
-    expect(table).toHaveTextContent('併用B 4点+4点上限解除')
+    expect(table).toHaveTextContent('未使用C -3点上限A 食材確率補正が-1点')
+    expect(table).toHaveTextContent('ミントのみC 0点+3点上限解除')
+    expect(table).toHaveTextContent('併用C 2点+5点上限解除')
     expect(places()).toEqual(original)
     await user.click(toggle)
     expect(places()).toEqual(original)
@@ -413,7 +413,8 @@ describe('v3 comparison screen', () => {
       subskills: [
         { unlockLevel: 10, name: '食材確率アップM' },
         { unlockLevel: 25, name: '食材確率アップS' },
-        ...neutralSkills.slice(2),
+        { unlockLevel: 50, name: 'おてつだいスピードM' },
+        ...neutralSkills.slice(3),
       ],
     }))
     await repository.createIndividual(quaxlyDraft('チーム', {
@@ -442,7 +443,7 @@ describe('v3 comparison screen', () => {
     expect(team).toHaveTextContent('完成7点・A')
     expect(team).not.toHaveTextContent('段階差')
     await user.click(within(team).getByText('評価の前提と点数の内訳'))
-    expect(within(team).getByText('食材構成 ABC（+0点）')).toBeVisible()
+    expect(within(team).getByText('食材構成 ABC（-2点）')).toBeVisible()
     expect(team).toHaveTextContent('ピュアなオイル（一致）')
     await user.click(screen.getByRole('radio', { name: '完成' }))
     expect(screen.getByText(/順位は完成の確定ランク順/)).toBeInTheDocument()
