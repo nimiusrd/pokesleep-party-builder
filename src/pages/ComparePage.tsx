@@ -28,7 +28,7 @@ import {
   type ComparedIndividual,
 } from '../domain/sameSpeciesCompare.ts'
 import { RANK_MODE_LABELS } from '../domain/rankTable.ts'
-import type { RankedIndividual } from '../domain/rankEvaluation.ts'
+import { formatRankGap, type RankedIndividual } from '../domain/rankEvaluation.ts'
 import { savedIngredientPattern } from '../domain/speciesTraits.ts'
 import type { Individual, Party } from '../domain/types.ts'
 import { useEvaluation } from '../evaluation/EvaluationContext.tsx'
@@ -60,7 +60,11 @@ function CompareCard({
         {entry.identity.label}
         <IngredientPatternBadge pattern={entry.identity.ingredientPattern} />
       </h4>
-      <RankDetail ranked={entry.ranked} heading={`${entry.identity.label}の役割ランク`} />
+      <RankDetail
+        ranked={entry.ranked}
+        heading={`${entry.identity.label}の役割ランク`}
+        gapLabel={formatRankGap(entry.ranked)}
+      />
       {entry.mismatchReasons.map((reason) => (
         <p key={reason} className="hint">
           {reason}
@@ -100,7 +104,7 @@ export function TrainingComparison({ origin, ranked, roster }: {
       <h2>育成先で比較</h2>
       <Link to="#review-rating" replace>取り込みに戻る</Link>
       <p className="status">共通の進化先: {displaySpecies({ species, form })}</p>
-      <p>この姿まで育てられる手持ちと、各個体の現在Lvで比べます。{ranked.modeLabel}の順位に判定保留は含めません。</p>
+      <p>この姿まで育てられる手持ちと比べます。{ranked.modeLabel}の順位に判定保留は含めません。</p>
       {result.sharedIngredient && <p>共通の目的食材: {result.sharedIngredient}</p>}
       {entries.length === 1 && <p className="hint">同じ育成先の手持ちはまだありません。</p>}
       {entries.map((entry) => (
@@ -279,7 +283,8 @@ export function ComparePage() {
             <section className="compare-block" aria-labelledby="shared-conditions-title">
               <h3 id="shared-conditions-title">共通の評価条件</h3>
               <p>
-                実用では各個体の現在Lvで解放状態を判定します。揃えられない条件は差として示し、同条件の順位には混ぜません。
+                実用は各個体の現在Lvを使い、未入力ならLv.1〜69と同じ配点で比べます。
+                揃えられない条件は差として示し、同条件の順位には混ぜません。
               </p>
               {result.sharedEvolutionChoices.length > 0 && (
                 <label className="stack-label">

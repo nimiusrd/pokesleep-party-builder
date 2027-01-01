@@ -243,10 +243,11 @@ function seedPlans(periods: SeedPeriod[], mode: RankMode): SeedPlan[] {
 
 export function simulateSubskillSeed(ranked: RankedIndividual) {
   const { currentLevel } = ranked.evaluated
-  // 完成でも使用時点の解放判定が必要。未読枠は重複の有無を判定できない。
+  // たねの抽選対象には使用時点の解放判定が必要。実用評価の仮定は使わない。
   const { missing, slots } = ranked.results.practical
   const periods: SeedPeriod[] = []
-  if (currentLevel != null && !missing.length) {
+  if (currentLevel == null) return { missing: [...missing, '現在Lv'], periods, plans: [] }
+  if (!missing.length) {
     const skills = slots.map(({ unlockLevel, name }) => ({ unlockLevel, name }))
     for (const range of seedLevelRanges(currentLevel)) {
       const period = evaluatePeriod(ranked, skills, range)

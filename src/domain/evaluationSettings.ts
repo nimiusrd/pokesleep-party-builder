@@ -21,7 +21,7 @@ export const DEFAULT_EVALUATION_SETTINGS: EvaluationSettings = {
   partyTargetLevel: DEFAULT_TARGET_LEVEL,
   evolutionByIndividualId: {},
   rankRole: 'auto',
-  rankMode: 'practical',
+  rankMode: 'complete',
   targetIngredient: null,
 }
 
@@ -63,7 +63,7 @@ export function normalizeEvaluationSettings(value: unknown): EvaluationSettings 
     }
   }
 
-  // v2 の時点・指定Lvは編成だけに引き継ぐ。旧重点はどちらも実用に移行する。
+  // v2 の時点・指定Lvは編成だけに引き継ぎ、評価方式は初期値を使う。
   const partyMode = record.partyMode ?? record.mode
   const partyTargetLevel = record.partyTargetLevel ?? record.targetLevel
   return {
@@ -73,7 +73,8 @@ export function normalizeEvaluationSettings(value: unknown): EvaluationSettings 
       : DEFAULT_TARGET_LEVEL,
     evolutionByIndividualId,
     rankRole: isRankRole(record.rankRole) ? record.rankRole : DEFAULT_EVALUATION_SETTINGS.rankRole,
-    rankMode: record.rankMode === 'complete' ? 'complete' : 'practical',
+    rankMode: record.rankMode === 'practical' || record.rankMode === 'complete'
+      ? record.rankMode : DEFAULT_EVALUATION_SETTINGS.rankMode,
     targetIngredient: blankToNull(record.targetIngredient),
   }
 }

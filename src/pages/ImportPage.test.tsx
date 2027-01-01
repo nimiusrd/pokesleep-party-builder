@@ -297,14 +297,14 @@ describe('Import page', () => {
     await user.click(await screen.findByRole('button', { name: '個体を追加' }))
     await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), new File(['test'], 'test.png', { type: 'image/png' }))
     const preview = await screen.findByRole('region', { name: '保存前の評価' })
-    expect(within(preview).getByText('判定保留')).toBeVisible()
+    expect(within(preview).getByText('完成 判定保留')).toBeVisible()
     expect(preview).toHaveTextContent('サブスキルLv50の名前')
     await user.click(screen.getByText('基本情報を編集'))
     await user.type(screen.getByLabelText('種族'), 'ピカチュウ{Enter}')
     await user.type(screen.getByLabelText('Lv.50'), 'おてつだいスピードM{Enter}')
-    expect(within(preview).getByText('SS 10点')).toBeVisible()
+    expect(within(preview).getByText('完成 SS 10点')).toBeVisible()
     await user.type(screen.getByLabelText('性格'), 'ゆうかん{Enter}')
-    expect(within(preview).getByText('SSS 12点')).toBeVisible()
+    expect(within(preview).getByText('完成 SSS 12点')).toBeVisible()
     const breakdown = within(preview).getByRole('region', { name: '役割別の評価' })
     expect(breakdown).not.toBeVisible()
     await user.click(within(preview).getByText('保存前の評価'))
@@ -312,7 +312,8 @@ describe('Import page', () => {
     expect(await repository.listIndividuals()).toHaveLength(0)
     await user.click(screen.getByRole('button', { name: '保存' }))
     const saved = await screen.findByRole('region', { name: '保存した個体の評価' })
-    expect(within(saved).getByText('SSS 12点')).toBeVisible()
+    expect(within(saved).getByText('完成 SSS 12点')).toBeVisible()
+    expect(saved).not.toHaveTextContent('段階差')
     await user.click(within(saved).getByText('評価の詳細'))
     expect(within(saved).getByText('11.8点・SSS')).toBeVisible()
     await user.click(screen.getByRole('link', { name: '手持ちに戻る' }))
@@ -358,13 +359,23 @@ describe('Import page', () => {
     }
     await user.click(within(preview).getByText('保存前の評価'))
     await checkBreakdown(preview)
+    const level = screen.getByLabelText('Lv')
+    await user.clear(level)
+    expect(within(preview).getByText(/現在Lvが未入力のため/)).toBeVisible()
+    expect(preview).toHaveTextContent('実用10.7点・SS')
+    await user.type(level, '70{Enter}')
+    expect(preview).toHaveTextContent('実用11.5点・SS')
+    expect(within(preview).queryByText(/現在Lvが未入力のため/)).not.toBeInTheDocument()
+    await user.clear(level)
     await user.click(screen.getByRole('button', { name: '保存' }))
     const saved = await screen.findByRole('region', { name: '保存した個体の評価' })
+    expect((await repository.listIndividuals())[0].level).toBeNull()
     await user.click(within(saved).getByText('評価の詳細'))
     await checkBreakdown(saved)
     await user.click(screen.getByRole('link', { name: '手持ちに戻る' }))
     const button = await screen.findByRole('button', { name: 'すずの評価の詳細' })
-    expect(button).toHaveTextContent('SS 10.7点')
+    expect(button).toHaveTextContent('SS 11.5点')
+    expect(button).toHaveTextContent('現在Lv未入力')
     await user.click(button)
     await checkBreakdown(screen.getByRole('region', { name: 'すずの役割ランク' }))
   })
@@ -384,7 +395,7 @@ describe('Import page', () => {
     expect(screen.getByLabelText('ニックネーム')).toHaveValue('手入力中')
   })
 
-  it('prioritizes subskills, ingredients and nature while keeping other scan fields editable', async () => {
+  it('puts the rating before the profile and editable fields in a scan review', async () => {
     const user = userEvent.setup()
     recognizeScreenshot.mockResolvedValue(detailResult(regularWooperExtraction()))
     renderImport()
@@ -406,7 +417,10 @@ describe('Import page', () => {
       '食材1', '食材1の個数', '食材2', '食材2の個数', '食材3', '食材3の個数', '性格',
     ].map((label) => screen.getByLabelText(label))
     for (const item of primaryFields) expect(item).toBeVisible()
-    const order = [...primaryFields, screen.getByRole('region', { name: '保存前の評価' }), screen.getByLabelText('保存方法')]
+    const rating = screen.getByRole('region', { name: '保存前の評価' })
+    expect(rating).toHaveTextContent('判定保留')
+    expect(rating).not.toHaveTextContent('段階差')
+    const order = [rating, profile, ...primaryFields, screen.getByLabelText('保存方法')]
     for (let i = 1; i < order.length; i++) expect(order[i - 1]).toAppearBefore(order[i])
 
     await user.click(edit)
@@ -419,8 +433,59 @@ describe('Import page', () => {
     expect(screen.getByLabelText('表示名')).not.toBeVisible()
     await user.click(screen.getByRole('button', { name: '保存' }))
     await screen.findByText('個体を保存しました。')
+    const savedRating = screen.getByRole('region', { name: '保存した個体の評価' })
+    expect(savedRating).toHaveTextContent('判定保留')
+    expect(savedRating).not.toHaveTextContent('段階差')
     const [saved] = await createIndexedDbRepository().listIndividuals()
     expect(saved).toMatchObject({ nickname: 'ウパーさん', species: 'ウパー', level: 32, mainSkill: 'げんきチャージS' })
+  })
+
+  it.each([
+    ['complete', '完成 SSS 12点', '実用 S（2段階差）'],
+    ['practical', '実用 S 11点', '完成 SSS（2段階差）'],
+  ] as const)('shows the same large rank gap before and after saving a scan in %s mode', async (rankMode, score, badge) => {
+    const user = userEvent.setup()
+    const read = (value: string) => ({ raw: value, value, status: 'ok' as const, score: 1 })
+    const detail = detailExtraction({
+      level: { raw: null, value: null, status: 'unread', score: null },
+      nickname: read('ピカチュウ'), nature: read('ゆうかん'),
+      subskills: [
+        read('おてつだいボーナス'), read('おてつだいスピードM'), read('おてつだいスピードS'),
+        read('きのみの数S'), read('最大所持数アップL'),
+      ],
+    })
+    recognizeScreenshot.mockResolvedValue(detailResult(detail))
+    render(
+      <MemoryRouter initialEntries={['/roster/add']}>
+        <App evaluationSettings={{ ...DEFAULT_EVALUATION_SETTINGS, rankMode }} />
+      </MemoryRouter>,
+    )
+    await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), new File(['test'], 'scan.png', { type: 'image/png' }))
+    const preview = await screen.findByRole('region', { name: '保存前の評価' })
+    await user.click(screen.getByText('基本情報を編集'))
+    await user.type(screen.getByLabelText('種族'), 'ピカチュウ{Enter}')
+    expect(within(preview).getByText(score)).toBeVisible()
+    expect(within(preview).getByText(badge)).toBeVisible()
+    expect(within(preview).getByText('評価の前提と点数の内訳')).not.toBeVisible()
+    await user.click(within(preview).getByRole('link', { name: '同じ育成先の手持ちと比較' }))
+    const comparison = await screen.findByRole('region', { name: '育成先で比較' })
+    expect(within(comparison).getByText(badge)).toBeVisible()
+    await user.click(within(comparison).getByRole('link', { name: '取り込みに戻る' }))
+
+    // 同じ構成でもLv.70で実用の上限が外れ、両方ともSSSになる。
+    await user.type(screen.getByLabelText('Lv'), '70{Enter}')
+    expect(preview).not.toHaveTextContent('段階差')
+    await user.clear(screen.getByLabelText('Lv'))
+    expect(within(preview).getByText(badge)).toBeVisible()
+    await user.clear(screen.getByLabelText('性格'))
+    expect(preview).toHaveTextContent('判定保留')
+    expect(preview).not.toHaveTextContent('段階差')
+    await user.type(screen.getByLabelText('性格'), 'ゆうかん{Enter}')
+    await user.click(screen.getByRole('button', { name: '保存' }))
+    const saved = await screen.findByRole('region', { name: '保存した個体の評価' })
+    expect(within(saved).getByText(score)).toBeVisible()
+    expect(within(saved).getByText(badge)).toBeVisible()
+    expect(within(saved).getByText('評価の前提と点数の内訳')).not.toBeVisible()
   })
 
   it('updates the ingredient pattern in the heading as the user corrects a scan', async () => {
@@ -1689,6 +1754,7 @@ describe('Import page', () => {
       expect(card).toHaveTextContent('ミニリュウ → ハクリュー → カイリュー')
       expect(card).toHaveTextContent('実用8.5点・S')
       expect(card).toHaveTextContent('完成10点・SS')
+      expect(card).not.toHaveTextContent('段階差')
       await user.selectOptions(screen.getByLabelText('用途（同順位の表示順）'), '育成済み')
       expect(card).toHaveTextContent('カイリューまで育成した場合')
       await user.click(within(card).getByRole('link', { name: '同じ育成先の手持ちと比較' }))
@@ -1697,6 +1763,7 @@ describe('Import page', () => {
       expect(compare).toHaveTextContent('比較用')
       expect(compare).toHaveTextContent('実用8.5点・S')
       expect(compare).toHaveTextContent('完成10点・SS')
+      expect(compare).not.toHaveTextContent('段階差')
       expect(await repository.listIndividuals()).toEqual(before)
       expect(settings.evolutionByIndividualId[existing.id]).toBe('0148')
       await user.click(screen.getByRole('link', { name: '取り込みに戻る' }))
@@ -1709,7 +1776,9 @@ describe('Import page', () => {
       expect(screen.getByText(/メインスキルの読取原文/)).toHaveTextContent('げんきチャージS')
       expect(recognizeScreenshot).toHaveBeenCalledOnce()
       await user.click(screen.getByRole('button', { name: '保存' }))
-      expect(await screen.findByRole('region', { name: '保存した個体の評価' })).toHaveTextContent('カイリューまで育成した場合')
+      const saved = await screen.findByRole('region', { name: '保存した個体の評価' })
+      expect(saved).toHaveTextContent('カイリューまで育成した場合')
+      expect(saved).not.toHaveTextContent('段階差')
       const added = (await repository.listIndividuals()).find(({ id }) => id !== existing.id)!
       expect(added).toMatchObject({ species: null, form: null, specialty: null, type: null, level: 5 })
       expect(added).not.toHaveProperty('previewTargetId')

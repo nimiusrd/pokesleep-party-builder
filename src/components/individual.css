@@ -306,6 +306,18 @@
   font-family: inherit;
 }
 
+.rating-overview:has(.rating-gap) {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+
+.rating-overview .rating-ranks {
+  grid-column: 1/3;
+}
+
+.rating-overview:has(.rating-gap) svg {
+  grid-area: 1/3/3;
+}
+
 .rating-details {
   grid-column: 1/-1;
   margin: 6px 0 4px;
@@ -759,14 +771,12 @@
 
 .rating-heading {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
   align-items: center;
   gap: 6px;
   color: var(--accent);
   font-size: 1rem;
-}
-
-.rating-heading > span {
-  margin-left: auto;
 }
 
 .rating-score,
@@ -888,6 +898,7 @@
 .profile-title,
 .profile-meta,
 .profile-edit,
+.rating-heading strong,
 .compact-rating summary strong {
   display: flex;
   align-items: center;
@@ -968,21 +979,46 @@
 }
 
 .compact-rating {
+  margin-top: 10px;
   padding-block: 4px;
 }
 
 .compact-rating > details > summary {
-  grid-template-columns: auto auto minmax(0, 1fr) auto;
-  gap: 2px 12px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
 }
 
 .compact-rating summary strong {
   font-size: .95rem;
 }
 
-.compact-rating summary > span:last-of-type {
+.scan-summary,
+.rating-ranks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+.rating-ranks {
+  column-gap: 6px;
+}
+
+.rating-context {
   font-weight: 400;
   color: var(--muted);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.rating-gap {
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #fff0d3;
+  color: #804509;
+  font-weight: 700;
+  font-size: .8rem;
+  white-space: nowrap;
 }
 
 .compact-rating .rating-missing {
@@ -1008,10 +1044,7 @@
   .profile-title { gap: 2px 7px; }
   .profile-title strong { font-size: 1rem; }
   .compact-rating { padding-inline: 12px; }
-  .compact-rating > details > summary { grid-template-columns: auto 1fr auto; }
-  .compact-rating summary > span:last-of-type { grid-column: 1/3; font-size: .8rem; }
-  .compact-rating summary > svg { grid-area: 1/3/3; }
-  .compact-rating .rating-score, .compact-rating .rating-pending { justify-self: start; }
+  .rating-context, .individual-rating .rating-score { font-size: .8rem; }
 }
 
 .review-notes {

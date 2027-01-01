@@ -29,7 +29,7 @@ describe('App navigation', () => {
     renderApp('/roster')
 
     await user.click(await screen.findByRole('button', { name: '評価設定' }))
-    expect(screen.getByRole('radio', { name: '実用' })).toBeChecked()
+    expect(screen.getByRole('radio', { name: '完成' })).toBeChecked()
 
     await user.click(screen.getByRole('link', { name: '編成' }))
     expect(screen.getByRole('heading', { name: '編成' })).toBeInTheDocument()

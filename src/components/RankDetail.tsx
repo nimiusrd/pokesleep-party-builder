@@ -5,20 +5,25 @@ import { SubskillSeedPreview } from './SubskillSeedPreview.tsx'
 export function RankDetail({
   ranked,
   heading,
+  gapLabel,
 }: {
   ranked: RankedIndividual
   heading: string
+  gapLabel?: string | null
 }) {
   return (
     <section className="rank-detail" aria-label={heading}>
       <p className="roster-meta">{ranked.roleLabel} / アプリ独自の評価表 v{ranked.tableVersion}</p>
-      <p className="rank-line">{ranked.modeLabel}のランク: {ranked.rankLabel}</p>
+      <p className="rank-line rating-ranks">
+        <span>{ranked.modeLabel}のランク: {ranked.rankLabel}</span>
+        {gapLabel && <span className="rating-gap">{gapLabel}</span>}
+      </p>
       {ranked.role === 'ingredient' ? (
         <p className="roster-meta">
           目的の食材: {ranked.targetIngredient ?? '未確定'}{ranked.targetIngredientAssumed ? '（仮選択）' : ''}
         </p>
       ) : null}
-      {RANK_MODES.every((mode) => ranked.results[mode].rank === 'pending') ? (
+      {ranked.rank === 'pending' ? (
         <p className="hint">不足項目: {ranked.missing.join('、')}</p>
       ) : (
         <dl className="rank-results">
@@ -28,7 +33,9 @@ export function RankDetail({
               <div key={mode} className={ranked.mode === mode ? 'is-selected' : ''}>
                 <dt>{RANK_MODE_LABELS[mode]}</dt>
                 <dd>{formatResult(result)}</dd>
-                {result.missing.length > 0 && <dd className="hint">不足項目: {result.missing.join('、')}</dd>}
+                {mode === 'practical' && ranked.evaluated.currentLevel == null && (
+                  <dd className="hint">現在Lvが未入力のため、Lv.70・80枠は未解放として計算しています。</dd>
+                )}
                 {result.caps.map(({ limit, reason }) => (
                   <dd key={reason} className="rank-cap">上限{limit}　{reason}</dd>
                 ))}

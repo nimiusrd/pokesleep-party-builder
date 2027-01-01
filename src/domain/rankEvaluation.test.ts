@@ -46,7 +46,7 @@ function individual(
 }
 
 function settings(overrides: Partial<EvaluationSettings> = {}): EvaluationSettings {
-  return { ...DEFAULT_EVALUATION_SETTINGS, ...overrides }
+  return { ...DEFAULT_EVALUATION_SETTINGS, rankMode: 'practical', ...overrides }
 }
 
 const abb: IndividualDraft['ingredients'] = [
@@ -274,7 +274,33 @@ describe('rank table v3', () => {
     expect(rankIndividual(food, settings())).toMatchObject({ chance: 12, score: 92, rank: 'S', caps: [] })
   })
 
-  it('distinguishes missing names, missing level, and an unresolved evolution', () => {
+  it.each([
+    [null, 8, 3, 103, 'S'],
+    [1, 8, 3, 103, 'S'],
+    [69, 8, 3, 103, 'S'],
+    [70, 10, 3, 113, 'SSS'],
+    [75, 10, 3, 113, 'SSS'],
+    [79, 10, 3, 113, 'SSS'],
+    [80, 10, 10, 120, 'SSS'],
+    [100, 10, 10, 120, 'SSS'],
+  ] as const)('applies the recorded level %s only to practical scoring', (level, weight70, weight80, score, rank) => {
+    const candidate = individual([speedM, speedS, '最大所持数アップL', berry, bonus], {
+      species: 'ピカチュウ', nature: 'ゆうかん', level,
+    })
+    const ranked = rankIndividual(candidate, { ...DEFAULT_EVALUATION_SETTINGS, partyTargetLevel: 100 })
+    expect(ranked).toMatchObject({
+      mode: 'complete', rank: 'SSS', score: 120, missing: [], caps: [],
+      evaluated: { currentLevel: level, assumedLevel: level },
+    })
+    const { practical, complete } = ranked.results
+    expect(complete.slots.map(({ weight }) => weight)).toEqual([10, 10, 10, 10, 10])
+    expect(practical).toMatchObject({ score, rank, missing: [] })
+    expect(practical.slots.map(({ weight }) => weight)).toEqual([10, 10, 10, weight70, weight80])
+    if (level == null) expect(ranked.helpingBonusNote).toContain('解放不明')
+    expect(candidate.level).toBe(level)
+  })
+
+  it('still requires names and an evolution choice with a blank level', () => {
     const candidate = individual([], { ingredients: [{ name: soy, count: null }, abb[1], { name: null, count: 5 }] })
     expect(rankIndividual(candidate, settings()).missing).toEqual(['食材3枠の名前'])
     expect(rankIndividual({ ...candidate, species: 'ピカチュウ' }, settings()).score).toBe(0)
@@ -282,7 +308,8 @@ describe('rank table v3', () => {
     expect(rankIndividual(eevee, settings()).missing).toContain('進化先')
     expect(rankIndividual(eevee, settings({ evolutionByIndividualId: { candidate: '0914' } })).missing).toContain('進化先')
     const resolved = rankIndividual(eevee, settings({ evolutionByIndividualId: { candidate: '0134' } }))
-    expect(resolved).toMatchObject({ missing: ['現在Lv'], rank: 'pending', results: { complete: { rank: 'C' } } })
+    expect(resolved).toMatchObject({ missing: [], rank: 'C', results: { complete: { rank: 'C' } } })
+    expect(rankIndividual({ ...candidate, level: null }, settings()).missing).toEqual(['食材3枠の名前'])
     expect(rankIndividual({ ...candidate, nature: '未登録' }, settings()).missing).toContain('性格の対応')
     expect(rankIndividual({ ...candidate, species: null }, settings()).missing).toContain('種族')
     const mew = { ...candidate, species: 'ミュウ' }

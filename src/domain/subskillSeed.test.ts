@@ -121,7 +121,10 @@ describe('まっしろミントとたねの併用', () => {
 
   it('使用済みの性格名を保持し、補正を戻したり再使用したりしない', () => {
     const ranked = rankIndividual({ ...chimchar, mintUsed: true }, settings)
-    expect(ranked).toMatchObject({ score: 70, evaluated: { nature: 'なまいき', mintUsed: true } })
+    expect(ranked).toMatchObject({
+      mode: 'complete', score: 80, evaluated: { nature: 'なまいき', mintUsed: true },
+      results: { practical: { score: 70 }, complete: { score: 80 } },
+    })
     expect(ranked.reasons.join('')).toContain('メインスキル発生確率↑（3点 → 0点）')
     const { periods } = simulateSubskillSeed(ranked)
     const unknown = rankIndividual({ ...chimchar, mintUsed: true, nature: null }, settings)
