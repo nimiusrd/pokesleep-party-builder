@@ -25,12 +25,12 @@ draft.subskills.forEach((slot, i) => { slot.name = names[i] })
 
 const individual = createIndividual(draft, 'example')
 const ranked = rankIndividual(individual, DEFAULT_EVALUATION_SETTINGS)
-console.log(formatResult(ranked.results.practical)) // 9.6点・仮S → A
-console.log(formatResult(ranked.results.complete))  // 10点・仮SS → A
+console.log(formatResult(ranked.results.practical)) // 9.6点・S
+console.log(formatResult(ranked.results.complete))  // 10点・SS
 JS
 ```
 
-### 9.6点でAになる理由
+### 実用でS、完成でSSになる理由
 
 評価する姿はウェーニバル、役割は食材役です。解放判定にはクワッスの現在Lvを使います。Lv.8でもLv.10・25・50の枠は満額です。この例で実用と完成の得点に差が出るのは、Lv.70の食材確率アップSだけです。
 
@@ -44,7 +44,7 @@ JS
 | **合計点** | **9.6** | **10** |
 | うち食材確率の小計 | −3 ＋ 1.6 ＝ −1.4 | −3 ＋ 2 ＝ −1 |
 
-仮ランクは実用でS、完成でSSです。どちらも食材確率の小計が0点以下なので、[食材役の上限](../RANKING.md#仮ランクと上限)が適用され、確定ランクはAです。小計に含まれる点数は合計点に織り込み済みです。
+食材確率の小計は合計点に織り込み済みです。小計がマイナスでもランクに上限はなく、[食材役のランク境界](../RANKING.md#仮ランクと上限)に従い実用は9.6点でS、完成は10点でSSです。
 
 ## 入力から確定ランクまで
 
@@ -100,7 +100,7 @@ $$
 
 ### 役割別の合計点と確率小計
 
-食材役とスキル役では、確率補正の小計 $Q_r$ を合計点とランク上限の両方に使います。きのみ役の小計は $0$ です。
+食材役とスキル役では、確率補正の小計 $Q_r$ を合計点に含めます。スキル役だけはランク上限の判定にも使います。きのみ役の小計は $0$ です。
 
 $$
 \begin{aligned}
@@ -129,12 +129,11 @@ $$
 
 ランクは低い順に C → B → A → S → SS → SSS です。[ランク境界の表](../RANKING.md#仮ランクと上限)で役割 $r$ のランク $g$ に必要な最低点を $T_r(g)$ とします。Cには下限がないため $T_r(\mathrm{C})=-\infty$ とします。
 
-上限 $U_r$ は次の式で求めます。きのみ役では「きのみの数S」が全5枠になければ $b=0$ です。実用で未解放のLv.70枠にあれば $b=0.8$ となり、未解放のLv.80枠にあれば $b=0.3$ となります。
+上限 $U_r$ は次の式で求めます。上限がない場合は、式の上では最高ランクのSSSを使います。
 
 $$
 U_r =
 \begin{cases}
-\mathrm{A} & r=\mathrm{ingredient},\ Q_r \le 0 \\
 \mathrm{B} & r=\mathrm{skill},\ Q_r \le 0 \\
 \mathrm{A} & r=\mathrm{skill},\ 0 < Q_r < 4 \\
 \mathrm{SSS} & \text{otherwise}
@@ -150,7 +149,7 @@ R_{\mathrm{final}} &= \min(R_{\mathrm{pre}}, U_r)
 \end{aligned}
 $$
 
-`rankFromScore` が仮ランクを求めます。きのみ役は上限も最低ランク保証もなく、仮ランクがそのまま確定ランクになります。食材役とスキル役の上限は `chanceLimit` が $Q_r$ に基づいて決めます。上限が適用されても $P_r$ は変わりません。
+`rankFromScore` が仮ランクを求めます。きのみ役と食材役は上限も最低ランク保証もなく、仮ランクがそのまま確定ランクになります。スキル役の上限は `chanceLimit` が $Q_r$ に基づいて決めます。上限が適用されても $P_r$ は変わりません。
 
 例えば冒頭のクワッスの実用では、食材確率アップSの係数が $0.8$、性格は速度上昇・食材確率下降です。
 
@@ -158,7 +157,7 @@ $$
 \begin{aligned}
 Q_{\mathrm{ingredient}} &= 4(0) + 2(0.8) - 3 = -1.4 \\
 P_{\mathrm{ingredient}} &= 2(1) + 1 + 3(1) + 1 - 1.4 + 4 = 9.6 \\
-R_{\mathrm{final}} &= \min(\mathrm{S},\mathrm{A}) = \mathrm{A}
+R_{\mathrm{final}} &= R_{\mathrm{pre}} = \mathrm{S}
 \end{aligned}
 $$
 
@@ -171,9 +170,9 @@ $$
 | `score` | 合計点。内部では表示点の10倍で、小数も保持 | `96`（9.6点） |
 | `slots` | 各枠の基礎点・係数・加点・重複の有無 | Lv.70は `base = 2`、`weight = 8`、`score = 16` |
 | `composition` | 食材構成と構成点。食材役以外は `null` | `{ pattern: 'AAA', score: 40 }` |
-| `chance` | 上限判定用の確率補正の小計。単位は `score` と同じ | `-14`（−1.4点） |
-| `provisionalRank` → `rank` | 仮ランク → 確定ランク | `'S'` → `'A'` |
-| `caps` | 条件に該当した上限と理由。仮ランクが変わらない場合も含む | 食材確率の小計が0点以下で上限A |
+| `chance` | 確率補正の小計。単位は `score` と同じ | `-14`（−1.4点） |
+| `provisionalRank` → `rank` | 仮ランク → 確定ランク | `'S'` → `'S'` |
+| `caps` | スキル役で条件に該当した上限と理由。仮ランクが変わらない場合も含む | `[]` |
 
 各枠の `base` は表示上の基礎点で、`weight` は満額を10とした整数です。上の例では実用の合計が `(1 - 3) × 10 + 40 + (20 + 10 + 30 + 16 + 0) = 96` になります。
 

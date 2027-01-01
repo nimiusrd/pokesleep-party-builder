@@ -98,10 +98,10 @@ describe('まっしろミントとたねの併用', () => {
     if (individual === charizard) expect(period.mint?.practical.composition?.pattern).toBe('AAC')
   })
 
-  it('食材確率下降と食材確率Sの上限はどちらか1個で外れ、ミント単独はたね単独を1点上回る', () => {
+  it('食材確率下降と食材確率Sで未使用でもSになり、ミント単独はたね単独を1点上回る', () => {
     const [period] = simulate(sample('クワッス', 25, [food, 'おてつだいスピードM', bonus, energy, exp], 'ようき')).periods
     for (const mode of ['practical', 'complete'] as const) {
-      expect(period.before[mode]).toMatchObject({ chance: -10, caps: [{ limit: 'A' }], score: 80 })
+      expect(period.before[mode]).toMatchObject({ chance: -10, caps: [], rank: 'S', score: 80 })
       expect(period.mint?.[mode]).toMatchObject({ chance: 20, caps: [], rank: 'SS', score: 110 })
       expect(period.best?.after[mode]).toMatchObject({ chance: 10, caps: [], rank: 'SS', score: 100 })
       expect(period.best?.both?.[mode]).toMatchObject({ chance: 40, caps: [], rank: 'SSS', score: 130 })

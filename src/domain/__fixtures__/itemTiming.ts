@@ -543,8 +543,8 @@ export const itemTimingSamples: ItemTimingSample[] = [
     id: 'item-35', specialty: '食材', pattern: 'AAA', start: 54, nature: 'さみしがり',
     names: ['睡眠EXPボーナス', 'ゆめのかけらボーナス', 'おてつだいスピードM', 'おてつだいスピードS', 'おてつだいボーナス'],
     windows: [
-      { from: 54, through: 69, base: [87, 'A', 110, 'A'], mint: [77, 'A', 100, 'A'], options: [] },
-      { from: 70, through: 70, base: [89, 'A', 110, 'A'], mint: [79, 'A', 100, 'A'], options: [] },
+      { from: 54, through: 69, base: [87, 'S', 110, 'SS'], mint: [77, 'A', 100, 'SS'], options: [] },
+      { from: 70, through: 70, base: [89, 'S', 110, 'SS'], mint: [79, 'A', 100, 'SS'], options: [] },
     ],
   },
   {
