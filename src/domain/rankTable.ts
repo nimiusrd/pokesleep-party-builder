@@ -81,6 +81,42 @@ export function natureEffect(nature: string | null) {
 }
 
 export const HELPING_BONUS_POINTS = 3
+export const BERRY_FINDING = 'きのみの数S'
+export const DEFAULT_SKILL_BERRY_POINTS = 2
+export const SKILL_INVENTORY_LIMIT = 1
+
+// 識別済みのメインスキルを使う。配点未指定の系統は従来どおり。
+const skillBerryPoints = new Map([
+  ['きのみバースト', 2],
+  ['エナジーチャージS', 1.5],
+  ['エナジーチャージM', 1.5],
+  ['エナジーチャージS(ゆめのかけら)', 1.5],
+  ['おてつだいサポートS', 1],
+  ['おてつだいサポートM', 1],
+  ['おてつだいブースト', 1],
+  ['げんきオールS', 0],
+  ['料理パワーアップS', 0],
+  ['料理チャンスS', 0],
+  ['食材ゲットS', 0],
+  ['ゆめのかけらゲットS', 0],
+])
+
+export function skillBerryBase(classified: string | null): number {
+  return skillBerryPoints.get(classified ?? '') ?? DEFAULT_SKILL_BERRY_POINTS
+}
+
+type InventoryUpgrade = `最大所持数アップ${'S' | 'M' | 'L'}`
+
+export function isInventoryUpgrade(name: string): name is InventoryUpgrade {
+  return name === '最大所持数アップS' || name === '最大所持数アップM' || name === '最大所持数アップL'
+}
+
+// リボン、所持数アップ自体の加算を含まない、評価する姿の基準値で判定する。
+export function skillInventoryBase(name: InventoryUpgrade, capacity: number | null, hasBerry: boolean): number {
+  if (capacity == null || capacity >= 28) return 0
+  if (!hasBerry) return capacity <= 15 ? 0.5 : 0
+  return capacity < 23 && name !== '最大所持数アップS' ? 1 : 0.5
+}
 
 // 各行はきのみ・食材・スキル役の独自配点。確率補正だけを上限判定に使う。
 export const SUBSKILL_POINTS = [
@@ -90,7 +126,7 @@ export const SUBSKILL_POINTS = [
     ingredient: HELPING_BONUS_POINTS,
     skill: HELPING_BONUS_POINTS,
   },
-  { name: 'きのみの数S', berry: 5, ingredient: 0, skill: 2 },
+  { name: BERRY_FINDING, berry: 5, ingredient: 0, skill: DEFAULT_SKILL_BERRY_POINTS },
   { name: 'おてつだいスピードM', berry: 3, ingredient: 2, skill: 2 },
   { name: 'おてつだいスピードS', berry: 1, ingredient: 1, skill: 1 },
   { name: '食材確率アップM', berry: 0, ingredient: 4, skill: 0, chance: true },
@@ -109,7 +145,7 @@ export const NATURE_POINTS: Record<RankRole, Partial<Record<NatureStat, NaturePo
   skill: { speed: { up: 1, down: -1 }, skill: { up: 3, down: -3 } },
 }
 
-// 合計・小計・境界はすべて0.1点単位。係数をそのまま基礎点に掛ける。
+// 表示点の10倍で保持する。半点の30%は内部値1.5のまま丸めない。
 export const FULL_WEIGHT = 10
 export const DEFERRED_SLOTS: Partial<Record<number, { weight: number; berryLimit: RankLetter }>> = {
   70: { weight: 8, berryLimit: 'S' },

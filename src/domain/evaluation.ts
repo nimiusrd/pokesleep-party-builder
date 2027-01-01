@@ -300,20 +300,30 @@ function evaluateIngredient(
   }
 }
 
-export type RankInput = EvaluatedIndividual & { mode: 'rank'; ingredientPattern: string | null }
+export type RankInput = EvaluatedIndividual & {
+  mode: 'rank'
+  ingredientPattern: string | null
+  baseInventory: number | null
+  masterMainSkill: string | null
+}
 
 export function evaluateIndividual(
   individual: Individual,
   settings: EvaluationSettings,
   catalog: MasterCatalog = publishedMasterCatalog,
 ): RankInput {
-  return withIngredientPattern(projectIndividual(individual, settings, 'rank', catalog), catalog)
+  return withRankData(projectIndividual(individual, settings, 'rank', catalog), catalog)
 }
 
-function withIngredientPattern(evaluated: EvaluatedIndividual & { mode: 'rank' }, catalog: MasterCatalog): RankInput {
+function withRankData(evaluated: EvaluatedIndividual & { mode: 'rank' }, catalog: MasterCatalog): RankInput {
   const assumed = evaluated.assumedMasterId ? catalog.pokemonById.get(evaluated.assumedMasterId) : undefined
   const names = evaluated.ingredients.map(({ name }) => name)
-  return { ...evaluated, ingredientPattern: resolveIngredientPattern(assumed?.ingredientSlots, names) }
+  return {
+    ...evaluated,
+    ingredientPattern: resolveIngredientPattern(assumed?.ingredientSlots, names),
+    baseInventory: assumed?.baseInventory ?? null,
+    masterMainSkill: assumed?.mainSkill ?? null,
+  }
 }
 
 export function evaluateTrainingPreview(
@@ -333,7 +343,7 @@ export function evaluateTrainingPreview(
     return { targets: null, input: evaluateIndividual(individual, settings, catalog) }
   }
   const evaluated = projectIndividual(individual, settings, 'rank', catalog, targets)
-  return { targets, input: withIngredientPattern(evaluated, catalog) }
+  return { targets, input: withRankData(evaluated, catalog) }
 }
 
 export function evaluatePartyMember(
