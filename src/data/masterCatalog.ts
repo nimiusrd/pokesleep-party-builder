@@ -1,5 +1,5 @@
-import evolutionsDocument from './pokemon-evolutions.json'
-import masterDocument from './pokemon-master.json'
+import evolutionsDocument from './pokemon-evolutions.json' with { type: 'json' }
+import masterDocument from './pokemon-master.json' with { type: 'json' }
 
 export type MasterIngredientCandidate = {
   name: string
@@ -76,7 +76,8 @@ export function createMasterCatalog(
 
 // 登録された進化元だけをたどる。系列が未登録なら段階を断定しない。
 export function evolutionStage(catalog: MasterCatalog, id: string): number | null {
-  if (!catalog.evolutionsTo.has(id) && !catalog.evolutionsFrom.has(id)) return null
+  const position = evolutionPosition(catalog, id)
+  if (!position || position === 'single') return null
   const seen = new Set<string>()
   while (catalog.evolutionsTo.has(id)) {
     const parents = catalog.evolutionsTo.get(id)!
@@ -85,6 +86,25 @@ export function evolutionStage(catalog: MasterCatalog, id: string): number | nul
     id = parents[0]
   }
   return seen.size + 1
+}
+
+export type EvolutionPosition = 'first' | 'middle' | 'final' | 'single'
+
+// 表示順のための区分。single は進化関係がない候補で、進化の可否は確定しない。
+export function evolutionPosition(catalog: MasterCatalog, id: string): EvolutionPosition | null {
+  const { pokemonById, evolutionsFrom, evolutionsTo } = catalog
+  if (!evolutionsFrom.size || !evolutionsTo.size) return null
+  // #68 で確認した欠落。トゲチックとトゲキッスの関係が登録されるまで両端を保留する。
+  if ((id === '0176' || id === '0468') && !evolutionsFrom.get('0176')?.includes('0468')) return null
+
+  function validPath(current: string, edges: Map<string, string[]>, path: string[]): boolean {
+    if (!pokemonById.has(current) || path.includes(current)) return false
+    return (edges.get(current) ?? []).every((next) => validPath(next, edges, [...path, current]))
+  }
+  if (!validPath(id, evolutionsFrom, []) || !validPath(id, evolutionsTo, [])) return null
+  const parent = evolutionsTo.has(id)
+  if (evolutionsFrom.has(id)) return parent ? 'middle' : 'first'
+  return parent ? 'final' : 'single'
 }
 
 export function findMasterPokemon(

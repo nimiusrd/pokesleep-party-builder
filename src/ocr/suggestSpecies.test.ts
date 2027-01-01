@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { selectedSpecies, suggestSpeciesForms, type SpeciesEvidence } from './suggestSpecies.ts'
+import { orderSpeciesSuggestions, selectedSpecies, suggestSpeciesForms, type SpeciesEvidence } from './suggestSpecies.ts'
 
 const empty: SpeciesEvidence = { displayName: '', mainSkill: '', type: '', specialty: '', ingredients: [] }
 const wooper = {
@@ -8,6 +8,55 @@ const wooper = {
   mainSkill: 'げんきチャージS',
   ingredients: [2, 5, 7].map((count) => ({ count, name: null })),
 }
+
+describe('display order of tied species suggestions', () => {
+  const grass = { ...empty, type: 'くさ', mainSkill: 'エナジーチャージS' }
+  const [first, middle, final] = suggestSpeciesForms(grass)
+
+  it('changes only the display order, leaving the original candidates available for inference', () => {
+    const ranked = Object.freeze([final, middle, first])
+    expect(orderSpeciesSuggestions(ranked, 'none')).toEqual([final, middle, first])
+    expect(orderSpeciesSuggestions(ranked, 'training')).toEqual([first, middle, final])
+    expect(orderSpeciesSuggestions(ranked, 'trained')).toEqual([final, middle, first])
+    expect(orderSpeciesSuggestions([middle, first, final], 'trained')).toEqual([final, middle, first])
+    expect(orderSpeciesSuggestions([], 'training')).toEqual([])
+  })
+
+  it.each(['training', 'trained'] as const)('keeps the original order within each stage for %s', (purpose) => {
+    const ranked = suggestSpeciesForms({ ...empty, type: 'みず' })
+    const names = orderSpeciesSuggestions(ranked, purpose).map(({ entry }) => entry.species)
+    expect(names.filter((s) => s === 'コダック' || s === 'ワニノコ')).toEqual(['コダック', 'ワニノコ'])
+    expect(names.filter((s) => s === 'ヤドラン' || s === 'ヤドキング')).toEqual(['ヤドラン', 'ヤドキング'])
+    const forms = suggestSpeciesForms({ ...empty, displayName: 'ピカチュウ' })
+    const ordered = orderSpeciesSuggestions(forms, purpose)
+    expect(ordered.map(({ entry }) => entry.form)).toEqual([
+      'ハロウィン・オレンジ', 'ハロウィン・パープル', 'ホリデー', 'キャプテン', null,
+    ])
+  })
+
+  it('respects score, conflict and inventory boundaries and retains every candidate', () => {
+    const ranked = suggestSpeciesForms({
+      ...grass, inventory: { observedInventory: 30, level: 5, subskills: [], ribbonBonus: null },
+    })
+    const ordered = orderSpeciesSuggestions(ranked, 'trained')
+    expect(ordered.slice(0, 3).map(({ entry, inventoryRank }) => [entry.species, inventoryRank])).toEqual([
+      ['メガニウム', 'match'], ['ベイリーフ', 'match'], ['チコリータ', 'mismatch'],
+    ])
+    expect(orderSpeciesSuggestions(ranked, 'training').slice(0, 3)).toEqual(ranked.slice(0, 3))
+    expect(new Set(ordered)).toEqual(new Set(ranked))
+    expect(ordered).toHaveLength(ranked.length)
+    for (const lower of [{ ...final, conflicts: ['要確認'] }, { ...final, score: first.score - 1 }]) {
+      expect(orderSpeciesSuggestions([first, lower], 'trained')).toEqual([first, lower])
+    }
+  })
+
+  it('holds the entire group with an unknown stage without blocking a different tie', () => {
+    const unknown = { ...middle, entry: { ...middle.entry, id: 'missing' } }
+    const lower = [first, final].map((item) => ({ ...item, score: first.score - 1 }))
+    const ranked = [first, unknown, final, ...lower]
+    expect(orderSpeciesSuggestions(ranked, 'trained')).toEqual([first, unknown, final, lower[1], lower[0]])
+  })
+})
 
 describe('species and form suggestions', () => {
   it.each([

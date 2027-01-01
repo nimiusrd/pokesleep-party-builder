@@ -1609,6 +1609,87 @@ describe('Import page', () => {
     expect(saved.ingredients.every((slot) => slot.name === null)).toBe(true)
   })
 
+  describe('species suggestion purpose', () => {
+    function scan(mainSkill: string, food: string, inventory?: number) {
+      const extraction = detailExtraction({
+        mainSkill: { raw: mainSkill, value: mainSkill, status: 'ok', score: 1 },
+        level: { raw: '5', value: 5, status: 'ok', score: 1 },
+      })
+      if (inventory) extraction.observedInventory = { raw: String(inventory), value: inventory, status: 'ok', score: 1 }
+      extraction.ingredients.forEach((slot, i) => {
+        slot.image = ranked(food)
+        slot.count.value = [1, 2, 4][i]
+      })
+      recognizeScreenshot.mockResolvedValueOnce(detailResult(extraction))
+    }
+
+    function choices() {
+      const group = screen.getByRole('group', { name: '種族・すがたの候補（推定）' })
+      return within(group).getAllByRole('button', { name: /を選択/ }).map((button) => button.textContent)
+    }
+
+    it('reorders a tie within the matching inventories without changing the prefill or a manual choice', async () => {
+      const user = userEvent.setup()
+      scan('エナジーチャージS', 'リラックスカカオ', 30)
+      renderImport()
+      await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), new File(['test'], 'detail.png', { type: 'image/png' }))
+      await user.click(await screen.findByRole('link', { name: '種族の候補を確認' }))
+      const purpose = screen.getByLabelText('用途（同順位の表示順）')
+      expect(purpose).toHaveDisplayValue('指定なし')
+      const original = choices()
+      expect(original.slice(0, 2)).toEqual(['ベイリーフ（通常）を選択中', 'メガニウム（通常）を選択'])
+      await user.selectOptions(purpose, '育成済み')
+      expect(choices().slice(0, 2)).toEqual([original[1], original[0]])
+      expect(screen.getByText(/育成済みのため最終進化を優先/)).toBeInTheDocument()
+      expect(screen.getByText(/並べ替え前の第一候補「ベイリーフ（通常）」を自動入力/)).toBeInTheDocument()
+      expect(screen.getByLabelText('種族')).toHaveValue('ベイリーフ')
+      await user.selectOptions(purpose, '指定なし')
+      expect(choices()).toEqual(original)
+      await user.click(screen.getByRole('button', { name: 'メガニウム（通常）を選択' }))
+      await user.selectOptions(purpose, '育成候補')
+      expect(choices().slice(0, 2)).toEqual(['ベイリーフ（通常）を選択', 'メガニウム（通常）を選択中'])
+      expect(screen.getByText(/育成候補のため進化前を優先/)).toBeInTheDocument()
+      expect(recognizeScreenshot).toHaveBeenCalledTimes(1)
+      await user.click(screen.getByRole('button', { name: '保存' }))
+      await screen.findByText('個体を保存しました。')
+      const [saved] = await createIndexedDbRepository().listIndividuals()
+      expect(saved).toMatchObject({ species: 'メガニウム', form: null, nickname: 'すず' })
+      expect(saved).not.toHaveProperty('suggestionPurpose')
+    })
+
+    it('sorts all forms before limiting the list, keeps a deferred selection and resets for the next scan', async () => {
+      const user = userEvent.setup()
+      scan('エナジーチャージS', 'とくせんリンゴ')
+      scan('ゆびをふる', 'とくせんエッグ')
+      renderImport()
+      const upload = (label: string) =>
+        user.upload(screen.getByLabelText(label), new File(['test'], 'detail.png', { type: 'image/png' }))
+      await upload('PNG / JPEG を選ぶ')
+      const purpose = await screen.findByLabelText('用途（同順位の表示順）')
+      expect(choices()).toHaveLength(3)
+      await user.selectOptions(purpose, '育成済み')
+      expect(choices()).toEqual([
+        'ピカチュウ（ハロウィン・オレンジ）を選択', 'ピカチュウ（ハロウィン・パープル）を選択',
+        'ライチュウ（通常）を選択', 'ピカチュウ（通常）を選択中',
+      ])
+      await user.click(screen.getByRole('button', { name: '種族・すがたを保留' }))
+      await user.selectOptions(purpose, '育成候補')
+      expect(screen.getByLabelText('種族')).toHaveValue('')
+      expect(choices()[2]).toBe('ピチュー（通常）を選択')
+      await user.click(screen.getByRole('button', { name: /ほかの候補を表示/ }))
+      expect(choices()).toContain('ライチュウ（通常）を選択')
+      await upload('画像を変更')
+      const next = await screen.findByLabelText('用途（同順位の表示順）')
+      expect(next).toHaveDisplayValue('指定なし')
+      // 進化表に欠落がある同順位群は、段階が分かる候補も含めて動かさない。
+      const original = choices()
+      expect(original).toEqual(['トゲピー（通常）を選択中', 'トゲチック（通常）を選択', 'トゲキッス（通常）を選択'])
+      await user.selectOptions(next, '育成済み')
+      expect(choices()).toEqual(original)
+      expect(recognizeScreenshot).toHaveBeenCalledTimes(2)
+    })
+  })
+
   it('updates inventory ties after edits while preserving a different nickname and manual selection', async () => {
     const user = userEvent.setup()
     const extraction = detailExtraction({
