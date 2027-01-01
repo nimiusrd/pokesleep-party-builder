@@ -41,7 +41,7 @@ export function IndividualRating({ individual, saved = false, compact = false, p
   const { settings } = useEvaluation()
   const ranked = preview ?? rankIndividual(individual, settings)
   const pending = ranked.rank === 'pending'
-  const heading = saved ? '保存した個体の評価' : '保存前の評価'
+  const heading = saved ? '保存した個体の評価' : individual.id ? '保存前の評価' : '評価結果'
   const badges = <RankBadges ranked={ranked} showMode gapLabel={formatRankGap(ranked)} />
   const missing = pending && <p className="rating-missing">不足項目　{ranked.missing.join('、')}</p>
 
