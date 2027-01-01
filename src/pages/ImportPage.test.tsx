@@ -174,6 +174,7 @@ describe('Import page', () => {
       renderImport()
       await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), new File(['image'], 'test.png', { type: 'image/png' }))
       await user.click(await screen.findByRole('button', { name: '再試行' }))
+      expect(screen.getByRole('status')).toHaveClass('status-running')
       expect(reset).toHaveBeenCalledOnce()
       const { signal } = recognizeScreenshot.mock.calls[1][1]
       expect(signal.aborted).toBe(false)
@@ -1712,15 +1713,16 @@ describe('Import page', () => {
       screen.getByLabelText('PNG / JPEG を選ぶ'),
       new File(['first'], 'detail-a.png', { type: 'image/png' }),
     )
-    expect(await screen.findByText('端末内で読み取っています…')).toBeInTheDocument()
+    expect(await screen.findByText('端末内で読み取っています…')).toHaveClass('status-running')
     await user.click(screen.getByRole('button', { name: '中止' }))
-    expect(await screen.findByText('取り込みをキャンセルしました。保存データは変更していません。')).toBeInTheDocument()
+    expect(await screen.findByText('取り込みをキャンセルしました。保存データは変更していません。')).not.toHaveClass('status-running')
 
     await user.upload(
       screen.getByLabelText('PNG / JPEG を選ぶ'),
       new File(['second'], 'detail-b.png', { type: 'image/png' }),
     )
     expect(await screen.findByRole('button', { name: '再試行' })).toBeInTheDocument()
+    expect(screen.getByRole('status')).not.toHaveClass('status-running')
     expect(screen.getByText('選択中: detail-b.png')).toBeInTheDocument()
 
     resolveFirst?.(detailResult())
@@ -1731,6 +1733,7 @@ describe('Import page', () => {
 
     await user.click(screen.getByRole('button', { name: '再試行' }))
     expect(await screen.findByDisplayValue('あと')).toBeInTheDocument()
+    expect(screen.getByRole('status')).not.toHaveClass('status-running')
     const retriedFile = recognizeScreenshot.mock.calls.at(-1)?.[0] as File
     expect(retriedFile.name).toBe('detail-b.png')
   })
