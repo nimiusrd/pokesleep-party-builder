@@ -69,6 +69,8 @@ export type IngredientFeature = IngredientSample & { visibleRatio: number }
 export type IngredientCandidate = { name: string; score: number }
 export type IngredientRanking = {
   candidates: IngredientCandidate[]
+  // 入力対象外の食材を除いたとき、繰り上がった候補を画像の首位として扱わない。
+  firstExcluded?: boolean
   margin: number | null
   visibleRatio: number
   clipped: boolean

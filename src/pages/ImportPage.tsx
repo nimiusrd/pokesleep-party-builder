@@ -57,7 +57,8 @@ type DetailForm = IndividualInput & {
 function knownImage(image?: IngredientRanking | null): IngredientRanking | null {
   if (!image) return null
   const candidates = image.candidates.filter(({ name }) => INGREDIENTS.some((item) => item === name))
-  return { ...image, candidates, accepted: image.accepted && candidates[0] === image.candidates[0] }
+  const firstExcluded = candidates[0] !== image.candidates[0]
+  return { ...image, candidates, firstExcluded, accepted: image.accepted && !firstExcluded }
 }
 
 function detailFormFromExtraction(extraction: DetailExtraction): DetailForm {

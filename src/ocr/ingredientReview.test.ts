@@ -30,7 +30,7 @@ describe('independent ingredient review', () => {
     for (const [i, slot] of evidence.ingredients.entries()) {
       const review = reviewIngredient(slot.image!, i, evidence, best.entry, false)
       expect(review.candidates[0].name).toBe(nut)
-      expect(review.automatic).toEqual([])
+      expect(review.automatic).toEqual(i === 0 ? [nut] : [])
     }
     expect(evidence.ingredients[2].image?.candidates[0].name).toBe(meat)
   })
@@ -43,13 +43,35 @@ describe('independent ingredient review', () => {
     expect(reviewIngredient(confident, 0, only, selected, true).automatic).toEqual([nut])
     expect(reviewIngredient(confident, 0, only, undefined, true).automatic).toEqual([])
     expect(reviewIngredient(confident, 0, only, selectedSpecies('ミュウ', ''), true).automatic).toEqual([])
+    const clipped = { ...image([nut]), clipped: true }
+    expect(reviewIngredient(clipped, 0, only, selected, false).automatic).toEqual([])
+    expect(reviewIngredient(clipped, 0, only, selected, true).automatic).toEqual([nut])
   })
 
-  it('keeps a mixed lineup, missing counts, ties and conflicts for review', () => {
+  it('requires a single original image leader and unanimous, unambiguous counts for clipped slots', () => {
+    const clipped = { ...image([nut, meat]), clipped: true }
+    expect(reviewIngredient(clipped, 0, evidence, undefined, false).automatic).toEqual([nut])
+    expect(reviewIngredient(clipped, 0, evidence, undefined, true).automatic).toEqual([])
+    expect(reviewIngredient(clipped, 0, evidence, selectedSpecies('ヒトカゲ', ''), false).automatic).toEqual([])
+    expect(reviewIngredient(clipped, 0, evidence, selectedSpecies('ミュウ', ''), true).automatic).toEqual([])
+    const tied = { ...clipped, margin: 0, candidates: clipped.candidates.map((item) => ({ ...item, score: 1 })) }
+    expect(reviewIngredient(tied, 0, evidence, selected, true).automatic).toEqual([])
+    const reordered = reviewIngredient({ ...image([meat, nut]), clipped: true }, 0, evidence, selected, true)
+    expect(reordered.candidates[0].name).toBe(nut)
+    expect(reordered.automatic).toEqual([])
+    // Lv.60 の7個はナッツとトマトの両方に一致する。
+    expect(reviewIngredient(clipped, 2, evidence, selected, true).automatic).toEqual([])
+    for (const count of [null, 99]) {
+      const input = { ...evidence, ingredients: [{ name: null, count, image: clipped }] }
+      expect(reviewIngredient(clipped, 0, input, selected, true).automatic).toEqual([])
+    }
+  })
+
+  it('keeps non-clipped unaccepted images and missing or conflicting counts for review', () => {
     const avocado = 'つやつやアボカド'
     const tomato = 'あんみんトマト'
     const mixed = { ...evidence, ingredients: [
-      evidence.ingredients[0],
+      { name: null, count: 2, image: image([nut, meat]) },
       { name: null, count: 3, image: image([nut, avocado]) },
       { name: null, count: 7, image: image([tomato, nut]) },
     ] }
