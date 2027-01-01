@@ -28,6 +28,7 @@ type Props = {
     speciesInfo: ReactNode
     berryCount: ReactNode
     ingredientInfo: ReactNode
+    ingredientChoices: ReactNode
     inventory: ReactNode
     mainSkill: ReactNode
     berryHint: ReactNode
@@ -153,6 +154,7 @@ export function IndividualFields({
             {review.ingredientInfo}
           </div>
           <div className="detail-body slot-group ingredient-grid">{ingredients}</div>
+          {review.ingredientChoices}
         </section>
         <section className="detail-section nature-section">
           <h4><Icon name="heart" />性格</h4>
@@ -171,6 +173,7 @@ export function IndividualFields({
           <BerryRow type={traits.type} count={review?.berryCount} />
           {review?.berryHint}
           <IngredientRow>{ingredients}</IngredientRow>
+          {review?.ingredientChoices}
           {review?.ingredientInfo}
           {review?.inventory}
         </div>

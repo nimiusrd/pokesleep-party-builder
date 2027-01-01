@@ -10,6 +10,7 @@ import { createEmptyDraft } from '../domain/individual.ts'
 import { createIndexedDbRepository, type AppRepository } from '../storage/repository.ts'
 import * as dictionary from '../ocr/ingredientDictionary.ts'
 import * as engine from '../ocr/engine.ts'
+import * as speciesSuggestions from '../ocr/suggestSpecies.ts'
 import { loadLocalIngredientFeatures } from '../ocr/featureStore.ts'
 import type { RecognitionOutput } from '../ocr/pipeline.ts'
 import type { DetailExtraction, IngredientRanking } from '../ocr/types.ts'
@@ -794,6 +795,115 @@ describe('Import page', () => {
     expect(await screen.findByText('取り込みをキャンセルしました。保存データは変更していません。')).toBeInTheDocument()
     expect(await repository.listIndividuals()).toHaveLength(0)
     expect(await repository.listParties()).toHaveLength(0)
+  })
+
+  describe('same-count ingredient choices', () => {
+    const apple = 'とくせんリンゴ'
+    const ginger = 'あったかジンジャー'
+    const accepted = {
+      ...ranked(apple, ginger), margin: 0.1,
+      candidates: [{ name: apple, score: 1 }, { name: ginger, score: 0.9 }],
+    }
+    const choices = { name: 'Lv.30の食材候補' }
+
+    async function review(image?: IngredientRanking, unread = false) {
+      const user = userEvent.setup()
+      const detail = detailExtraction({
+        nickname: { raw: 'ピカチュウ', value: 'ピカチュウ', status: 'ok', score: 1 },
+        mainSkill: { raw: 'エナジーチャージS', value: 'エナジーチャージS', status: 'ok', score: 1 },
+      })
+      detail.ingredients[0].count = { raw: '×1', value: 1, status: 'ok', score: 1 }
+      detail.ingredients[1].count = unread ? { raw: null, value: null, status: 'unread', score: null }
+        : { raw: '×2', value: 2, status: 'ok', score: 1 }
+      detail.ingredients[1].image = image
+      recognizeScreenshot.mockResolvedValue(detailResult(detail))
+      renderImport()
+      await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), new File(['test'], 'detail.png', { type: 'image/png' }))
+      await user.click(await screen.findByText('基本情報を編集'))
+      await user.type(screen.getByLabelText('種族'), 'ピカチュウ{Enter}')
+      return user
+    }
+
+    async function save(user: ReturnType<typeof userEvent.setup>, name: string | null) {
+      await user.click(screen.getByRole('button', { name: '保存' }))
+      await screen.findByText('個体を保存しました。')
+      const [saved] = await createIndexedDbRepository().listIndividuals()
+      expect(saved.ingredients[1]).toEqual({ name, count: 2 })
+    }
+
+    it('explains the image choice before expanding the details and never learns or rescores the auto-filled name', async () => {
+      const user = await review(accepted)
+      expect(screen.getByLabelText('食材2')).toHaveValue(apple)
+      expect(screen.getByText('読み取りの詳細').closest('details')).not.toHaveAttribute('open')
+      expect(screen.getByRole('group', choices)).toHaveTextContent(/×2に合う食材は2種類.*画像の一致度が最も高い「とくせんリンゴ」/)
+      expect(screen.getByText(/画像候補「とくせんリンゴ」を自動入力・要確認.*同じ個数の候補は2種類/)).toBeInTheDocument()
+      expect(screen.getByText('食材1', { selector: 'strong' }).closest('summary'))
+        .toHaveTextContent('個数から「とくせんリンゴ」を自動入力・要確認')
+      const scoring = vi.spyOn(speciesSuggestions, 'suggestSpeciesForms')
+      try {
+        await user.type(screen.getByLabelText('表示名'), '2')
+        const inputs = scoring.mock.calls.map(([input]) => input).filter((input) => input.displayName === 'ピカチュウ2')
+        expect(inputs.length).toBeGreaterThan(0)
+        for (const input of inputs) expect(input.ingredients[1]).toMatchObject({ name: null, count: 2, image: accepted })
+      } finally {
+        scoring.mockRestore()
+      }
+      await save(user, apple)
+      expect(rememberIngredientFeatureMock).not.toHaveBeenCalled()
+    })
+
+    it.each([true, false])('offers the alternative even outside the image ranking (ranked: %s)', async (inRanking) => {
+      const user = await review(inRanking ? accepted : ranked(apple))
+      await user.click(within(screen.getByRole('group', choices)).getByRole('button', { name: '「あったかジンジャー」に変更' }))
+      expect(screen.getByLabelText('食材2')).toHaveValue(ginger)
+      expect(screen.queryByRole('group', choices)).not.toBeInTheDocument()
+      await save(user, ginger)
+      if (inRanking) expect(rememberIngredientFeatureMock).toHaveBeenCalledExactlyOnceWith(ginger, detailResult().features[1])
+      else expect(rememberIngredientFeatureMock).not.toHaveBeenCalled()
+    })
+
+    it('recomputes the choices after count edits without overwriting a manual name', async () => {
+      const user = await review(accepted)
+      const count = screen.getByLabelText('食材2の個数')
+      const name = screen.getByLabelText('食材2')
+      await user.clear(count)
+      expect(name).toHaveValue('')
+      expect(screen.queryByRole('group', choices)).not.toBeInTheDocument()
+      await user.type(count, '2{Enter}')
+      expect(screen.getByRole('group', choices)).toBeInTheDocument()
+      await user.clear(name)
+      await user.type(name, ginger + '{Enter}')
+      await user.clear(count)
+      await user.type(count, '2{Enter}')
+      expect(name).toHaveValue(ginger)
+      expect(screen.queryByRole('group', choices)).not.toBeInTheDocument()
+      expect(recognizeScreenshot).toHaveBeenCalledOnce()
+    })
+
+    it.each(['hold', 'clear'])('keeps the count and leaves the name blank after %s', async (action) => {
+      const user = await review(accepted)
+      if (action === 'hold') await user.click(screen.getByRole('button', { name: '食材名を保留' }))
+      else await user.clear(screen.getByLabelText('食材2'))
+      await user.type(screen.getByLabelText('表示名'), '2')
+      expect(screen.getByLabelText('食材2')).toHaveValue('')
+      expect(screen.getByLabelText('食材2の個数')).toHaveValue('2')
+      expect(screen.queryByRole('group', choices)).not.toBeInTheDocument()
+      expect(screen.getByText(/食材名を保留中/)).toBeInTheDocument()
+      await save(user, null)
+      expect(rememberIngredientFeatureMock).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      { reason: 'no image', image: undefined },
+      { reason: 'clipped', image: { ...accepted, clipped: true, accepted: false } },
+      { reason: 'tied', image: { ...accepted, margin: 0, accepted: false,
+        candidates: [apple, ginger].map((name) => ({ name, score: 1 })) } },
+      { reason: 'unread count', image: accepted, unread: true },
+    ])('does not fill the first name for $reason', async ({ image, unread }) => {
+      await review(image, unread)
+      expect(screen.getByLabelText('食材2')).toHaveValue('')
+      expect(screen.queryByRole('group', choices)).not.toBeInTheDocument()
+    })
   })
 
   it('fills clipped ingredients shared by tied species without picking a species or learning the images', async () => {

@@ -23,6 +23,37 @@ const evidence: SpeciesEvidence = {
 }
 
 describe('independent ingredient review', () => {
+  it('counts distinct same-quantity names across tied forms, including names outside the image ranking', () => {
+    const apple = 'とくせんリンゴ'
+    const ginger = 'あったかジンジャー'
+    const confident = { ...image([apple]), candidates: [{ name: apple, score: 1 }], margin: null, accepted: true }
+    const input = {
+      ...evidence, displayName: 'ピカチュウ', mainSkill: 'エナジーチャージS', berryType: 'でんき',
+      ingredients: [1, 2, 4].map((count) => ({ name: null, count })),
+    }
+    const pikachu = selectedSpecies('ピカチュウ', '')!
+    const leaders = [pikachu, selectedSpecies('ライチュウ', '')!]
+    const result = reviewIngredient(confident, 1, input, undefined, false, leaders)
+    expect(result.candidates).toEqual(confident.candidates)
+    expect(result.automatic).toEqual([apple])
+    expect(result.alternatives).toEqual([ginger])
+    expect(reviewIngredient(confident, 0, input, pikachu, true)).toMatchObject({ automatic: [apple], alternatives: [] })
+    expect(reviewIngredient(confident, 1, input, undefined, true, leaders))
+      .toMatchObject({ automatic: [], alternatives: [] })
+  })
+
+  it('does not promote a tied or excluded original image leader to an automatic choice', () => {
+    const pikachu = selectedSpecies('ピカチュウ', '')!
+    const input = { ...evidence, ingredients: [{ name: null, count: 1 }, { name: null, count: 2 }] }
+    const tied = {
+      ...image(['とくせんリンゴ', 'あったかジンジャー']), margin: 0, accepted: true,
+      candidates: ['とくせんリンゴ', 'あったかジンジャー'].map((name) => ({ name, score: 1 })),
+    }
+    for (const ranking of [tied, { ...tied, firstExcluded: true, candidates: tied.candidates.slice(1), margin: null }]) {
+      expect(reviewIngredient(ranking, 1, input, pikachu, true)).toMatchObject({ automatic: [], alternatives: [] })
+    }
+  })
+
   it('requires all tied current forms as well as independent evidence for an accepted image', () => {
     const confident = { ...image([nut]), accepted: true }
     const leaders = [selected!, selectedSpecies('モンメン', '')!]
