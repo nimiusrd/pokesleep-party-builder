@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { DEFAULT_EVALUATION_SETTINGS as settings } from './evaluationSettings.ts'
 import { createEmptyDraft, createIndividual } from './individual.ts'
 import { rankIndividual } from './rankEvaluation.ts'
-import { seedCandidates, seedLevelRanges, simulateSubskillSeed } from './subskillSeed.ts'
+import { compareItemChoices, seedCandidates, seedLevelRanges, simulateSubskillSeed } from './subskillSeed.ts'
 import { SUBSKILL_UNLOCK_LEVELS, type Individual, type IndividualDraft } from './types.ts'
 
 const berry = 'きのみの数S'
@@ -43,6 +43,107 @@ const quaxly = quaxlyAbb(14, [food, sleep, levelUp, exp, energy], 'れいせい'
 const tinkatink = sample('カヌチャン', 14, [berry, speed, levelUp, exp, energy])
 const bagon = sample('タツベイ', 14, [berry, food, speed, exp, energy])
 const chimchar = sample('ヒコザル', 15, [berry, sleep, speed, 'スキル確率アップM', inventoryM], 'なまいき')
+
+describe('まっしろミントとたねの併用', () => {
+  it('エルフーンの4条件を同じLvで比較し、Lv.70からは速度Sも抽選に含める', () => {
+    const individual = sample('エルフーン', 51, [food, bonus, energy, speed, exp], 'ひかえめ', nuts)
+    const [now, later] = simulate(individual).periods
+    expect(now).toMatchObject({
+      start: 51, end: 69,
+      before: { practical: { rank: 'S', score: 88, chance: 40 } },
+      mint: { practical: { rank: 'A', score: 78, chance: 20 } },
+      outcomes: [{
+        from: food,
+        after: { practical: { rank: 'SS', score: 108, chance: 60 } },
+        both: { practical: { rank: 'S', score: 98, chance: 40 } },
+      }],
+    })
+    expect(compareItemChoices(now, now.best, 'practical').preferred).toEqual(['seed'])
+    expect(later).toMatchObject({
+      start: 70, combined: { best: { from: food }, worst: { from: speed }, guaranteedRankUp: false },
+    })
+  })
+
+  const charizard = sample('リザードン', 66, ['食材確率アップM', sleep, speed, trigger, 'おてつだいスピードM'], 'ずぶとい', 'マメミート')
+  charizard.ingredients[2].name = 'げきからハーブ'
+  const duck = quaxlyAbb(13, [bonus, levelUp, food, '食材確率アップM', trigger], 'さみしがり')
+  it.each([
+    [sample('ワニノコ', 14, [berry, bonus, inventory, exp, sleep], 'ひかえめ'), 'B', 40, 'A', 60],
+    [sample('ヨーギラス', 16, [sleep, berry, trigger, exp, speed], 'ずぶとい', 'あったかジンジャー'), 'C', 33, 'B', 43],
+    [charizard, 'B', 56, 'A', 66],
+    [chimchar, 'SS', 100, 'S', 70],
+    [duck, 'SS', 107, 'S', 97],
+    [{ ...duck, level: 70 }, 'SS', 115, 'SS', 105],
+  ] as const)('$species Lv.$level でのランクと点数を区別する', (individual, rank, score, nextRank, nextScore) => {
+    const [period] = simulate(individual).periods
+    expect(period.before.practical).toMatchObject({ rank, score })
+    expect(period.mint?.practical).toMatchObject({ rank: nextRank, score: nextScore })
+    if (individual === charizard) expect(period.mint?.practical.composition?.pattern).toBe('AAC')
+  })
+
+  it('食材確率の下降を消すと上限が外れ、どちらか1個では同点、併用でさらに上がる', () => {
+    const [period] = simulate(sample('クワッス', 25, [food, 'おてつだいスピードM', bonus, energy, exp], 'ようき')).periods
+    for (const mode of ['practical', 'complete'] as const) {
+      expect(period.before[mode]).toMatchObject({ chance: 0, caps: [{ limit: 'A' }], score: 70 })
+      expect(period.mint?.[mode]).toMatchObject({ chance: 20, caps: [], rank: 'S', score: 90 })
+      expect(period.best?.after[mode]).toMatchObject({ chance: 20, caps: [], rank: 'S', score: 90 })
+      expect(period.best?.both?.[mode]).toMatchObject({ chance: 40, caps: [], rank: 'SS', score: 110 })
+      expect(compareItemChoices(period, period.best, mode).preferred).toEqual(['both'])
+    }
+  })
+
+  it('スキル確率の上限を抽選ごとに計算し、併用での最良結果を保証しない', () => {
+    const [period] = simulate(sample('ヒコザル', 25, [trigger, levelUp, berry, bonus, exp], 'むじゃき')).periods
+    expect(period.before.practical).toMatchObject({ chance: -10, caps: [{ limit: 'B' }] })
+    expect(period.mint?.practical).toMatchObject({ chance: 20, caps: [{ limit: 'A' }] })
+    expect(period.combined).toMatchObject({
+      best: { from: trigger, both: { practical: { chance: 50, caps: [], rank: 'S' } } },
+      worst: { from: levelUp, both: { practical: { chance: 20, caps: [{ limit: 'A' }], rank: 'B' } } },
+      sameResult: false,
+    })
+    expect(compareItemChoices(period, period.best, 'practical').preferred).toEqual(['both'])
+    expect(compareItemChoices(period, period.worst, 'practical')).toMatchObject({
+      preferred: ['mint'], savesSeed: true, savesMint: false,
+    })
+  })
+
+  it('無補正ならたねだけを残し、対象がなくてもミントを試算する', () => {
+    const [neutral] = simulate({ ...tinkatink, level: 25 }).periods
+    expect(neutral.mint).toEqual(neutral.before)
+    expect(compareItemChoices(neutral, neutral.best, 'practical')).toEqual({
+      preferred: ['seed'], savesMint: true, savesSeed: false,
+    })
+    const noSeed = sample('ワニノコ', 25, [berry, bonus, sleep, energy, exp], 'ずぶとい')
+    const { plans, periods } = simulate(noSeed)
+    expect(plans).toEqual([])
+    expect(compareItemChoices(periods[0], null, 'practical').preferred).toEqual(['mint'])
+  })
+
+  it('使用済みの性格名を保持し、補正を戻したり再使用したりしない', () => {
+    const ranked = rankIndividual({ ...chimchar, mintUsed: true }, settings)
+    expect(ranked).toMatchObject({ score: 70, evaluated: { nature: 'なまいき', mintUsed: true } })
+    expect(ranked.reasons.join('')).toContain('メインスキル発生確率↑（3点 → 0点）')
+    const { periods } = simulateSubskillSeed(ranked)
+    const unknown = rankIndividual({ ...chimchar, mintUsed: true, nature: null }, settings)
+    expect(unknown.results).toEqual(ranked.results)
+    expect(unknown.reasons).toContain('元の性格は未確認')
+    for (const period of periods) {
+      expect(period.mint).toBeNull()
+      expect(period.combined).toBeNull()
+      expect(period.before.complete.score).toBe(80)
+      for (const outcome of period.outcomes) {
+        expect(outcome.both).toBeNull()
+        expect(outcome.after.complete.score).toBe(90)
+      }
+    }
+  })
+
+  it.each([null, '未登録'])('未使用の性格が不明なら基準点も差分も保留する（%s）', (nature) => {
+    const ranked = rankIndividual({ ...chimchar, nature }, settings)
+    expect(ranked.score).toBeNull()
+    expect(simulateSubskillSeed(ranked)).toEqual({ missing: [nature ? '性格の対応' : '性格'], periods: [], plans: [] })
+  })
+})
 
 describe('サブスキルのたねの使用時期', () => {
   // #78 にない枠・性格・食材は同じ合計と抽選条件になる合成入力。SPは例の識別用。

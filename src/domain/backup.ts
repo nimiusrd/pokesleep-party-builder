@@ -107,6 +107,7 @@ function parseIndividual(value: unknown, index: number): Individual {
     }
   }
   if (
+    (value.mintUsed !== undefined && typeof value.mintUsed !== 'boolean') ||
     !isNullableFiniteNumber(value.level) ||
     !isNullableFiniteNumber(value.sp) ||
     !isNullableFiniteNumber(value.mainSkillLevel)
@@ -151,6 +152,7 @@ function parseIndividual(value: unknown, index: number): Individual {
     type: value.type as string | null,
     specialty: value.specialty as string | null,
     nature: value.nature as string | null,
+    mintUsed: value.mintUsed,
     ingredients,
     mainSkill: value.mainSkill as string | null,
     mainSkillLevel: value.mainSkillLevel as number | null,

@@ -81,7 +81,7 @@ export function RosterRating({ individual, ranked, focused }: Props) {
               {evaluated.mainSkillLevel != null && ` Lv${evaluated.mainSkillLevel}`}
             </p>
             <p>サブスキル: {formatEvaluatedSubskills(evaluated)}</p>
-            <p>性格: {evaluated.nature ?? '未入力'}</p>
+            <p>性格: {evaluated.nature ?? '未入力'}{evaluated.mintUsed && '（ミント使用済み）'}</p>
             {evaluated.notes.map((note) => <p key={note} className="hint">{note}</p>)}
           </>
         )}

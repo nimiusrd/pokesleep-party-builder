@@ -322,6 +322,8 @@ function applyLinkedIndividual(
     action: 'link',
     previewTargetId: undefined,
     linkedId: existing.id,
+    // OCRでは判定しない。紐付け前の明示的な使用記録だけを持ち越す。
+    mintUsed: !previous && form.mintUsed ? true : undefined,
     ...speciesFields(form, baseline, existing),
     nickname: pickLinkedText(form.nickname, baseline.nickname, previous?.nickname, existing.nickname),
     level: form.trustedLevel ? form.level
@@ -365,6 +367,7 @@ function clearLinkedAutofill(form: DetailForm, baseline: DetailForm, previous: I
     ...form,
     linkedId: '',
     previewTargetId: undefined,
+    mintUsed: undefined,
     ...speciesFields(form, baseline),
     nickname: restoreLinkedText(form.nickname, baseline.nickname, previous.nickname),
     level: form.trustedLevel ? form.level : restoreLinkedText(form.level, baseline.level, numberToInput(previous.level)),
@@ -406,6 +409,7 @@ function mergeLinkedDraft(existing: Individual, draft: IndividualDraft, input: D
     type: draft.type ?? (sameSpeciesForm ? existing.type : null),
     specialty: draft.specialty ?? (sameSpeciesForm ? existing.specialty : null),
     nature: draft.nature ?? existing.nature,
+    mintUsed: draft.mintUsed ?? existing.mintUsed,
     ingredients: [ingredient(0), ingredient(1), ingredient(2)],
     mainSkill: draft.mainSkill ?? (sameSpeciesForm ? existing.mainSkill : null),
     mainSkillLevel: draft.mainSkillLevel ?? existing.mainSkillLevel,
@@ -1062,9 +1066,10 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
             </div>
           )}
           <IndividualFields
-            form={detailForm}
+            form={{ ...detailForm, mintUsed: detailForm.mintUsed ?? linked?.mintUsed }}
             traits={traits}
             review={review}
+            onMintChange={(mintUsed) => setDetailForm({ ...detailForm, mintUsed })}
             onChange={(key, value) => {
               if (key === 'level') editEvidence({ level: value, trustedLevel: true })
               else if (key === 'mainSkill') editEvidence({ mainSkill: value, acceptedSkillFor: undefined })

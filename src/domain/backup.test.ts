@@ -24,6 +24,18 @@ function sampleIndividual(overrides: Partial<ReturnType<typeof createIndividual>
 }
 
 describe('backup format', () => {
+  it('keeps the original nature and mint use, defaults missing flags to false and rejects invalid flags', () => {
+    const used = sampleIndividual({ nature: 'ひかえめ', mintUsed: true })
+    const backup = createBackupDocument([used], [])
+    expect(parseBackupText(serializeBackup(backup)).individuals).toEqual([used])
+    const restore = (mintUsed: unknown) => parseBackupText(JSON.stringify({
+      ...backup, individuals: [{ ...used, mintUsed }],
+    }))
+    expect(restore(undefined).individuals).toEqual([{ ...used, mintUsed: false }])
+    expect(() => restore('false')).toThrow(BackupError)
+    expect(() => restore(null)).toThrow(BackupError)
+  })
+
   it('serializes individuals, parties, slot order, version, and exportedAt as UTF-8 JSON', () => {
     const first = sampleIndividual({ id: 'ind-1', nickname: 'いち' })
     const second = sampleIndividual({ id: 'ind-2', nickname: 'に', level: 20 })

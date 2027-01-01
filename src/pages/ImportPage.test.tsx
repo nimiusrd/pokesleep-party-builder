@@ -1116,6 +1116,7 @@ describe('Import page', () => {
   it('preserves unread fields when updating an existing individual', async () => {
     const user = userEvent.setup()
     const existing = await seedIndividual({
+      mintUsed: true,
       species: 'ピカチュウ',
       form: '通常',
       nickname: 'すず',
@@ -1146,6 +1147,7 @@ describe('Import page', () => {
     })
     await user.selectOptions(select, existing.id)
 
+    expect(screen.getByLabelText('まっしろミント使用済み')).toBeChecked()
     const rating = screen.getByRole('region', { name: '保存前の評価' })
     expect(rating).toHaveTextContent('きのみ役')
     expect(screen.getByLabelText('種族')).toHaveValue('ピカチュウ')
@@ -1162,6 +1164,7 @@ describe('Import page', () => {
     const repository = createIndexedDbRepository()
     const saved = await repository.getIndividual(existing.id)
     expect(saved).toMatchObject({
+      mintUsed: true,
       species: 'ピカチュウ',
       form: '通常',
       nickname: 'すず',
@@ -1181,6 +1184,7 @@ describe('Import page', () => {
   it('reloads the next individual after clearing a linked selection', async () => {
     const user = userEvent.setup()
     const first = await seedIndividual({
+      mintUsed: true,
       species: 'ピカチュウ',
       nickname: 'いち',
       level: 20,
@@ -1224,6 +1228,7 @@ describe('Import page', () => {
       expect(within(select).getByRole('option', { name: /いち/ })).toBeInTheDocument()
     })
     await user.selectOptions(select, first.id)
+    expect(screen.getByLabelText('まっしろミント使用済み')).toBeChecked()
     expect(screen.getByLabelText('種族')).toHaveValue('ピカチュウ')
     expect(screen.getByLabelText('フォルム')).toHaveValue('')
     expect(screen.getByLabelText('食材1')).toHaveValue('とくせんリンゴ')
@@ -1231,6 +1236,7 @@ describe('Import page', () => {
     expect(screen.getByText(/画像候補「めざましコーヒー」・要確認/)).toBeInTheDocument()
 
     await user.selectOptions(select, '')
+    expect(screen.getByLabelText('まっしろミント使用済み')).not.toBeChecked()
     expect(screen.getByLabelText('種族')).toHaveValue('ウパー')
     expect(screen.getByLabelText('フォルム')).toHaveValue('パルデア')
     expect(screen.getByLabelText('タイプ')).toHaveValue('どく')
@@ -1239,6 +1245,7 @@ describe('Import page', () => {
     expect(screen.getByLabelText('食材3')).toHaveValue('')
 
     await user.selectOptions(select, second.id)
+    expect(screen.getByLabelText('まっしろミント使用済み')).not.toBeChecked()
     expect(screen.getByLabelText('種族')).toHaveValue('イーブイ')
     expect(screen.getByLabelText('タイプ')).toHaveValue('ノーマル')
     expect(screen.getByLabelText('得意')).toHaveValue('スキル')

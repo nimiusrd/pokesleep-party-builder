@@ -76,6 +76,10 @@ export const NATURE_EFFECTS: Record<string, NatureEffect> = {
   きまぐれ: { up: null, down: null },
 }
 
+export function natureEffect(nature: string | null) {
+  return nature && Object.hasOwn(NATURE_EFFECTS, nature) ? NATURE_EFFECTS[nature] : null
+}
+
 // 各行はきのみ・食材・スキル役の独自配点。確率補正だけを上限判定に使う。
 export const SUBSKILL_POINTS = [
   { name: 'おてつだいボーナス', berry: 1, ingredient: 1, skill: 1 },

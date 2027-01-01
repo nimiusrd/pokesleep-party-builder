@@ -78,7 +78,7 @@ function RecordBody({ individual, onEdit, onDelete }: Props) {
         ))}
       </div>
       <h4><Icon name="heart" />詳細ステータス</h4>
-      <NatureRow nature={nature}>
+      <NatureRow nature={nature} mintUsed={individual.mintUsed}>
         <span>性格 <strong>{nature ?? '—'}</strong></span>
       </NatureRow>
     </div>

@@ -614,6 +614,15 @@
   gap: var(--gap, 12px);
 }
 
+.nature-section .checkbox-label {
+  margin: 0;
+}
+
+.nature-section .checkbox-label input {
+  min-height: 0;
+  accent-color: var(--accent);
+}
+
 .nature-effects {
   display: grid;
   justify-self: start;

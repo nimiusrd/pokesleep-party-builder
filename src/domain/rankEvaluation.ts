@@ -15,7 +15,7 @@ import {
   formatPoints,
   FULL_WEIGHT,
   INGREDIENT_PATTERN_POINTS,
-  NATURE_EFFECTS,
+  natureEffect,
   NATURE_POINTS,
   NATURE_STAT_LABELS,
   RANK_MODE_LABELS,
@@ -144,10 +144,8 @@ function checkInputs(evaluated: RankInput, role: RankRole | null) {
   const missing: string[] = []
   if (!evaluated.currentSpecies && !evaluated.assumedMasterId) missing.push('種族')
   if (evaluated.needsEvolutionChoice) missing.push('進化先')
-  if (!evaluated.nature) {
-    missing.push('性格')
-  } else if (!Object.hasOwn(NATURE_EFFECTS, evaluated.nature)) {
-    missing.push('性格の対応')
+  if (!evaluated.mintUsed && !natureEffect(evaluated.nature)) {
+    missing.push(evaluated.nature ? '性格の対応' : '性格')
   }
   if (!role) missing.push('想定する役割')
 
@@ -178,16 +176,20 @@ function fixedPoints(evaluated: RankInput, role: RankRole) {
   const composition = role === 'ingredient' ? scoreIngredientPattern(evaluated) : null
   let nature = 0
   let chance = 0
-  const effect = NATURE_EFFECTS[evaluated.nature!]
+  const effect = natureEffect(evaluated.nature)
   for (const direction of ['up', 'down'] as const) {
-    const stat = effect[direction]
+    const stat = effect?.[direction]
     if (!stat) continue
     const sign = direction === 'up' ? 1 : -1
-    const points = sign * (NATURE_POINTS[role][stat] ?? 0) * FULL_WEIGHT
+    const original = sign * (NATURE_POINTS[role][stat] ?? 0) * FULL_WEIGHT
+    const points = evaluated.mintUsed ? 0 : original
     nature += points
     if (stat === role) chance += points
-    reasons.push(`性格「${evaluated.nature}」${NATURE_STAT_LABELS[stat]}${sign > 0 ? '↑' : '↓'}（${formatPoints(points)}）`)
+    const change = evaluated.mintUsed ? ' → 0点' : ''
+    reasons.push(`性格「${evaluated.nature}」${NATURE_STAT_LABELS[stat]}${sign > 0 ? '↑' : '↓'}（${formatPoints(original)}${change}）`)
   }
+  if (!effect) reasons.push('元の性格は未確認')
+  else if (!effect.up && !effect.down) reasons.push(`性格「${evaluated.nature}」は補正なし`)
   return { composition, nature, chance, reasons }
 }
 
@@ -281,6 +283,7 @@ export function rankEvaluated(
     formatAssumedState(evaluated),
     `得意: ${evaluated.specialty ?? '未確認'} / ${role ? roleLabel : '役割を選んでください'}`,
   ]
+  if (evaluated.mintUsed) premises.push('まっしろミント使用済みのため性格補正なし')
   if (mainSkill.display) {
     const classified = mainSkill.classified && mainSkill.classified !== mainSkill.display
       ? `（分類: ${mainSkill.classified}）` : ''

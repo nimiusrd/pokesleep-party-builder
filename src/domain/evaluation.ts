@@ -56,6 +56,7 @@ export type EvaluatedIndividual = {
   assumedMasterId: string | null
   keptAboveTarget: boolean
   nature: string | null
+  mintUsed: boolean
   type: string | null
   specialty: string | null
   mainSkill: string | null
@@ -429,6 +430,7 @@ function projectIndividual<Mode extends EvaluatedIndividual['mode']>(
     assumedMasterId: assumedPokemon?.id ?? null,
     keptAboveTarget,
     nature: individual.nature,
+    mintUsed: individual.mintUsed === true,
     type,
     specialty,
     mainSkill,
@@ -464,6 +466,7 @@ export function evaluatedAsIndividual(
     type: evaluated.type,
     specialty: evaluated.specialty,
     nature: evaluated.nature,
+    mintUsed: evaluated.mintUsed,
     mainSkill: evaluated.mainSkill,
     mainSkillLevel: evaluated.mainSkillLevel,
     sp: evaluated.sp,
