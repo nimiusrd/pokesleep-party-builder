@@ -36,15 +36,15 @@ describe('手持ちの育成アイテム候補', () => {
   it('確定時期やアイテムで絞り込み、不足項目を順位外に表示する', async () => {
     const repository = createIndexedDbRepository()
     await repository.createIndividual({
-      ...draft('カヌチャン', 14, [berry, speed, 'スキルレベルアップS', 'おてつだいボーナス', exp]),
+      ...draft('ヒコザル', 14, [berry, 'スキル確率アップS', 'スキルレベルアップS', 'おてつだいボーナス', exp]),
       nickname: 'はな', sp: 123,
     })
     await repository.createIndividual(draft('ワニノコ', 14, [berry, 'おてつだいボーナス', sleep, exp, energy], 'ひかえめ'))
     await repository.createIndividual({ ...tink, species: 'イーブイ' })
     const { user, panel, list } = await openPanel(repository)
     expect(panel.getByRole('status')).toHaveTextContent('候補 2匹 / 手持ち 3匹')
-    expect(list).toHaveTextContent('はな（カヌチャン）現在Lv.14SP 123')
-    expect(list).toHaveTextContent('A 7点 → SS 9点')
+    expect(list).toHaveTextContent('はな（ヒコザル）現在Lv.14SP 123')
+    expect(list).toHaveTextContent('A 7点 → SS 10点')
     expect(list).toHaveTextContent('Lv.25〜49（あと11Lv）')
     expect(list).toHaveTextContent('Lv.25〜49で確定。Lv.50から抽選')
     expect(list).not.toHaveTextContent('イーブイ')

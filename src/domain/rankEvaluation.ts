@@ -180,13 +180,12 @@ function fixedPoints(evaluated: RankInput, role: RankRole) {
   for (const direction of ['up', 'down'] as const) {
     const stat = effect?.[direction]
     if (!stat) continue
-    const sign = direction === 'up' ? 1 : -1
-    const original = sign * (NATURE_POINTS[role][stat] ?? 0) * FULL_WEIGHT
+    const original = (NATURE_POINTS[role][stat]?.[direction] ?? 0) * FULL_WEIGHT
     const points = evaluated.mintUsed ? 0 : original
     nature += points
     if (stat === role) chance += points
     const change = evaluated.mintUsed ? ' → 0点' : ''
-    reasons.push(`性格「${evaluated.nature}」${NATURE_STAT_LABELS[stat]}${sign > 0 ? '↑' : '↓'}（${formatPoints(original)}${change}）`)
+    reasons.push(`性格「${evaluated.nature}」${NATURE_STAT_LABELS[stat]}${direction === 'up' ? '↑' : '↓'}（${formatPoints(original)}${change}）`)
   }
   if (!effect) reasons.push('元の性格は未確認')
   else if (!effect.up && !effect.down) reasons.push(`性格「${evaluated.nature}」は補正なし`)

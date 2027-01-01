@@ -46,16 +46,16 @@ export const itemTimingSamples: ItemTimingSample[] = [
     id: 'item-02', specialty: 'きのみ', pattern: 'AAA', start: 14, nature: 'わんぱく',
     names: ['おてつだいボーナス', '最大所持数アップS', '睡眠EXPボーナス', 'スキルレベルアップS', 'きのみの数S'],
     windows: [
-      { from: 14, through: 24, base: [25, 'C', 60, 'A'], mint: [25, 'C', 60, 'A'], options: [] },
-      { from: 25, through: 49, base: [25, 'C', 60, 'A'], mint: [25, 'C', 60, 'A'], options: [
-        { slot: 25, to: '最大所持数アップM', seed: [25, 'C', 60, 'A'], both: [25, 'C', 60, 'A'] },
+      { from: 14, through: 24, base: [45, 'B', 80, 'S'], mint: [45, 'B', 80, 'S'], options: [] },
+      { from: 25, through: 49, base: [45, 'B', 80, 'S'], mint: [45, 'B', 80, 'S'], options: [
+        { slot: 25, to: '最大所持数アップM', seed: [45, 'B', 80, 'S'], both: [45, 'B', 80, 'S'] },
       ] },
-      { from: 50, through: 69, base: [25, 'C', 60, 'A'], mint: [25, 'C', 60, 'A'], options: [
-        { slot: 25, to: '最大所持数アップM', seed: [25, 'C', 60, 'A'], both: [25, 'C', 60, 'A'] },
+      { from: 50, through: 69, base: [45, 'B', 80, 'S'], mint: [45, 'B', 80, 'S'], options: [
+        { slot: 25, to: '最大所持数アップM', seed: [45, 'B', 80, 'S'], both: [45, 'B', 80, 'S'] },
       ] },
-      { from: 70, through: 70, base: [25, 'C', 60, 'A'], mint: [25, 'C', 60, 'A'], options: [
-        { slot: 25, to: '最大所持数アップM', seed: [25, 'C', 60, 'A'], both: [25, 'C', 60, 'A'] },
-        { slot: 70, to: 'スキルレベルアップM', seed: [25, 'C', 60, 'A'], both: [25, 'C', 60, 'A'] },
+      { from: 70, through: 70, base: [45, 'B', 80, 'S'], mint: [45, 'B', 80, 'S'], options: [
+        { slot: 25, to: '最大所持数アップM', seed: [45, 'B', 80, 'S'], both: [45, 'B', 80, 'S'] },
+        { slot: 70, to: 'スキルレベルアップM', seed: [45, 'B', 80, 'S'], both: [45, 'B', 80, 'S'] },
       ] },
     ],
   },
@@ -79,13 +79,13 @@ export const itemTimingSamples: ItemTimingSample[] = [
     id: 'item-04', specialty: 'きのみ', pattern: 'AAA', start: 14, nature: 'ひかえめ',
     names: ['きのみの数S', 'おてつだいボーナス', '最大所持数アップS', 'ゆめのかけらボーナス', '睡眠EXPボーナス'],
     windows: [
-      { from: 14, through: 24, base: [40, 'B', 40, 'B'], mint: [60, 'A', 60, 'A'], options: [] },
-      { from: 25, through: 49, base: [40, 'B', 40, 'B'], mint: [60, 'A', 60, 'A'], options: [] },
-      { from: 50, through: 69, base: [40, 'B', 40, 'B'], mint: [60, 'A', 60, 'A'], options: [
-        { slot: 50, to: '最大所持数アップM', seed: [40, 'B', 40, 'B'], both: [60, 'A', 60, 'A'] },
+      { from: 14, through: 24, base: [60, 'A', 60, 'A'], mint: [80, 'S', 80, 'S'], options: [] },
+      { from: 25, through: 49, base: [60, 'A', 60, 'A'], mint: [80, 'S', 80, 'S'], options: [] },
+      { from: 50, through: 69, base: [60, 'A', 60, 'A'], mint: [80, 'S', 80, 'S'], options: [
+        { slot: 50, to: '最大所持数アップM', seed: [60, 'A', 60, 'A'], both: [80, 'S', 80, 'S'] },
       ] },
-      { from: 70, through: 70, base: [40, 'B', 40, 'B'], mint: [60, 'A', 60, 'A'], options: [
-        { slot: 50, to: '最大所持数アップM', seed: [40, 'B', 40, 'B'], both: [60, 'A', 60, 'A'] },
+      { from: 70, through: 70, base: [60, 'A', 60, 'A'], mint: [80, 'S', 80, 'S'], options: [
+        { slot: 50, to: '最大所持数アップM', seed: [60, 'A', 60, 'A'], both: [80, 'S', 80, 'S'] },
       ] },
     ],
   },
@@ -209,14 +209,14 @@ export const itemTimingSamples: ItemTimingSample[] = [
     id: 'item-13', specialty: 'きのみ', pattern: 'AAA', start: 16, nature: 'わんぱく',
     names: ['きのみの数S', 'おてつだいボーナス', '最大所持数アップS', 'おてつだいスピードS', 'スキルレベルアップS'],
     windows: [
-      { from: 16, through: 24, base: [68, 'A', 70, 'A'], mint: [68, 'A', 70, 'A'], options: [] },
-      { from: 25, through: 49, base: [68, 'A', 70, 'A'], mint: [68, 'A', 70, 'A'], options: [] },
-      { from: 50, through: 69, base: [68, 'A', 70, 'A'], mint: [68, 'A', 70, 'A'], options: [
-        { slot: 50, to: '最大所持数アップM', seed: [68, 'A', 70, 'A'], both: [68, 'A', 70, 'A'] },
+      { from: 16, through: 24, base: [88, 'S', 90, 'SS'], mint: [88, 'S', 90, 'SS'], options: [] },
+      { from: 25, through: 49, base: [88, 'S', 90, 'SS'], mint: [88, 'S', 90, 'SS'], options: [] },
+      { from: 50, through: 69, base: [88, 'S', 90, 'SS'], mint: [88, 'S', 90, 'SS'], options: [
+        { slot: 50, to: '最大所持数アップM', seed: [88, 'S', 90, 'SS'], both: [88, 'S', 90, 'SS'] },
       ] },
-      { from: 70, through: 70, base: [70, 'A', 70, 'A'], mint: [70, 'A', 70, 'A'], options: [
-        { slot: 50, to: '最大所持数アップM', seed: [70, 'A', 70, 'A'], both: [70, 'A', 70, 'A'] },
-        { slot: 70, to: 'おてつだいスピードM', seed: [90, 'SS', 90, 'SS'], both: [90, 'SS', 90, 'SS'] },
+      { from: 70, through: 70, base: [90, 'SS', 90, 'SS'], mint: [90, 'SS', 90, 'SS'], options: [
+        { slot: 50, to: '最大所持数アップM', seed: [90, 'SS', 90, 'SS'], both: [90, 'SS', 90, 'SS'] },
+        { slot: 70, to: 'おてつだいスピードM', seed: [110, 'SSS', 110, 'SSS'], both: [110, 'SSS', 110, 'SSS'] },
       ] },
     ],
   },
@@ -302,16 +302,16 @@ export const itemTimingSamples: ItemTimingSample[] = [
     id: 'item-19', specialty: 'スキル', pattern: 'AAA', start: 15, nature: 'さみしがり',
     names: ['おてつだいボーナス', 'おてつだいスピードS', '睡眠EXPボーナス', 'スキルレベルアップS', '最大所持数アップM'],
     windows: [
-      { from: 15, through: 24, base: [30, 'C', 30, 'C'], mint: [20, 'C', 20, 'C'], options: [] },
-      { from: 25, through: 49, base: [30, 'C', 30, 'C'], mint: [20, 'C', 20, 'C'], options: [
-        { slot: 25, to: 'おてつだいスピードM', seed: [40, 'B', 40, 'B'], both: [30, 'C', 30, 'C'] },
+      { from: 15, through: 24, base: [50, 'B', 50, 'B'], mint: [40, 'B', 40, 'B'], options: [] },
+      { from: 25, through: 49, base: [50, 'B', 50, 'B'], mint: [40, 'B', 40, 'B'], options: [
+        { slot: 25, to: 'おてつだいスピードM', seed: [60, 'B', 60, 'B'], both: [50, 'B', 50, 'B'] },
       ] },
-      { from: 50, through: 69, base: [30, 'C', 30, 'C'], mint: [20, 'C', 20, 'C'], options: [
-        { slot: 25, to: 'おてつだいスピードM', seed: [40, 'B', 40, 'B'], both: [30, 'C', 30, 'C'] },
+      { from: 50, through: 69, base: [50, 'B', 50, 'B'], mint: [40, 'B', 40, 'B'], options: [
+        { slot: 25, to: 'おてつだいスピードM', seed: [60, 'B', 60, 'B'], both: [50, 'B', 50, 'B'] },
       ] },
-      { from: 70, through: 70, base: [30, 'C', 30, 'C'], mint: [20, 'C', 20, 'C'], options: [
-        { slot: 25, to: 'おてつだいスピードM', seed: [40, 'B', 40, 'B'], both: [30, 'C', 30, 'C'] },
-        { slot: 70, to: 'スキルレベルアップM', seed: [30, 'C', 30, 'C'], both: [20, 'C', 20, 'C'] },
+      { from: 70, through: 70, base: [50, 'B', 50, 'B'], mint: [40, 'B', 40, 'B'], options: [
+        { slot: 25, to: 'おてつだいスピードM', seed: [60, 'B', 60, 'B'], both: [50, 'B', 50, 'B'] },
+        { slot: 70, to: 'スキルレベルアップM', seed: [50, 'B', 50, 'B'], both: [40, 'B', 40, 'B'] },
       ] },
     ],
   },
@@ -319,11 +319,11 @@ export const itemTimingSamples: ItemTimingSample[] = [
     id: 'item-20', specialty: 'スキル', pattern: 'AAA', start: 15, nature: 'しんちょう',
     names: ['おてつだいボーナス', '睡眠EXPボーナス', 'リサーチEXPボーナス', 'スキル確率アップS', '最大所持数アップS'],
     windows: [
-      { from: 15, through: 24, base: [56, 'B', 60, 'A'], mint: [26, 'C', 30, 'C'], options: [] },
-      { from: 25, through: 49, base: [56, 'B', 60, 'A'], mint: [26, 'C', 30, 'C'], options: [] },
-      { from: 50, through: 69, base: [56, 'B', 60, 'A'], mint: [26, 'C', 30, 'C'], options: [] },
-      { from: 70, through: 70, base: [60, 'A', 60, 'A'], mint: [30, 'C', 30, 'C'], options: [
-        { slot: 70, to: 'スキル確率アップM', seed: [90, 'S', 90, 'S'], both: [60, 'A', 60, 'A'] },
+      { from: 15, through: 24, base: [76, 'S', 80, 'S'], mint: [46, 'B', 50, 'B'], options: [] },
+      { from: 25, through: 49, base: [76, 'S', 80, 'S'], mint: [46, 'B', 50, 'B'], options: [] },
+      { from: 50, through: 69, base: [76, 'S', 80, 'S'], mint: [46, 'B', 50, 'B'], options: [] },
+      { from: 70, through: 70, base: [80, 'S', 80, 'S'], mint: [50, 'B', 50, 'B'], options: [
+        { slot: 70, to: 'スキル確率アップM', seed: [110, 'SS', 110, 'SS'], both: [80, 'S', 80, 'S'] },
       ] },
     ],
   },
@@ -348,15 +348,15 @@ export const itemTimingSamples: ItemTimingSample[] = [
     id: 'item-22', specialty: 'スキル', pattern: 'AAA', start: 15, nature: 'わんぱく',
     names: ['きのみの数S', '最大所持数アップM', 'おてつだいスピードM', 'おてつだいスピードS', 'おてつだいボーナス'],
     windows: [
-      { from: 15, through: 24, base: [51, 'B', 60, 'B'], mint: [51, 'B', 60, 'B'], options: [] },
-      { from: 25, through: 49, base: [51, 'B', 60, 'B'], mint: [51, 'B', 60, 'B'], options: [
-        { slot: 25, to: '最大所持数アップL', seed: [51, 'B', 60, 'B'], both: [51, 'B', 60, 'B'] },
+      { from: 15, through: 24, base: [57, 'B', 80, 'B'], mint: [57, 'B', 80, 'B'], options: [] },
+      { from: 25, through: 49, base: [57, 'B', 80, 'B'], mint: [57, 'B', 80, 'B'], options: [
+        { slot: 25, to: '最大所持数アップL', seed: [57, 'B', 80, 'B'], both: [57, 'B', 80, 'B'] },
       ] },
-      { from: 50, through: 69, base: [51, 'B', 60, 'B'], mint: [51, 'B', 60, 'B'], options: [
-        { slot: 25, to: '最大所持数アップL', seed: [51, 'B', 60, 'B'], both: [51, 'B', 60, 'B'] },
+      { from: 50, through: 69, base: [57, 'B', 80, 'B'], mint: [57, 'B', 80, 'B'], options: [
+        { slot: 25, to: '最大所持数アップL', seed: [57, 'B', 80, 'B'], both: [57, 'B', 80, 'B'] },
       ] },
-      { from: 70, through: 70, base: [53, 'B', 60, 'B'], mint: [53, 'B', 60, 'B'], options: [
-        { slot: 25, to: '最大所持数アップL', seed: [53, 'B', 60, 'B'], both: [53, 'B', 60, 'B'] },
+      { from: 70, through: 70, base: [59, 'B', 80, 'B'], mint: [59, 'B', 80, 'B'], options: [
+        { slot: 25, to: '最大所持数アップL', seed: [59, 'B', 80, 'B'], both: [59, 'B', 80, 'B'] },
       ] },
     ],
   },
@@ -391,15 +391,15 @@ export const itemTimingSamples: ItemTimingSample[] = [
     id: 'item-25', specialty: '食材', pattern: 'ABB', start: 13, nature: 'やんちゃ',
     names: ['おてつだいボーナス', 'スキルレベルアップS', '食材確率アップS', '食材確率アップM', 'スキル確率アップS'],
     windows: [
-      { from: 13, through: 24, base: [107, 'SS', 115, 'SS'], mint: [97, 'S', 105, 'SS'], options: [] },
-      { from: 25, through: 49, base: [107, 'SS', 115, 'SS'], mint: [97, 'S', 105, 'SS'], options: [
-        { slot: 25, to: 'スキルレベルアップM', seed: [107, 'SS', 115, 'SS'], both: [97, 'S', 105, 'SS'] },
+      { from: 13, through: 24, base: [127, 'SS', 135, 'SSS'], mint: [117, 'SS', 125, 'SS'], options: [] },
+      { from: 25, through: 49, base: [127, 'SS', 135, 'SSS'], mint: [117, 'SS', 125, 'SS'], options: [
+        { slot: 25, to: 'スキルレベルアップM', seed: [127, 'SS', 135, 'SSS'], both: [117, 'SS', 125, 'SS'] },
       ] },
-      { from: 50, through: 69, base: [107, 'SS', 115, 'SS'], mint: [97, 'S', 105, 'SS'], options: [
-        { slot: 25, to: 'スキルレベルアップM', seed: [107, 'SS', 115, 'SS'], both: [97, 'S', 105, 'SS'] },
+      { from: 50, through: 69, base: [127, 'SS', 135, 'SSS'], mint: [117, 'SS', 125, 'SS'], options: [
+        { slot: 25, to: 'スキルレベルアップM', seed: [127, 'SS', 135, 'SSS'], both: [117, 'SS', 125, 'SS'] },
       ] },
-      { from: 70, through: 70, base: [115, 'SS', 115, 'SS'], mint: [105, 'SS', 105, 'SS'], options: [
-        { slot: 25, to: 'スキルレベルアップM', seed: [115, 'SS', 115, 'SS'], both: [105, 'SS', 105, 'SS'] },
+      { from: 70, through: 70, base: [135, 'SSS', 135, 'SSS'], mint: [125, 'SS', 125, 'SS'], options: [
+        { slot: 25, to: 'スキルレベルアップM', seed: [135, 'SSS', 135, 'SSS'], both: [125, 'SS', 125, 'SS'] },
       ] },
     ],
   },
@@ -427,21 +427,21 @@ export const itemTimingSamples: ItemTimingSample[] = [
     id: 'item-27', specialty: '食材', pattern: 'ABB', start: 14, nature: 'おっとり',
     names: ['おてつだいスピードS', '食材確率アップS', '最大所持数アップS', '最大所持数アップM', 'スキルレベルアップS'],
     windows: [
-      { from: 14, through: 24, base: [85, 'S', 85, 'S'], mint: [65, 'A', 65, 'A'], options: [
-        { slot: 10, to: 'おてつだいスピードM', seed: [95, 'S', 95, 'S'], both: [75, 'A', 75, 'A'] },
+      { from: 14, through: 24, base: [90, 'S', 90, 'S'], mint: [65, 'A', 65, 'A'], options: [
+        { slot: 10, to: 'おてつだいスピードM', seed: [100, 'SS', 100, 'SS'], both: [75, 'A', 75, 'A'] },
       ] },
-      { from: 25, through: 49, base: [85, 'S', 85, 'S'], mint: [65, 'A', 65, 'A'], options: [
-        { slot: 10, to: 'おてつだいスピードM', seed: [95, 'S', 95, 'S'], both: [75, 'A', 75, 'A'] },
-        { slot: 25, to: '食材確率アップM', seed: [105, 'SS', 105, 'SS'], both: [85, 'S', 85, 'S'] },
+      { from: 25, through: 49, base: [90, 'S', 90, 'S'], mint: [65, 'A', 65, 'A'], options: [
+        { slot: 10, to: 'おてつだいスピードM', seed: [100, 'SS', 100, 'SS'], both: [75, 'A', 75, 'A'] },
+        { slot: 25, to: '食材確率アップM', seed: [110, 'SS', 110, 'SS'], both: [85, 'S', 85, 'S'] },
       ] },
-      { from: 50, through: 69, base: [85, 'S', 85, 'S'], mint: [65, 'A', 65, 'A'], options: [
-        { slot: 10, to: 'おてつだいスピードM', seed: [95, 'S', 95, 'S'], both: [75, 'A', 75, 'A'] },
-        { slot: 25, to: '食材確率アップM', seed: [105, 'SS', 105, 'SS'], both: [85, 'S', 85, 'S'] },
+      { from: 50, through: 69, base: [90, 'S', 90, 'S'], mint: [65, 'A', 65, 'A'], options: [
+        { slot: 10, to: 'おてつだいスピードM', seed: [100, 'SS', 100, 'SS'], both: [75, 'A', 75, 'A'] },
+        { slot: 25, to: '食材確率アップM', seed: [110, 'SS', 110, 'SS'], both: [85, 'S', 85, 'S'] },
       ] },
-      { from: 70, through: 70, base: [85, 'S', 85, 'S'], mint: [65, 'A', 65, 'A'], options: [
-        { slot: 10, to: 'おてつだいスピードM', seed: [95, 'S', 95, 'S'], both: [75, 'A', 75, 'A'] },
-        { slot: 25, to: '食材確率アップM', seed: [105, 'SS', 105, 'SS'], both: [85, 'S', 85, 'S'] },
-        { slot: 70, to: '最大所持数アップL', seed: [85, 'S', 85, 'S'], both: [65, 'A', 65, 'A'] },
+      { from: 70, through: 70, base: [90, 'S', 90, 'S'], mint: [65, 'A', 65, 'A'], options: [
+        { slot: 10, to: 'おてつだいスピードM', seed: [100, 'SS', 100, 'SS'], both: [75, 'A', 75, 'A'] },
+        { slot: 25, to: '食材確率アップM', seed: [110, 'SS', 110, 'SS'], both: [85, 'S', 85, 'S'] },
+        { slot: 70, to: '最大所持数アップL', seed: [90, 'S', 90, 'S'], both: [65, 'A', 65, 'A'] },
       ] },
     ],
   },
@@ -449,26 +449,26 @@ export const itemTimingSamples: ItemTimingSample[] = [
     id: 'item-28', specialty: '食材', pattern: 'AAA', start: 15, nature: 'のうてんき',
     names: ['睡眠EXPボーナス', '食材確率アップS', '食材確率アップM', 'おてつだいボーナス', '最大所持数アップM'],
     windows: [
-      { from: 15, through: 24, base: [108, 'SS', 110, 'SS'], mint: [108, 'SS', 110, 'SS'], options: [] },
-      { from: 25, through: 49, base: [108, 'SS', 110, 'SS'], mint: [108, 'SS', 110, 'SS'], options: [] },
-      { from: 50, through: 69, base: [108, 'SS', 110, 'SS'], mint: [108, 'SS', 110, 'SS'], options: [] },
-      { from: 70, through: 70, base: [110, 'SS', 110, 'SS'], mint: [110, 'SS', 110, 'SS'], options: [] },
+      { from: 15, through: 24, base: [124, 'SS', 130, 'SSS'], mint: [124, 'SS', 130, 'SSS'], options: [] },
+      { from: 25, through: 49, base: [124, 'SS', 130, 'SSS'], mint: [124, 'SS', 130, 'SSS'], options: [] },
+      { from: 50, through: 69, base: [124, 'SS', 130, 'SSS'], mint: [124, 'SS', 130, 'SSS'], options: [] },
+      { from: 70, through: 70, base: [130, 'SSS', 130, 'SSS'], mint: [130, 'SSS', 130, 'SSS'], options: [] },
     ],
   },
   {
     id: 'item-29', specialty: '食材', pattern: 'ABB', start: 15, nature: 'うっかりや',
     names: ['睡眠EXPボーナス', '最大所持数アップS', 'リサーチEXPボーナス', 'スキル確率アップS', '食材確率アップS'],
     windows: [
-      { from: 15, through: 24, base: [61, 'A', 75, 'A'], mint: [41, 'B', 55, 'B'], options: [] },
-      { from: 25, through: 49, base: [61, 'A', 75, 'A'], mint: [41, 'B', 55, 'B'], options: [
-        { slot: 25, to: '最大所持数アップM', seed: [61, 'A', 75, 'A'], both: [41, 'B', 55, 'B'] },
+      { from: 15, through: 24, base: [66, 'A', 80, 'S'], mint: [41, 'B', 55, 'B'], options: [] },
+      { from: 25, through: 49, base: [66, 'A', 80, 'S'], mint: [41, 'B', 55, 'B'], options: [
+        { slot: 25, to: '最大所持数アップM', seed: [66, 'A', 80, 'S'], both: [41, 'B', 55, 'B'] },
       ] },
-      { from: 50, through: 69, base: [61, 'A', 75, 'A'], mint: [41, 'B', 55, 'B'], options: [
-        { slot: 25, to: '最大所持数アップM', seed: [61, 'A', 75, 'A'], both: [41, 'B', 55, 'B'] },
+      { from: 50, through: 69, base: [66, 'A', 80, 'S'], mint: [41, 'B', 55, 'B'], options: [
+        { slot: 25, to: '最大所持数アップM', seed: [66, 'A', 80, 'S'], both: [41, 'B', 55, 'B'] },
       ] },
-      { from: 70, through: 70, base: [61, 'A', 75, 'A'], mint: [41, 'B', 55, 'B'], options: [
-        { slot: 25, to: '最大所持数アップM', seed: [61, 'A', 75, 'A'], both: [41, 'B', 55, 'B'] },
-        { slot: 70, to: 'スキル確率アップM', seed: [61, 'A', 75, 'A'], both: [41, 'B', 55, 'B'] },
+      { from: 70, through: 70, base: [66, 'A', 80, 'S'], mint: [41, 'B', 55, 'B'], options: [
+        { slot: 25, to: '最大所持数アップM', seed: [66, 'A', 80, 'S'], both: [41, 'B', 55, 'B'] },
+        { slot: 70, to: 'スキル確率アップM', seed: [66, 'A', 80, 'S'], both: [41, 'B', 55, 'B'] },
       ] },
     ],
   },
@@ -520,12 +520,12 @@ export const itemTimingSamples: ItemTimingSample[] = [
     id: 'item-33', specialty: '食材', pattern: 'AAA', start: 51, nature: 'ひかえめ',
     names: ['おてつだいボーナス', '食材確率アップS', '睡眠EXPボーナス', 'おてつだいスピードS', 'スキル確率アップS'],
     windows: [
-      { from: 51, through: 69, base: [88, 'S', 90, 'S'], mint: [78, 'A', 80, 'S'], options: [
-        { slot: 25, to: '食材確率アップM', seed: [108, 'SS', 110, 'SS'], both: [98, 'S', 100, 'SS'] },
+      { from: 51, through: 69, base: [113, 'SS', 115, 'SS'], mint: [98, 'S', 100, 'SS'], options: [
+        { slot: 25, to: '食材確率アップM', seed: [133, 'SSS', 135, 'SSS'], both: [118, 'SS', 120, 'SS'] },
       ] },
-      { from: 70, through: 70, base: [90, 'S', 90, 'S'], mint: [80, 'S', 80, 'S'], options: [
-        { slot: 25, to: '食材確率アップM', seed: [110, 'SS', 110, 'SS'], both: [100, 'SS', 100, 'SS'] },
-        { slot: 70, to: 'おてつだいスピードM', seed: [100, 'SS', 100, 'SS'], both: [90, 'S', 90, 'S'] },
+      { from: 70, through: 70, base: [115, 'SS', 115, 'SS'], mint: [100, 'SS', 100, 'SS'], options: [
+        { slot: 25, to: '食材確率アップM', seed: [135, 'SSS', 135, 'SSS'], both: [120, 'SS', 120, 'SS'] },
+        { slot: 70, to: 'おてつだいスピードM', seed: [125, 'SS', 125, 'SS'], both: [110, 'SS', 110, 'SS'] },
       ] },
     ],
   },
@@ -543,22 +543,22 @@ export const itemTimingSamples: ItemTimingSample[] = [
     id: 'item-35', specialty: '食材', pattern: 'AAA', start: 54, nature: 'さみしがり',
     names: ['睡眠EXPボーナス', 'ゆめのかけらボーナス', 'おてつだいスピードM', 'おてつだいスピードS', 'おてつだいボーナス'],
     windows: [
-      { from: 54, through: 69, base: [81, 'A', 90, 'A'], mint: [71, 'A', 80, 'A'], options: [] },
-      { from: 70, through: 70, base: [83, 'A', 90, 'A'], mint: [73, 'A', 80, 'A'], options: [] },
+      { from: 54, through: 69, base: [87, 'A', 110, 'A'], mint: [77, 'A', 100, 'A'], options: [] },
+      { from: 70, through: 70, base: [89, 'A', 110, 'A'], mint: [79, 'A', 100, 'A'], options: [] },
     ],
   },
   {
     id: 'item-36', specialty: '食材', pattern: 'AAA', start: 55, nature: 'おっとり',
     names: ['リサーチEXPボーナス', '最大所持数アップS', '食材確率アップS', 'おてつだいスピードS', 'スキル確率アップS'],
     windows: [
-      { from: 55, through: 69, base: [88, 'S', 90, 'S'], mint: [68, 'A', 70, 'A'], options: [
-        { slot: 25, to: '最大所持数アップM', seed: [88, 'S', 90, 'S'], both: [68, 'A', 70, 'A'] },
-        { slot: 50, to: '食材確率アップM', seed: [108, 'SS', 110, 'SS'], both: [88, 'S', 90, 'S'] },
+      { from: 55, through: 69, base: [93, 'S', 95, 'S'], mint: [68, 'A', 70, 'A'], options: [
+        { slot: 25, to: '最大所持数アップM', seed: [93, 'S', 95, 'S'], both: [68, 'A', 70, 'A'] },
+        { slot: 50, to: '食材確率アップM', seed: [113, 'SS', 115, 'SS'], both: [88, 'S', 90, 'S'] },
       ] },
-      { from: 70, through: 70, base: [90, 'S', 90, 'S'], mint: [70, 'A', 70, 'A'], options: [
-        { slot: 25, to: '最大所持数アップM', seed: [90, 'S', 90, 'S'], both: [70, 'A', 70, 'A'] },
-        { slot: 50, to: '食材確率アップM', seed: [110, 'SS', 110, 'SS'], both: [90, 'S', 90, 'S'] },
-        { slot: 70, to: 'おてつだいスピードM', seed: [100, 'SS', 100, 'SS'], both: [80, 'S', 80, 'S'] },
+      { from: 70, through: 70, base: [95, 'S', 95, 'S'], mint: [70, 'A', 70, 'A'], options: [
+        { slot: 25, to: '最大所持数アップM', seed: [95, 'S', 95, 'S'], both: [70, 'A', 70, 'A'] },
+        { slot: 50, to: '食材確率アップM', seed: [115, 'SS', 115, 'SS'], both: [90, 'S', 90, 'S'] },
+        { slot: 70, to: 'おてつだいスピードM', seed: [105, 'SS', 105, 'SS'], both: [80, 'S', 80, 'S'] },
       ] },
     ],
   },
@@ -566,9 +566,9 @@ export const itemTimingSamples: ItemTimingSample[] = [
     id: 'item-37', specialty: '食材', pattern: 'AAA', start: 60, nature: 'やんちゃ',
     names: ['おてつだいボーナス', '食材確率アップM', '睡眠EXPボーナス', 'おてつだいスピードS', 'スキル確率アップS'],
     windows: [
-      { from: 60, through: 69, base: [108, 'SS', 110, 'SS'], mint: [98, 'S', 100, 'SS'], options: [] },
-      { from: 70, through: 70, base: [110, 'SS', 110, 'SS'], mint: [100, 'SS', 100, 'SS'], options: [
-        { slot: 70, to: 'おてつだいスピードM', seed: [120, 'SS', 120, 'SS'], both: [110, 'SS', 110, 'SS'] },
+      { from: 60, through: 69, base: [128, 'SS', 130, 'SSS'], mint: [118, 'SS', 120, 'SS'], options: [] },
+      { from: 70, through: 70, base: [130, 'SSS', 130, 'SSS'], mint: [120, 'SS', 120, 'SS'], options: [
+        { slot: 70, to: 'おてつだいスピードM', seed: [140, 'SSS', 140, 'SSS'], both: [130, 'SSS', 130, 'SSS'] },
       ] },
     ],
   },
@@ -576,25 +576,25 @@ export const itemTimingSamples: ItemTimingSample[] = [
     id: 'item-38', specialty: '食材', pattern: 'AAA', start: 62, nature: 'おっとり',
     names: ['睡眠EXPボーナス', 'おてつだいスピードS', 'おてつだいスピードM', '食材確率アップM', '最大所持数アップM'],
     windows: [
-      { from: 62, through: 69, base: [122, 'SS', 130, 'SSS'], mint: [102, 'SS', 110, 'SS'], options: [] },
-      { from: 70, through: 70, base: [130, 'SSS', 130, 'SSS'], mint: [110, 'SS', 110, 'SS'], options: [] },
+      { from: 62, through: 69, base: [127, 'SS', 135, 'SSS'], mint: [102, 'SS', 110, 'SS'], options: [] },
+      { from: 70, through: 70, base: [135, 'SSS', 135, 'SSS'], mint: [110, 'SS', 110, 'SS'], options: [] },
     ],
   },
   {
     id: 'item-39', specialty: '食材', pattern: 'ABC', start: 63, nature: 'おっとり',
     names: ['食材確率アップM', 'おてつだいボーナス', 'スキル確率アップM', '睡眠EXPボーナス', 'リサーチEXPボーナス'],
     windows: [
-      { from: 63, through: 69, base: [70, 'A', 70, 'A'], mint: [50, 'B', 50, 'B'], options: [] },
-      { from: 70, through: 70, base: [70, 'A', 70, 'A'], mint: [50, 'B', 50, 'B'], options: [] },
+      { from: 63, through: 69, base: [75, 'A', 75, 'A'], mint: [50, 'B', 50, 'B'], options: [] },
+      { from: 70, through: 70, base: [75, 'A', 75, 'A'], mint: [50, 'B', 50, 'B'], options: [] },
     ],
   },
   {
     id: 'item-40', specialty: '食材', pattern: 'ABB', start: 64, nature: 'おっとり',
     names: ['おてつだいボーナス', '睡眠EXPボーナス', '食材確率アップM', '最大所持数アップS', 'スキル確率アップS'],
     windows: [
-      { from: 64, through: 69, base: [105, 'SS', 105, 'SS'], mint: [85, 'S', 85, 'S'], options: [] },
-      { from: 70, through: 70, base: [105, 'SS', 105, 'SS'], mint: [85, 'S', 85, 'S'], options: [
-        { slot: 70, to: '最大所持数アップM', seed: [105, 'SS', 105, 'SS'], both: [85, 'S', 85, 'S'] },
+      { from: 64, through: 69, base: [130, 'SSS', 130, 'SSS'], mint: [105, 'SS', 105, 'SS'], options: [] },
+      { from: 70, through: 70, base: [130, 'SSS', 130, 'SSS'], mint: [105, 'SS', 105, 'SS'], options: [
+        { slot: 70, to: '最大所持数アップM', seed: [130, 'SSS', 130, 'SSS'], both: [105, 'SS', 105, 'SS'] },
       ] },
     ],
   },
@@ -612,8 +612,8 @@ export const itemTimingSamples: ItemTimingSample[] = [
     id: 'item-42', specialty: '食材', pattern: 'ABA', start: 70, nature: 'のうてんき',
     names: ['睡眠EXPボーナス', '食材確率アップM', 'おてつだいスピードM', 'スキル確率アップS', 'スキルレベルアップS'],
     windows: [
-      { from: 70, through: 70, base: [60, 'A', 60, 'A'], mint: [60, 'A', 60, 'A'], options: [
-        { slot: 70, to: 'スキル確率アップM', seed: [60, 'A', 60, 'A'], both: [60, 'A', 60, 'A'] },
+      { from: 70, through: 70, base: [45, 'B', 45, 'B'], mint: [45, 'B', 45, 'B'], options: [
+        { slot: 70, to: 'スキル確率アップM', seed: [45, 'B', 45, 'B'], both: [45, 'B', 45, 'B'] },
       ] },
     ],
   },
