@@ -15,6 +15,7 @@ function renderApp(path = '/') {
 describe('App navigation', () => {
   it('opens the roster screen from the root path', () => {
     renderApp('/')
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('ポケスリパーティービルダー')
     expect(screen.getByRole('heading', { name: '手持ち' })).toBeInTheDocument()
     expect(
       screen.getByText('手持ちと編成をこの端末のブラウザ内だけで扱います。'),

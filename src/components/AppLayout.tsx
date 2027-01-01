@@ -15,7 +15,7 @@ export function AppLayout({ demo = false }: { demo?: boolean }) {
       <header className="app-header">
         <h1>
           <img src={`${import.meta.env.BASE_URL}favicon.svg`} width="38" height="38" alt="" />
-          パーティビルダー
+          <span>ポケスリ<wbr />パーティービルダー</span>
         </h1>
         {demo ? (
           <StorageMenu summary={
