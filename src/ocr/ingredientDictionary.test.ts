@@ -57,6 +57,8 @@ describe('ingredient dictionary', () => {
     await rememberIngredientFeature(name, other)
     const after = await suggestIngredients([first, local, other, restoreFeature(vectors[1])])
     expect(after.matches.map((m) => m?.name)).toEqual([name, name, name, name])
+    const demo = await suggestIngredients([first, local], { allowLocalFeatures: false })
+    expect(demo.matches.map((m) => m?.name)).toEqual([name, undefined])
   })
 
   it('rejects an HTTP 200 empty dictionary and reloads without reprocessing an image', async () => {
@@ -67,7 +69,7 @@ describe('ingredient dictionary', () => {
     const [name, vectors] = Object.entries(shipped.ingredients)[0]
     const features = [restoreFeature(vectors[0])]
     expect((await suggestIngredients(features)).error).toContain('空')
-    const result = await suggestIngredients(features, true)
+    const result = await suggestIngredients(features, { retry: true })
     expect(result.error).toBeNull()
     expect(result.matches[0]?.name).toBe(name)
     expect(fetch).toHaveBeenLastCalledWith(expect.stringContaining('ocr/ingredient-features.json'), { cache: 'reload' })

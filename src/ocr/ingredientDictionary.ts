@@ -46,8 +46,14 @@ export async function loadShippedDictionary(retry = false) {
 }
 
 // 再試行にも画像は不要。取得できた辞書だけでも照合を続ける。
-export async function suggestIngredients(features: Array<IngredientFeatureVector | null>, retry = false) {
-  const [shipped, local] = await Promise.allSettled([loadShippedDictionary(retry), loadLocalIngredientFeatures()])
+export async function suggestIngredients(
+  features: Array<IngredientFeatureVector | null>,
+  { retry = false, allowLocalFeatures = true }: { retry?: boolean; allowLocalFeatures?: boolean } = {},
+) {
+  const [shipped, local] = await Promise.allSettled([
+    loadShippedDictionary(retry),
+    allowLocalFeatures ? loadLocalIngredientFeatures() : {},
+  ])
   const errors: string[] = []
   if (shipped.status === 'rejected') {
     const error = shipped.reason

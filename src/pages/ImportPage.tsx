@@ -389,7 +389,7 @@ function mergeLinkedDraft(existing: Individual, draft: IndividualDraft, input: D
   }
 }
 
-export function ImportPage() {
+export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean }) {
   const storage = useStorage()
   const navigate = useNavigate()
   const heading = useRef<HTMLHeadingElement>(null)
@@ -460,7 +460,7 @@ export function ImportPage() {
     setMessage('端末内で読み取っています…')
 
     try {
-      const result = await recognizeScreenshot(file, { signal: controller.signal })
+      const result = await recognizeScreenshot(file, { signal: controller.signal, allowLocalFeatures })
       if (generation !== generationRef.current) {
         return
       }
@@ -522,7 +522,7 @@ export function ImportPage() {
     const generation = generationRef.current
     setRetrying(true)
     try {
-      const { matches, error } = await suggestIngredients(features, true)
+      const { matches, error } = await suggestIngredients(features, { retry: true, allowLocalFeatures })
       if (generation !== generationRef.current || !detailBaselineRef.current) return
       setDictionaryError(error)
       const ingredientCandidates = matches.map((match) => rankedNames(match?.name ?? null, match?.alternatives))
@@ -587,7 +587,7 @@ export function ImportPage() {
         await Promise.all(
           detailForm.ingredientNames.map(async (name, index) => {
             const feature = features[index]
-            if (detailForm.ingredientSources[index] === 'manual' && name?.trim() && feature) {
+            if (allowLocalFeatures && detailForm.ingredientSources[index] === 'manual' && name?.trim() && feature) {
               await rememberIngredientFeature(name, feature)
             }
           }),

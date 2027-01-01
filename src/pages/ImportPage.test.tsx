@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../App.tsx'
+import { createDemoRepository } from '../demo.ts'
 import { DEFAULT_EVALUATION_SETTINGS } from '../domain/evaluationSettings.ts'
 import { createEmptyDraft } from '../domain/individual.ts'
 import { createIndexedDbRepository, type AppRepository } from '../storage/repository.ts'
@@ -599,6 +600,25 @@ describe('Import page', () => {
     await waitFor(async () => {
       expect(await loadLocalIngredientFeatures()).toEqual({})
     })
+  })
+
+  it('does not save ingredient corrections from a demo scan to the regular local dictionary', async () => {
+    const user = userEvent.setup()
+    recognizeScreenshot.mockResolvedValue(detailResult())
+    const repository = await createDemoRepository()
+    render(
+      <MemoryRouter initialEntries={['/demo/roster/add']} basename="/demo">
+        <App repository={repository} demo />
+      </MemoryRouter>,
+    )
+    await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), new File(['test'], 'test.png', { type: 'image/png' }))
+    await user.type(await screen.findByLabelText('食材1'), 'とくせんリンゴ{Enter}')
+    await user.click(screen.getByRole('button', { name: '保存' }))
+
+    expect(await screen.findByText('個体を保存しました。')).toBeVisible()
+    expect(recognizeScreenshot).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ allowLocalFeatures: false }))
+    expect(await loadLocalIngredientFeatures()).toEqual({})
+    expect(rememberIngredientFeatureMock).not.toHaveBeenCalled()
   })
 
   it('keeps a saved individual when ingredient feature learning fails', async () => {
@@ -1528,7 +1548,7 @@ describe('Import page', () => {
       expect(screen.getByRole('button', { name: '候補「あんみんトマト」を使う' })).toBeInTheDocument()
       expect(screen.queryByRole('alert')).not.toBeInTheDocument()
       expect(recognizeScreenshot).toHaveBeenCalledOnce()
-      expect(retry).toHaveBeenCalledWith(detailResult().features, true)
+      expect(retry).toHaveBeenCalledWith(detailResult().features, { retry: true, allowLocalFeatures: true })
       await user.click(screen.getByRole('button', { name: '保存' }))
       await screen.findByText('個体を保存しました。')
       const [saved] = await createIndexedDbRepository().listIndividuals()

@@ -34,7 +34,7 @@ export default function App({
             <Route path="evaluate" element={<LegacyEvaluationRoute />} />
             <Route path="compare" element={<ComparePage />} />
             <Route path="party" element={<PartyPage />} />
-            <Route path="roster/add" element={<ImportPage />} />
+            <Route path="roster/add" element={<ImportPage allowLocalFeatures={!demo} />} />
             <Route path="import" element={<Navigate to="/roster/add" replace />} />
             <Route path="backup" element={<BackupPage />} />
             <Route path="*" element={<Navigate to="/roster" replace />} />
