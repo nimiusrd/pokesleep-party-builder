@@ -776,6 +776,38 @@ details > .item-recommendation {
   text-wrap: pretty;
 }
 
+.import-panel > .status-running {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 14px;
+  background: #fff;
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.status-running::before {
+  content: "";
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border: 3px solid var(--mint);
+  border-top-color: currentColor;
+  border-right-color: currentColor;
+  border-radius: 50%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .status-running::before {
+    animation: ocr-spin .8s linear infinite;
+  }
+}
+
+@keyframes ocr-spin {
+  to { transform: rotate(1turn); }
+}
+
 .manual-heading {
   display: flex;
   align-items: center;

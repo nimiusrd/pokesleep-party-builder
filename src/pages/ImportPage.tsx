@@ -1056,11 +1056,11 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
       </div>
       {isScanReview && card}
       <p className={meta ? 'visually-hidden' : 'hint'} id="import-description">個体詳細のスクリーンショット（PNG / JPEG）を1枚ずつ端末内で読み取ります。画像は処理後に破棄します。</p>
-      {!meta && <ScreenshotGuide />}
+      {!meta && state !== 'running' && <ScreenshotGuide />}
       {sourceError && <p role="alert" className="status status-error">{sourceError}</p>}
       {fileName && !detailForm && <p className="hint">選択中: {fileName}</p>}
 
-      <p className={`status status-${state === 'error' ? 'error' : state === 'review' || saved ? 'ok' : 'idle'}`} role="status">
+      <p className={`status status-${state === 'review' || saved ? 'ok' : state}`} role="status">
         {receiving ? '画像を受け取っています…' : message}
       </p>
 
