@@ -89,16 +89,20 @@ function AppUpdatePrompt({ deferred, updatedElsewhere, onUpdate }: {
   onUpdate: () => void
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
-  const prompted = useRef(false)
+  const dismissed = useRef(false)
 
   function openPrompt() {
+    dismissed.current = false
     if (!dialog.current?.open) dialog.current?.showModal()
   }
 
+  function dismissPrompt() {
+    dismissed.current = true
+    dialog.current?.close()
+  }
+
   useEffect(() => {
-    if (deferred || prompted.current) return
-    openPrompt()
-    prompted.current = true
+    if (!deferred && !dismissed.current) openPrompt()
   }, [deferred])
 
   if (deferred) return null
@@ -111,6 +115,7 @@ function AppUpdatePrompt({ deferred, updatedElsewhere, onUpdate }: {
       <dialog
         className="dialog update-dialog"
         ref={dialog}
+        onCancel={dismissPrompt}
         aria-labelledby="update-title"
         aria-describedby="update-notice"
       >
@@ -126,7 +131,7 @@ function AppUpdatePrompt({ deferred, updatedElsewhere, onUpdate }: {
           </p>
         </div>
         <div className="button-row">
-          <button type="button" className="secondary-button" onClick={() => dialog.current?.close()}>
+          <button type="button" className="secondary-button" onClick={dismissPrompt}>
             あとで
           </button>
           <button

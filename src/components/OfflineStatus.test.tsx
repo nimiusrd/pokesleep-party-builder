@@ -149,6 +149,22 @@ describe('OfflineStatus', () => {
     expect(await screen.findByRole('dialog', { name: '画面を再読み込みしますか？' })).toBeVisible()
   })
 
+  it('reopens an update dialog interrupted by the file chooser when the import finishes', async () => {
+    mockSuccessfulScan()
+    renderWithUpdate('/roster/add')
+    const input = screen.getByLabelText('PNG / JPEG を選ぶ')
+    const prompt = { name: 'アプリを更新しますか？' }
+    // ファイル選択中に更新案内が開き、「あとで」を押す前に選択結果が届く。
+    expect(await screen.findByRole('dialog', prompt)).toBeVisible()
+    fireEvent.change(input, {
+      target: { files: [new File(['image'], 'selected.png', { type: 'image/png' })] },
+    })
+    await screen.findByText('読み取り結果を確認して保存してください。')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'キャンセル' }))
+    expect(await screen.findByRole('dialog', prompt)).toBeVisible()
+  })
+
   it('protects a retryable image and respects an earlier choice to update later', async () => {
     vi.spyOn(pipeline, 'recognizeScreenshot').mockRejectedValue(new Error('読み取り失敗'))
     renderWithUpdate('/roster/add')
