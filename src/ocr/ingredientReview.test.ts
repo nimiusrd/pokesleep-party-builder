@@ -23,6 +23,14 @@ const evidence: SpeciesEvidence = {
 }
 
 describe('independent ingredient review', () => {
+  it('requires all tied current forms as well as independent evidence for an accepted image', () => {
+    const confident = { ...image([nut]), accepted: true }
+    const leaders = [selected!, selectedSpecies('モンメン', '')!]
+    expect(reviewIngredient(confident, 0, evidence, undefined, false, leaders).automatic).toEqual([nut])
+    expect(reviewIngredient(confident, 0, evidence, undefined, true, leaders).automatic).toEqual([])
+    expect(reviewIngredient(confident, 0, evidence, undefined, false, [...leaders, selectedSpecies('ヒトカゲ', '')!])
+      .automatic).toEqual([])
+  })
   it('uses other slots to promote the third candidate despite a different species nickname', () => {
     const best = suggestSpeciesForms(evidence)[0]
     expect(best.sameName).toBe(false)

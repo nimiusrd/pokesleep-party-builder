@@ -2,6 +2,11 @@ import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { IndividualForm } from '../components/IndividualForm.tsx'
 import { IndividualRating } from '../components/IndividualRating.tsx'
+import { TrainingPreview } from '../components/TrainingPreview.tsx'
+import { evaluateTrainingPreview } from '../domain/evaluation.ts'
+import { rankEvaluated } from '../domain/rankEvaluation.ts'
+import { useEvaluation } from '../evaluation/EvaluationContext.tsx'
+import { TrainingComparison } from './ComparePage.tsx'
 import { displayName, displaySpecies, shortId } from '../domain/individual.ts'
 import { INGREDIENT_COUNTS, MAIN_SKILL_OPTIONS, MEW_OPTIONS } from '../domain/individualOptions.ts'
 import { parseIndividualInput, type IndividualInput } from '../domain/individualInput.ts'
@@ -15,7 +20,7 @@ import { ScreenshotGuide, ScreenshotInput } from '../components/ScreenshotInput.
 import { SpeciesSuggestions } from '../components/SpeciesSuggestions.tsx'
 import { INGREDIENTS, NATURES, SUBSKILLS } from '../ocr/dictionaries.ts'
 import {
-  sameSpeciesRank, selectedSpecies, suggestSpeciesForms, type SpeciesEvidence, type SuggestionPurpose,
+  leadingSpecies, selectedSpecies, suggestSpeciesForms, trainingCandidateIds, type SpeciesEvidence, type SuggestionPurpose,
 } from '../ocr/suggestSpecies.ts'
 import { reviewIngredient } from '../ocr/ingredientReview.ts'
 import { suggestIngredients } from '../ocr/ingredientDictionary.ts'
@@ -33,6 +38,7 @@ type ProcessState = 'idle' | 'running' | 'review' | 'error'
 
 type DetailForm = IndividualInput & {
   speciesEdited: boolean
+  previewTargetId?: string
   suggestionPurpose: SuggestionPurpose
   observedInventory: string
   ribbonBonus: number | null
@@ -212,11 +218,10 @@ function speciesEvidence(form: DetailForm): SpeciesEvidence {
 }
 
 function prefillSpecies(form: DetailForm): DetailForm {
-  const [best, second] = suggestSpeciesForms(speciesEvidence(form))
+  const [best, tied] = leadingSpecies(suggestSpeciesForms(speciesEvidence(form)))
   const nameOnly = best?.sameName && best.matches.length === 1
-  const tie = second && sameSpeciesRank(best, second)
   const uncertain = form.ingredientImages.some((image) => image?.candidates.length && !image.accepted)
-  const first = best?.directMatch && !nameOnly && !(uncertain && (tie || best.conflicts.length)) ? best.entry : undefined
+  const first = best?.directMatch && !tied && !nameOnly && !(uncertain && best.conflicts.length) ? best.entry : undefined
   return { ...form, species: first?.species ?? '', form: first?.form ?? '' }
 }
 
@@ -314,6 +319,7 @@ function applyLinkedIndividual(
   return {
     ...form,
     action: 'link',
+    previewTargetId: undefined,
     linkedId: existing.id,
     ...speciesFields(form, baseline, existing),
     nickname: pickLinkedText(form.nickname, baseline.nickname, previous?.nickname, existing.nickname),
@@ -357,6 +363,7 @@ function clearLinkedAutofill(form: DetailForm, baseline: DetailForm, previous: I
   return {
     ...form,
     linkedId: '',
+    previewTargetId: undefined,
     ...speciesFields(form, baseline),
     nickname: restoreLinkedText(form.nickname, baseline.nickname, previous.nickname),
     level: form.trustedLevel ? form.level : restoreLinkedText(form.level, baseline.level, numberToInput(previous.level)),
@@ -410,6 +417,7 @@ function mergeLinkedDraft(existing: Individual, draft: IndividualDraft, input: D
 
 export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean }) {
   const storage = useStorage()
+  const { settings } = useEvaluation()
   const navigate = useNavigate()
   const { hash, pathname, search } = useLocation()
   const heading = useRef<HTMLHeadingElement>(null)
@@ -425,7 +433,11 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
   const [sourceError, setSourceError] = useState('')
   const [state, setState] = useState<ProcessState>('idle')
   const [message, setMessage] = useState('')
-  const [saved, setSaved] = useState<Individual | null>(null)
+  const [saved, setSaved] = useState<{
+    individual: Individual
+    candidates: string[]
+    previewTargetId?: string
+  } | null>(null)
   const [individuals, setIndividuals] = useState<Individual[]>([])
   const [detailForm, setDetailForm] = useState<DetailForm | null>(null)
   const [features, setFeatures] = useState<RecognitionOutput['features']>([])
@@ -656,7 +668,7 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
       await refreshIndividualsAfterSave()
       if (generation === generationRef.current) {
         resetImport()
-        setSaved(result)
+        setSaved({ individual: result, candidates, previewTargetId: detailForm.previewTargetId })
         setMessage('個体を保存しました。')
       }
     } catch (error) {
@@ -669,6 +681,10 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
 
   function editEvidence(changes: Partial<DetailForm>) {
     setDetailForm((current) => current && refreshSuggestion({ ...current, ...changes }))
+  }
+
+  function selectSpecies(species: string, form: string) {
+    setDetailForm((current) => current && { ...current, species, form, speciesEdited: true, previewTargetId: undefined })
   }
 
   function setIngredient(index: number, value: string, source: 'manual' | 'master') {
@@ -698,8 +714,12 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
   // 読み取りを絞り込めたときだけ固有名を含む表記に戻す。未読なら既存値と種族の設定を使う。
   const matchedSkill = readSkill && skillMatch?.reason === 'narrowed' ? skillMatch.candidates[0] : readSkill
   const evidence = detailForm && speciesEvidence(detailForm)
+  const ranked = evidence ? suggestSpeciesForms(evidence) : []
+  const leaders = leadingSpecies(ranked)
+  const candidates = saved?.candidates ?? trainingCandidateIds(leaders)
   const reviews = detailForm?.ingredientImages.map((image, index) => image && evidence &&
-    reviewIngredient(image, index, evidence, selected || undefined, detailForm.speciesEdited || !!linked))
+    reviewIngredient(image, index, evidence, selected || undefined, detailForm.speciesEdited || !!linked,
+      leaders.map(({ entry }) => entry)))
   const traits = detailForm && resolveSpeciesTraits({
     ...detailForm,
     ingredientCandidates: reviews?.map((review) => review?.automatic ?? []),
@@ -717,6 +737,26 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
     ...(linked ? mergeLinkedDraft(linked, input.draft, detailForm) : input.draft),
     id: linked?.id ?? '',
   }
+  const individual = saved?.individual ?? preview
+  const training = individual && evaluateTrainingPreview(
+    individual, settings, candidates, detailForm?.previewTargetId ?? saved?.previewTargetId,
+  )
+  const rating = training && rankEvaluated(training.input, settings)
+  const comparing = hash === '#training-compare' && training && !!training.targets?.target
+  const card = individual && training && rating && (
+    <IndividualRating individual={individual} preview={rating} saved={!!saved} compact={!saved && !!meta}>
+      {training.targets && (
+        <TrainingPreview targets={training.targets} unconfirmed={!individual.species}
+          onSelect={detailForm ? (previewTargetId) => setDetailForm({ ...detailForm, previewTargetId }) : undefined} />
+      )}
+    </IndividualRating>
+  )
+
+  useEffect(() => {
+    if (hash === '#training-compare' || hash === '#review-rating') {
+      document.getElementById(hash.slice(1))?.scrollIntoView?.({ block: 'start' })
+    }
+  }, [hash])
 
   const detailMatches = useMemo(
     () => (detailForm ? similarIndividuals(individuals, detailForm.nickname, detailForm.level) : []),
@@ -915,12 +955,13 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
           <SpeciesSuggestions
             berry={detailForm.berry}
             evidence={evidence}
+            ranked={ranked}
             purpose={detailForm.suggestionPurpose}
             onPurposeChange={(suggestionPurpose) => setDetailForm({ ...detailForm, suggestionPurpose })}
             species={detailForm.species}
             form={detailForm.form}
             autoFilled={!detailForm.speciesEdited && !detailForm.linkedId && !!detailForm.species}
-            onSelect={(species, form) => setDetailForm({ ...detailForm, species, form, speciesEdited: true })}
+            onSelect={selectSpecies}
           />
         </div>
         {meta && (
@@ -934,8 +975,8 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
     </details>
   )
 
-  return (
-    <section className="import-panel">
+  const importPanel = (
+    <section className="import-panel" hidden={!!comparing}>
       <div className={meta ? 'review-heading' : undefined}>
         <div className="roster-heading">
           <h2><Link to="/roster" aria-label="手持ち一覧に戻る">手持ち</Link></h2>
@@ -959,7 +1000,7 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
 
       {saved && (
         <div className="saved-review">
-          <IndividualRating individual={saved} saved />
+          {card}
           <div className="button-row">
             <Link className="primary-button" to="/roster" replace>手持ちに戻る</Link>
             <button type="button" className="secondary-button" onClick={() => {
@@ -1026,7 +1067,7 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
               else if (key === 'nickname' || key === 'type' || key === 'specialty') editEvidence({ [key]: value })
               else setDetailForm({ ...detailForm, [key]: value })
             }}
-            onSpeciesChange={(changes) => setDetailForm({ ...detailForm, ...changes, speciesEdited: true })}
+            onSpeciesChange={({ species, form }) => selectSpecies(species, form)}
             onIngredientName={(index, value) => setIngredient(index, value, 'manual')}
             onIngredientCount={(index, value) => {
               const next = [...detailForm.ingredientCounts] as DetailForm['ingredientCounts']
@@ -1041,7 +1082,7 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
               editEvidence({ subskills: next, trustedSubskills })
             }}
           />
-          {preview && <IndividualRating individual={preview} compact={review?.compact} />}
+          {card}
           <div className="review-save">
             <label>
               保存方法
@@ -1049,7 +1090,7 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
                 value={detailForm.action}
                 onChange={(event) => {
                   if (event.target.value === 'create') unlinkIndividual(detailForm, 'create')
-                  else setDetailForm({ ...detailForm, action: 'link' })
+                  else setDetailForm({ ...detailForm, action: 'link', previewTargetId: undefined })
                 }}
               >
                 <option value="create">新規作成</option>
@@ -1109,5 +1150,12 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
       ) : null}
       {readingDetails}
     </section>
+  )
+
+  return (
+    <>
+      {comparing && individual && rating && <TrainingComparison origin={individual} ranked={rating} roster={individuals} />}
+      {importPanel}
+    </>
   )
 }

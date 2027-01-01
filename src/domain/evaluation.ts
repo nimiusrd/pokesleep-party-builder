@@ -7,6 +7,7 @@ import {
 } from '../data/masterCatalog.ts'
 import { displaySpecies } from './individual.ts'
 import { resolveIngredientPattern } from './speciesTraits.ts'
+import { resolveTrainingTargets, type TrainingTargets } from './trainingTargets.ts'
 import {
   DEFAULT_TARGET_LEVEL,
   type PartyMode,
@@ -305,10 +306,33 @@ export function evaluateIndividual(
   settings: EvaluationSettings,
   catalog: MasterCatalog = publishedMasterCatalog,
 ): RankInput {
-  const evaluated = projectIndividual(individual, settings, 'rank', catalog)
+  return withIngredientPattern(projectIndividual(individual, settings, 'rank', catalog), catalog)
+}
+
+function withIngredientPattern(evaluated: EvaluatedIndividual & { mode: 'rank' }, catalog: MasterCatalog): RankInput {
   const assumed = evaluated.assumedMasterId ? catalog.pokemonById.get(evaluated.assumedMasterId) : undefined
   const names = evaluated.ingredients.map(({ name }) => name)
   return { ...evaluated, ingredientPattern: resolveIngredientPattern(assumed?.ingredientSlots, names) }
+}
+
+export function evaluateTrainingPreview(
+  individual: Individual,
+  settings: EvaluationSettings,
+  candidateIds: readonly string[],
+  selectedId?: string,
+  catalog: MasterCatalog = publishedMasterCatalog,
+) {
+  const current = findMasterPokemon(catalog, individual.species, individual.form)
+  const ids = individual.species ? (current ? [current.id] : []) : candidateIds
+  const savedId = current && individual.id ? settings.evolutionByIndividualId[individual.id] : undefined
+  const targets = resolveTrainingTargets(ids, selectedId ?? savedId, catalog)
+  // 手持ちで進化前・途中の姿を明示している場合も、その個体の指定を優先する。
+  if (savedId && selectedId == null && targets.kind !== 'pending' && catalog.evolutionsFrom.has(savedId) &&
+    planEvolution(individual, catalog).options.some(({ id }) => id === savedId)) {
+    return { targets: null, input: evaluateIndividual(individual, settings, catalog) }
+  }
+  const evaluated = projectIndividual(individual, settings, 'rank', catalog, targets)
+  return { targets, input: withIngredientPattern(evaluated, catalog) }
 }
 
 export function evaluatePartyMember(
@@ -324,24 +348,21 @@ function projectIndividual<Mode extends EvaluatedIndividual['mode']>(
   settings: EvaluationSettings,
   mode: Mode,
   catalog: MasterCatalog,
+  preview?: TrainingTargets,
 ): EvaluatedIndividual & { mode: Mode } {
   const plan = planEvolution(individual, catalog)
-  const chosenId = settings.evolutionByIndividualId[individual.id]
+  const chosenId = preview ? preview.target?.id : settings.evolutionByIndividualId[individual.id]
   const currentPokemon = plan.currentMasterId
     ? catalog.pokemonById.get(plan.currentMasterId)
     : undefined
-  const assumedPokemon =
-    mode === 'current'
-      ? currentPokemon
-      : resolveAssumedPokemon(plan, chosenId, catalog)
+  const assumedPokemon = preview ? preview.target ?? currentPokemon
+    : mode === 'current' ? currentPokemon : resolveAssumedPokemon(plan, chosenId, catalog)
   const { assumedLevel, keptAboveTarget } = assumedLevelFor(
     individual,
     mode,
     settings.partyTargetLevel || DEFAULT_TARGET_LEVEL,
   )
-  const evolved = Boolean(
-    assumedPokemon && currentPokemon && assumedPokemon.id !== currentPokemon.id,
-  )
+  const evolved = Boolean(assumedPokemon && assumedPokemon.id !== currentPokemon?.id)
   const notes: string[] = []
 
   if (mode === 'trained' && individual.level == null) {
@@ -350,15 +371,16 @@ function projectIndividual<Mode extends EvaluatedIndividual['mode']>(
   if (keptAboveTarget) {
     notes.push(`現在Lv${individual.level}が目標Lv${settings.partyTargetLevel}を超えているため、現在Lvのまま見ています。`)
   }
-  if (plan.missingMaster) {
+  if (plan.missingMaster && !assumedPokemon) {
     notes.push('種族・すがたがマスターに無いため、進化後の値は反映していません。')
   }
   if (plan.missingEvolutionInfo) {
     notes.push('進化関係が未登録です。最終進化とは断定していません。')
   }
-  const needsEvolutionChoice = mode !== 'current' && plan.needsChoice && chosenId !== assumedPokemon?.id
+  const needsEvolutionChoice = preview ? !preview.target && (preview.kind === 'choice' || !!individual.species)
+    : mode !== 'current' && plan.needsChoice && chosenId !== assumedPokemon?.id
   if (needsEvolutionChoice) {
-    notes.push('進化先が分岐しています。仮定する姿を選んでください。')
+    notes.push(preview?.reason ?? '進化先が分岐しています。仮定する姿を選んでください。')
   }
   if (evolved && assumedPokemon && assumedPokemon.mainSkill == null) {
     notes.push('進化後のメインスキルはマスターに未登録です。')
@@ -410,7 +432,8 @@ function projectIndividual<Mode extends EvaluatedIndividual['mode']>(
     type,
     specialty,
     mainSkill,
-    mainSkillLevel: individual.mainSkillLevel,
+    // v3 はメインスキルLvを採点しない。未確定の進化回数から将来のLvを補わない。
+    mainSkillLevel: evolved && !currentPokemon ? null : individual.mainSkillLevel,
     recordedMainSkill: individual.mainSkill,
     sp: individual.sp,
     ingredients,

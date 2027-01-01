@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { formatAssumedState } from '../domain/evaluation.ts'
 import { rankIndividual, type RankedIndividual } from '../domain/rankEvaluation.ts'
 import { formatPoints } from '../domain/rankTable.ts'
@@ -18,11 +19,13 @@ type RatingProps = {
   individual: Individual
   saved?: boolean
   compact?: boolean
+  preview?: RankedIndividual
+  children?: ReactNode
 }
 
-export function IndividualRating({ individual, saved = false, compact = false }: RatingProps) {
+export function IndividualRating({ individual, saved = false, compact = false, preview, children }: RatingProps) {
   const { settings } = useEvaluation()
-  const ranked = rankIndividual(individual, settings)
+  const ranked = preview ?? rankIndividual(individual, settings)
   const pending = ranked.rank === 'pending'
   const heading = saved ? '保存した個体の評価' : '保存前の評価'
   const missing = pending && <p className="rating-missing">不足項目　{ranked.missing.join('、')}</p>
@@ -40,6 +43,7 @@ export function IndividualRating({ individual, saved = false, compact = false }:
           <RankDetail ranked={ranked} heading="役割別の評価" />
         </details>
         {missing}
+        {children}
       </section>
     )
   }
@@ -56,6 +60,7 @@ export function IndividualRating({ individual, saved = false, compact = false }:
         <p>{ranked.roleLabel} ・ {ranked.modeLabel}</p>
         {missing}
       </div>
+      {children}
       <details>
         <summary>評価の詳細</summary>
         <RankDetail ranked={ranked} heading="役割別の評価" />

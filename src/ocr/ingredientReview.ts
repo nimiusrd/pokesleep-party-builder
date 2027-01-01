@@ -1,5 +1,5 @@
 import { hasSingleIngredientLeader } from './ingredientIcon.ts'
-import { sameSpeciesRank, suggestSpeciesForms, type selectedSpecies, type SpeciesEvidence } from './suggestSpecies.ts'
+import { leadingSpecies, suggestSpeciesForms, type selectedSpecies, type SpeciesEvidence } from './suggestSpecies.ts'
 import type { IngredientRanking } from './types.ts'
 
 type Species = NonNullable<ReturnType<typeof selectedSpecies>>
@@ -12,9 +12,9 @@ function independentSpecies(evidence: SpeciesEvidence, index: number) {
     displayName: '',
     ingredients: evidence.ingredients.map((item, i) => i === index ? { name: null, count: item.count } : item),
   })
-  const first = ranked[0]
-  if (!first?.directMatch || first.conflicts.length) return []
-  return ranked.filter((item) => sameSpeciesRank(item, first)).map(({ entry }) => entry)
+  const leaders = leadingSpecies(ranked)
+  if (leaders.some((item) => !item.directMatch || item.conflicts.length)) return []
+  return leaders.map(({ entry }) => entry)
 }
 
 export function reviewIngredient(
@@ -23,6 +23,7 @@ export function reviewIngredient(
   evidence: SpeciesEvidence,
   selected: Species | undefined,
   explicit: boolean,
+  leaders: readonly Species[] = [],
 ) {
   const { candidates } = image
   const count = evidence.ingredients[index]?.count
@@ -40,9 +41,11 @@ export function reviewIngredient(
   const selectedNames = selected && matchingNames(selected)
   // 見切れ時は種族が同率首位でも、全候補で個数から画像の単独首位に絞れる枠だけ補う。
   const uniqueMatch = (names: string[]) => names.length === 1 && names[0] === first
+  const compatible = selectedNames ? selectedNames.includes(first)
+    : leaders.length > 1 && leaders.every((entry) => matchingNames(entry).includes(first))
   const automatic = image.clipped
     ? !image.firstExcluded && hasSingleIngredientLeader(image.margin) && matches.length > 0 &&
       matches.every(uniqueMatch) && (!selectedNames || uniqueMatch(selectedNames))
-    : image.accepted && selectedNames?.includes(first) && supported(first)
+    : image.accepted && compatible && supported(first)
   return { candidates: ordered, automatic: automatic ? [first] : [] }
 }

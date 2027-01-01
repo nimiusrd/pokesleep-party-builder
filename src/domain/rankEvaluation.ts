@@ -82,7 +82,7 @@ export type RankedIndividual = RankResult & {
 }
 
 export function resolveRankedMainSkill(evaluated: EvaluatedIndividual): RankedMainSkill {
-  const display = evaluated.mainSkill ?? evaluated.recordedMainSkill
+  const display = evaluated.mainSkill ?? (evaluated.currentSpecies ? evaluated.recordedMainSkill : null)
   if (!display) {
     return { display: null, classified: null, source: 'missing' }
   }
@@ -142,7 +142,7 @@ export function readSubskills(subskills: readonly SubskillSlot[]) {
 
 function checkInputs(evaluated: RankInput, role: RankRole | null) {
   const missing: string[] = []
-  if (!evaluated.currentSpecies) missing.push('種族')
+  if (!evaluated.currentSpecies && !evaluated.assumedMasterId) missing.push('種族')
   if (evaluated.needsEvolutionChoice) missing.push('進化先')
   if (!evaluated.nature) {
     missing.push('性格')

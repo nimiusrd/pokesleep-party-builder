@@ -88,22 +88,40 @@ export function evolutionStage(catalog: MasterCatalog, id: string): number | nul
   return seen.size + 1
 }
 
+// 終点に着くたびに経路を残す。合流は許し、同じ経路内の再訪だけを循環とする。
+export function evolutionPaths(catalog: MasterCatalog, id: string): MasterPokemon[][] | null {
+  const { pokemonById, evolutionsFrom, evolutionsTo } = catalog
+  if (!evolutionsFrom.size || !evolutionsTo.size) return null
+  const paths: MasterPokemon[][] = []
+  function visit(current: string, path: MasterPokemon[], forward: boolean): boolean {
+    const pokemon = pokemonById.get(current)
+    if (!pokemon || path.includes(pokemon)) return false
+    // #68 の欠落は途中にあっても、そこで最終進化とみなさない。
+    if ((current === '0176' || current === '0468') && !evolutionsFrom.get('0176')?.includes('0468')) return false
+    const next = (forward ? evolutionsFrom : evolutionsTo).get(current)
+    const reverse = forward ? evolutionsTo : evolutionsFrom
+    // 片側から辺が消えても、終点や始点と誤認しない。
+    for (const [other, sources] of reverse) {
+      if (sources.includes(current) && !next?.includes(other)) return false
+    }
+    const route = [...path, pokemon]
+    if (!next) {
+      if (forward) paths.push(route)
+      return true
+    }
+    return next.length > 0 && next.every((other) =>
+      reverse.get(other)?.includes(current) && visit(other, route, forward))
+  }
+  return visit(id, [], false) && visit(id, [], true) ? paths : null
+}
+
 export type EvolutionPosition = 'first' | 'middle' | 'final' | 'single'
 
 // 表示順のための区分。single は進化関係がない候補で、進化の可否は確定しない。
 export function evolutionPosition(catalog: MasterCatalog, id: string): EvolutionPosition | null {
-  const { pokemonById, evolutionsFrom, evolutionsTo } = catalog
-  if (!evolutionsFrom.size || !evolutionsTo.size) return null
-  // #68 で確認した欠落。トゲチックとトゲキッスの関係が登録されるまで両端を保留する。
-  if ((id === '0176' || id === '0468') && !evolutionsFrom.get('0176')?.includes('0468')) return null
-
-  function validPath(current: string, edges: Map<string, string[]>, path: string[]): boolean {
-    if (!pokemonById.has(current) || path.includes(current)) return false
-    return (edges.get(current) ?? []).every((next) => validPath(next, edges, [...path, current]))
-  }
-  if (!validPath(id, evolutionsFrom, []) || !validPath(id, evolutionsTo, [])) return null
-  const parent = evolutionsTo.has(id)
-  if (evolutionsFrom.has(id)) return parent ? 'middle' : 'first'
+  if (!evolutionPaths(catalog, id)) return null
+  const parent = catalog.evolutionsTo.has(id)
+  if (catalog.evolutionsFrom.has(id)) return parent ? 'middle' : 'first'
   return parent ? 'final' : 'single'
 }
 
