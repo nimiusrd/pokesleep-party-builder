@@ -9,6 +9,7 @@ import {
 type Props = {
   evidence: SpeciesEvidence
   ranked: readonly SpeciesSuggestion[]
+  conflictingSpecies?: string
   purpose: SuggestionPurpose
   onPurposeChange: (purpose: SuggestionPurpose) => void
   berry?: BerryMatch
@@ -27,14 +28,15 @@ const holds = {
 }
 
 export function SpeciesSuggestions({
-  evidence, ranked, purpose, onPurposeChange, berry, onSelect, species, form, autoFilled,
+  evidence, ranked, conflictingSpecies, purpose, onPurposeChange, berry, onSelect, species, form, autoFilled,
 }: Props) {
   const { inferredSpecialty: inferred } = evidence
   const [limit, setLimit] = useState(3)
   const candidates = orderSpeciesSuggestions(ranked, purpose)
   const nameOnly = SPECIES.includes(evidence.displayName.trim()) && !candidates.some((item) => item.sameName)
   const visible = candidates.filter(({ sameName, entry }, index) =>
-    index < limit || sameName || (entry.species === species && (entry.form ?? '') === form))
+    index < limit || sameName || entry.species === conflictingSpecies ||
+    (entry.species === species && (entry.form ?? '') === form))
   return (
     <fieldset className="stack-form">
       <legend>種族・すがたの候補（推定）</legend>
@@ -99,6 +101,9 @@ export function SpeciesSuggestions({
             >
               {label}{selected ? 'を選択中' : 'を選択'}
             </button>
+            {entry.species === conflictingSpecies && (
+              <p className="hint">タイプ　{entry.type}　初期食材　{entry.slots[0].known.map((item) => item.name).join('・')}</p>
+            )}
             <p className="hint">{matches.join('、')}</p>
             {stage != null && <p className="hint">進化系列の第{stage}段階</p>}
             {inventoryRank && inventoryRank !== 'unknown' && (

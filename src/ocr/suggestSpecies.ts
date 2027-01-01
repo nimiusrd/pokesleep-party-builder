@@ -48,12 +48,14 @@ export function suggestSpeciesForms(input: SpeciesEvidence, bases: ReadonlyMap<s
   const knownSkill = skill && isIdentifiedMainSkill(skill)
   const manualType = input.type.trim()
   const type = manualType || input.berryType || ''
+  const knownType = types.has(type)
   const specialty = input.specialty.trim()
   const ingredients = input.ingredients.map(({ name, count, image }) => {
     const first = image?.accepted ? image.candidates[0]?.name : undefined
     const food = normalizeOcrText(name ?? first ?? '')
     return { food: foods.has(food) ? food : '', count, image: name == null ? image : undefined }
   })
+  const initialFood = ingredients[0]?.food
   const results = []
   const inferred = !specialty && input.inferredSpecialty
   for (const entry of catalog) {
@@ -80,7 +82,7 @@ export function suggestSpeciesForms(input: SpeciesEvidence, bases: ReadonlyMap<s
         compare('メインスキル', same, 3)
       }
     }
-    if (types.has(type) && entry.type) compare('タイプ', type === entry.type, 3, !manualType)
+    if (knownType && entry.type) compare('タイプ', type === entry.type, 3, !manualType)
     if (specialties.has(specialty) && entry.specialty) compare('得意', specialty === entry.specialty, 2)
     entry.slots.forEach(({ known, unlockLevel, customizable }, i) => {
       // 変更可能な枠は選択後の入力補助にだけ使う。
@@ -104,14 +106,21 @@ export function suggestSpeciesForms(input: SpeciesEvidence, bases: ReadonlyMap<s
       const field = !food ? '個数' : count == null ? '食材' : '食材と個数'
       compare(`${slot}の${field}`, same, !food ? 1 : count == null ? 3 : 4)
     })
+    // 画像の次点で加点できても、採用した首位の名前とタイプの矛盾は解消しない。
+    const initial = entry.slots[0]
+    const fixedInitial = !initial.customizable && initial.known.length > 0
+    const typeFoodConflict = knownType && entry.type && initialFood && fixedInitial &&
+      (type !== entry.type || !initial.known.some((option) => option.name === initialFood))
+      ? { type, food: initialFood } : null
     if (inferred) {
-      const initial = entry.slots[0]
-      const counted = ingredients[0]?.count != null && !initial.customizable && initial.known.length > 0
+      const counted = ingredients[0]?.count != null && fixedInitial
       const agreement = specialtyAgreement(inferred, entry.specialty, counted)
       if (agreement != null) compare(counted ? '得意ときのみ個数' : '個数から推定した得意', agreement, 2, true)
     }
     if (matches.length) {
-      results.push({ entry, sameName, directMatch, matches, conflicts, score, inventoryRank: null as InventoryVerdict | null })
+      results.push({
+        entry, sameName, directMatch, matches, conflicts, score, typeFoodConflict, inventoryRank: null as InventoryVerdict | null,
+      })
     }
   }
   const ranked = results.sort((a, b) => b.score - a.score || a.conflicts.length - b.conflicts.length)
@@ -132,10 +141,17 @@ export function leadingSpecies(ranked: readonly SpeciesSuggestion[]) {
   return ranked.filter((item) => sameSpeciesRank(item, ranked[0]))
 }
 
+export function speciesToPrefill(ranked: readonly SpeciesSuggestion[], uncertainImage: boolean) {
+  const [best, tied] = leadingSpecies(ranked)
+  if (!best?.directMatch || tied || (best.sameName && best.matches.length === 1)) return
+  if (best.typeFoodConflict || (uncertainImage && best.conflicts.length)) return
+  return best.entry
+}
+
 export function trainingCandidateIds(leaders: readonly SpeciesSuggestion[]) {
   // 表示名だけ、推定だけ、矛盾のある候補は育成先の仮定に使わない。
   if (leaders.some((item) => !item.directMatch || item.matches.length < 2 ||
-    item.conflicts.length || item.inventoryRank === 'mismatch')) return []
+    item.conflicts.length || item.typeFoodConflict || item.inventoryRank === 'mismatch')) return []
   return leaders.map(({ entry }) => entry.id)
 }
 

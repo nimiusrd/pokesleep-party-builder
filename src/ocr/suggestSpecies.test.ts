@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { orderSpeciesSuggestions, selectedSpecies, suggestSpeciesForms, type SpeciesEvidence } from './suggestSpecies.ts'
+import {
+  orderSpeciesSuggestions, selectedSpecies, speciesToPrefill, suggestSpeciesForms, trainingCandidateIds, type SpeciesEvidence,
+} from './suggestSpecies.ts'
 
 const empty: SpeciesEvidence = { displayName: '', mainSkill: '', type: '', specialty: '', ingredients: [] }
 const wooper = {
@@ -59,6 +61,47 @@ describe('display order of tied species suggestions', () => {
 })
 
 describe('species and form suggestions', () => {
+  it.each([
+    ['みず', 'リラックスカカオ', '0194-paldea', '0194'],
+    ['どく', 'あじわいキノコ', '0194', '0194-paldea'],
+  ])('retains the score order but holds conflicting %s and %s', (berryType, name, first, second) => {
+    const ranked = suggestSpeciesForms({ ...wooper, berryType, ingredients: [{ name, count: 2 }] })
+    expect(ranked.filter((item) => item.sameName).map(({ entry, score }) => [entry.id, score]))
+      .toEqual([[first, 6], [second, 4]])
+    expect(ranked[0].entry.id).toBe(first)
+    expect(ranked[0].typeFoodConflict).toEqual({ type: berryType, food: name })
+    expect(speciesToPrefill(ranked, false)).toBeUndefined()
+  })
+
+  it('keeps the accepted image leader for the hold even when a runner-up earns points', () => {
+    const image = {
+      candidates: [{ name: 'リラックスカカオ', score: 1 }, { name: 'あじわいキノコ', score: 0.9 }],
+      accepted: true, state: 'unlocked' as const, clipped: false, visibleRatio: 1, margin: 0.1,
+    }
+    const scan = (accepted: boolean) => suggestSpeciesForms({
+      ...wooper, berryType: 'みず', ingredients: [{ name: null, count: 2, image: { ...image, accepted } }],
+    })
+    const ranked = scan(true)
+    expect(ranked[0]).toMatchObject({ entry: { id: '0194' }, score: 9.9, conflicts: [] })
+    expect(speciesToPrefill(ranked, false)).toBeUndefined()
+    expect(trainingCandidateIds([ranked[0]])).toEqual([])
+    expect(speciesToPrefill(scan(false), true)?.id).toBe('0194')
+  })
+
+  it('compares known initial names even without a count, skipping missing and customizable slots', () => {
+    const scan = (name: string | null) => suggestSpeciesForms({
+      ...wooper, type: 'みず', ingredients: [{ name, count: null }],
+    })
+    expect(scan('リラックスカカオ').filter((item) => item.sameName).map((item) => item.typeFoodConflict))
+      .toEqual(Array(2).fill({ type: 'みず', food: 'リラックスカカオ' }))
+    for (const name of [null, '', '未収録', 'あじわいキノコ']) {
+      expect(speciesToPrefill(scan(name), false)?.id).toBe('0194')
+    }
+    expect(suggestSpeciesForms({
+      ...wooper, displayName: 'ダークライ', type: 'みず', ingredients: [{ name: 'リラックスカカオ', count: 2 }],
+    }).find((item) => item.sameName)?.typeFoodConflict).toBeNull()
+  })
+
   it.each([
     ['ピカチュウ', 'ハロウィン', 2],
     ['イーブイ', 'ハロウィン', 2],

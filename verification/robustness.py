@@ -87,11 +87,27 @@ def forms(food_is_regional, water, type_weight=3, read_type=True, read_food=True
     # The two Wooper forms agree on their name, skill, and first quantity.
     # Check the fixture against the app and all competitors in derivation.test.ts.
     def candidate(regional):
-        food = food_points(True, read_food, True, z.Or(z.Not(read_food), food_is_regional == regional), 0)
+        same_food = food_is_regional == regional
+        food = food_points(True, read_food, True, z.Or(z.Not(read_food), same_food), 0)
         return aggregate(True, skill_points(True, True, True, False),
-                         signed(read_type, water != regional, type_weight), 0, [food, 0, 0], False, False)
+                         signed(read_type, water != regional, type_weight), 0, [food, 0, 0], False, False,
+                         initial_name=signed(read_food, same_food, 1))
 
     return candidate(False), candidate(True)
+
+
+def form_checks():
+    water, cocoa = z.Bools("water cocoa")
+    a, b = forms(cocoa, water)
+    conflict = water == cocoa
+    yield check("forms/conflicting-rank", [conflict],
+                z.And(a.score == z.If(water, 4, 6), b.score == z.If(water, 6, 4)))
+    # Test the prefill decision for either hypothetical sole leader.
+    yield check("forms/conflicting-hold", [conflict],
+                z.And(z.Not(a.prefill(True, False, False)), z.Not(b.prefill(True, False, False))))
+    yield check("forms/corrected-prefill", [z.Not(conflict)],
+                z.If(water, z.And(a.score > b.score, a.prefill(True, False, False)),
+                     z.And(b.score > a.score, b.prefill(True, False, False))))
 
 
 def weight_checks():
@@ -131,9 +147,10 @@ def limits():
                 z.Not(automatic))
 
     wrong_food = z.Bool("regionalFood")
-    a, b = forms(wrong_food, True)
+    a, b = forms(wrong_food, True, read_type=read_type)
     yield check("limit/one-error-never-misleads", [],
                 z.Not(z.And(b.score > a.score, b.prefill(True, b.score == a.score, False))))
+    a, b = forms(wrong_food, True)
     alternative = z.Int("alternativeTypeWeight")
     alt_a, alt_b = forms(wrong_food, True, alternative)
     yield check("limit/weights-optimal-for-every-sample", [alternative > 0],

@@ -19,6 +19,8 @@ class ModelTest(unittest.TestCase):
             "limit/weights-optimal-for-every-sample",
         })
         self.assertEqual(failures({"checks": [], "limits": examples}), [])
+        error = next(c for c in examples if c["property"] == "limit/one-error-never-misleads")
+        self.assertEqual(error["counterexample"], {"readType": "False", "regionalFood": "True"})
         for example in examples:
             solver = z.Solver()
             solver.from_string(example["smt2"])
