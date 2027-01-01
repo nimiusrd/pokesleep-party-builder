@@ -31,7 +31,7 @@ import {
   type RankRole,
   type RankValue,
 } from './rankTable.ts'
-import { SUBSKILL_UNLOCK_LEVELS, type Individual } from './types.ts'
+import { SUBSKILL_UNLOCK_LEVELS, type Individual, type SubskillSlot } from './types.ts'
 
 export type RankedMainSkill = {
   display: string | null
@@ -124,11 +124,24 @@ function scoreIngredientPattern(evaluated: RankInput) {
   return { pattern: evaluated.ingredientPattern ?? group, score: INGREDIENT_PATTERN_POINTS[group] }
 }
 
-type Skill = { unlockLevel: number; name: string }
+export type Skill = { unlockLevel: number; name: string }
+
+export function readSubskills(subskills: readonly SubskillSlot[]) {
+  const skills: Skill[] = []
+  const missing: string[] = []
+  for (const unlockLevel of SUBSKILL_UNLOCK_LEVELS) {
+    const name = subskills.find((slot) => slot.unlockLevel === unlockLevel)?.name
+    if (!name || !SUBSKILLS.some((skill) => skill === name)) {
+      missing.push(`サブスキルLv${unlockLevel}の名前`)
+    } else {
+      skills.push({ unlockLevel, name })
+    }
+  }
+  return { skills, missing }
+}
 
 function checkInputs(evaluated: RankInput, role: RankRole | null) {
   const missing: string[] = []
-  const skills: Skill[] = []
   if (!evaluated.currentSpecies) missing.push('種族')
   if (evaluated.needsEvolutionChoice) missing.push('進化先')
   if (!evaluated.nature) {
@@ -148,17 +161,9 @@ function checkInputs(evaluated: RankInput, role: RankRole | null) {
     }
   }
   if (role === 'ingredient') missing.push(...missingIngredients)
-  const unconfirmed = [...missingIngredients]
-  for (const unlockLevel of SUBSKILL_UNLOCK_LEVELS) {
-    const name = evaluated.subskills.find((slot) => slot.unlockLevel === unlockLevel)?.name
-    if (!name || !SUBSKILLS.some((skill) => skill === name)) {
-      const label = `サブスキルLv${unlockLevel}の名前`
-      missing.push(label)
-      unconfirmed.push(label)
-    } else {
-      skills.push({ unlockLevel, name })
-    }
-  }
+  const { skills, missing: missingSkills } = readSubskills(evaluated.subskills)
+  missing.push(...missingSkills)
+  const unconfirmed = [...missingIngredients, ...missingSkills]
   if (role === 'skill' && !evaluated.mainSkill) {
     unconfirmed.push('仮定した姿のメインスキル（発動適性のみ評価）')
   }
@@ -320,6 +325,6 @@ export function rankRoster(
   return new Map(individuals.map((individual) => [individual.id, rankIndividual(individual, settings)]))
 }
 
-export function compareRanked(left: RankedIndividual, right: RankedIndividual): number {
+export function compareRanked(left: RankResult, right: RankResult): number {
   return compareRanks(left.rank, right.rank) || (right.score ?? 0) - (left.score ?? 0)
 }

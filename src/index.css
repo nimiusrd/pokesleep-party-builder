@@ -748,6 +748,77 @@ input::placeholder {
   padding-left: 1.2rem;
 }
 
+.seed-preview {
+  font-size: .9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.seed-preview p,
+.seed-preview .stack-label {
+  margin: 4px 0;
+}
+
+.seed-plan,
+.seed-period {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+}
+
+.seed-plan {
+  background: var(--mint);
+  border-left: 4px solid var(--accent);
+}
+
+.seed-period {
+  background: white;
+  border: 1px solid var(--edge);
+}
+
+.seed-heading,
+.seed-outcome dd {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  column-gap: 8px;
+}
+
+.seed-heading,
+.seed-plan strong {
+  color: var(--accent);
+}
+
+.seed-outcome {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.seed-outcome dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: 4px 12px;
+  margin: 4px 0 0;
+}
+
+.seed-outcome dl > div {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 8px;
+  padding: 4px 6px;
+  border-radius: 6px;
+}
+
+.seed-outcome .is-selected {
+  font-weight: 700;
+  background: var(--mint);
+}
+
+.seed-outcome dd {
+  grid-column: 2;
+  margin: 0;
+}
+
 .choice-legend {
   margin: 0;
   font-weight: 700;

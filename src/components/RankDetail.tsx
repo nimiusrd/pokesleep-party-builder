@@ -1,5 +1,6 @@
 import { formatResult, type RankedIndividual } from '../domain/rankEvaluation.ts'
 import { formatPoints, RANK_MODES, RANK_MODE_LABELS } from '../domain/rankTable.ts'
+import { SubskillSeedPreview } from './SubskillSeedPreview.tsx'
 
 export function RankDetail({
   ranked,
@@ -83,6 +84,7 @@ export function RankDetail({
           <p className="hint">未確認: {ranked.unconfirmed.join('、')}</p>
         ) : null}
       </details>
+      <SubskillSeedPreview ranked={ranked} />
     </section>
   )
 }
