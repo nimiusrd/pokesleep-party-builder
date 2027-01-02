@@ -101,17 +101,25 @@ describe('relative layout of detail screens', () => {
     expect(extractDetail([...body, box('Lv.70', 905, 1500)], size).level.value).toBeNull()
   })
 
-  it('corrects 又 to ヌ only for a complete species name and preserves the OCR reading', () => {
-    const joined = extractDetail([box('Lv.32 又オー', 220, 300, 300)], size)
-    expect(joined.nickname).toMatchObject({ raw: '又オー', value: 'ヌオー', status: 'corrected' })
-    expect(joined.speciesHint).toMatchObject({ raw: '又オー', value: 'ヌオー', status: 'needs-review' })
-    const split = extractDetail([box('Lv.32', 160, 300), box('又', 230, 300, 30), box('メラ', 282, 300)], size)
-    expect(split.nickname).toMatchObject({ raw: '又メラ', value: 'ヌメラ', status: 'corrected' })
-    for (const name of ['ヌオー', '又吉', '又オーちゃん', '又オー！']) {
-      const result = extractDetail([box('Lv.32', 160, 300), box(name, 280, 300, 160)], size)
-      expect(result.nickname).toMatchObject({ raw: name, value: name, status: 'ok' })
-      expect(result.speciesHint.value).toBe(name === 'ヌオー' ? name : null)
-    }
+  it.each([
+    ['又オー', 'ヌオー', [box('Lv.32 又オー', 220, 300, 300)]],
+    ['又メラ', 'ヌメラ', [box('Lv.32', 160, 300), box('又', 230, 300, 30), box('メラ', 282, 300)]],
+    ['ユキハ三', 'ユキハミ', [box('Lv.32 ユキハ三', 220, 300, 300)]],
+    ['ユキハ三', 'ユキハミ', [box('Lv.32', 160, 300), box('ユキハ', 260, 300, 100), box('三', 330, 300, 30)]],
+    ['三三ッキュ', 'ミミッキュ', [box('Lv.32 三三ッキュ', 220, 300, 300)]],
+  ])('corrects %s to %s and preserves the OCR reading (layout %#)', (raw, value, boxes) => {
+    const result = extractDetail(boxes, size)
+    expect(result.nickname).toMatchObject({ raw, value, status: 'corrected' })
+    expect(result.speciesHint).toMatchObject({ raw, value, status: 'needs-review' })
+  })
+
+  it.each([
+    ['ヌオー', 'ヌオー'], ['ユキハミ', 'ユキハミ'],
+    ['又吉', null], ['又オーちゃん', null], ['又オー！', null], ['三郎', null], ['ユキハ三ちゃん', null],
+  ] as const)('keeps the display name %s unchanged', (name, hint) => {
+    const result = extractDetail([box('Lv.32', 160, 300), box(name, 280, 300, 160)], size)
+    expect(result.nickname).toMatchObject({ raw: name, value: name, status: 'ok' })
+    expect(result.speciesHint.value).toBe(hint)
   })
 
   it('preserves the raw full-width name and distinguishes unlock levels in a crop', () => {
