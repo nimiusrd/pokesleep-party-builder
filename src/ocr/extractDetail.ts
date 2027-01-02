@@ -47,8 +47,8 @@ function readNickname(box: OcrBox | null): ExtractedText {
   if (!box) return unreadText()
   const { text, score } = box
   const name = text.trim()
-  // ニックネームの「又」は残し、置換後の全文が種族名に一致した場合だけ補正する。
-  const candidate = name.replace('又', 'ヌ')
+  // ニックネームの「又」「三」は残し、置換後の全文が種族名に一致した場合だけ補正する。
+  const candidate = name.replaceAll('又', 'ヌ').replaceAll('三', 'ミ')
   if (candidate !== name && SPECIES.includes(candidate)) {
     return textField(text, candidate, reviewIfLowScore(score, 'corrected'), score)
   }
