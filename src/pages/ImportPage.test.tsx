@@ -976,7 +976,11 @@ describe('Import page', () => {
       expect(screen.queryByRole('button', { name: '種族を元に戻す' })).not.toBeInTheDocument()
     })
 
-    it.each(['ウパー', 'すず'])('keeps other autofills when accepting a conflicting ingredient for %s', async (nickname) => {
+    it.each([
+      { nickname: 'ウパー', clipped: false },
+      { nickname: 'すず', clipped: false },
+      { nickname: 'すず', clipped: true },
+    ])('preserves autofills after a conflicting choice for $nickname (clipped=$clipped)', async ({ nickname, clipped }) => {
       const detail = detailExtraction({
         nickname: { raw: nickname, value: nickname, status: 'ok', score: 1 },
         berry: { type: 'どく' },
@@ -985,8 +989,10 @@ describe('Import page', () => {
       first.image = ranked('リラックスカカオ')
       second.count = { raw: null, value: null, status: 'unread', score: null }
       second.image = { ...ranked('あまいミツ'), state: 'locked', accepted: false }
-      third.count = { raw: '×7', value: 7, status: 'ok', score: 1 }
-      third.image = ranked('めざましコーヒー')
+      // パルデアのLv.60枠は7個なら2種類、9個ならポテトだけ。
+      const last = clipped ? { name: 'ほっこりポテト', count: 9 } : { name: 'めざましコーヒー', count: 7 }
+      third.count = { raw: `×${last.count}`, value: last.count, status: 'ok', score: 1 }
+      third.image = { ...ranked(last.name), clipped, accepted: !clipped }
       const user = await scan(detail)
       const hasSpecies = nickname === 'ウパー'
       function expectAutofills() {
@@ -998,7 +1004,7 @@ describe('Import page', () => {
           expect(screen.getByLabelText('メインスキル')).toHaveValue('げんきチャージS')
         }
         expect(screen.getByLabelText('食材1')).toHaveValue('リラックスカカオ')
-        expect(screen.getByLabelText('食材3')).toHaveValue('めざましコーヒー')
+        expect(screen.getByLabelText('食材3')).toHaveValue(last.name)
       }
       expectAutofills()
       const offer = { name: 'Lv.30の食材に第一候補「あまいミツ」を使う' }
@@ -1019,7 +1025,7 @@ describe('Import page', () => {
         ingredients: [
           { name: 'リラックスカカオ', count: 2 },
           { name: 'あまいミツ', count: null },
-          { name: 'めざましコーヒー', count: 7 },
+          last,
         ],
       })
       expect(rememberIngredientFeatureMock).toHaveBeenCalledExactlyOnceWith('あまいミツ', detailResult().features[1])
@@ -1292,7 +1298,7 @@ describe('Import page', () => {
     })
   })
 
-  it('saves the common first ingredient for tied species, holds later clipped names and does not learn images', async () => {
+  it('saves the common first pair and unique clipped later matches without learning the images', async () => {
     const user = userEvent.setup()
     const repository = createIndexedDbRepository()
     const extraction = detailExtraction({
@@ -1308,8 +1314,8 @@ describe('Import page', () => {
       const { name, count } = ingredients[index]
       slot.count = { raw: `×${count}`, value: count, score: 1, status: 'ok' }
       slot.image = {
-        ...ranked(name), candidates: [{ name, score: 0.97 }], clipped: true,
-        visibleRatio: 0.5, state: index === 0 ? 'unlocked' : 'unknown', accepted: false,
+        ...ranked(name, 'とくせんエッグ'), clipped: true, topClip: { height: 125, hiddenRows: 8 },
+        visibleRatio: 0.9036, state: index === 0 ? 'unlocked' : 'unknown', accepted: false,
       }
     })
     recognizeScreenshot.mockResolvedValue(detailResult(extraction))
@@ -1317,16 +1323,14 @@ describe('Import page', () => {
     await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), new File(['test'], 'detail.png', { type: 'image/png' }))
     expect(await screen.findByLabelText('種族')).toHaveValue('')
     ingredients.forEach(({ name, count }, index) => {
-      expect(screen.getByLabelText(`食材${index + 1}`)).toHaveValue(index === 0 ? name : '')
+      expect(screen.getByLabelText(`食材${index + 1}`)).toHaveValue(name)
       expect(screen.getByLabelText(`食材${index + 1}の個数`)).toHaveValue(String(count))
       expect(screen.getByText(index === 0 ? /見切れ.*種族候補に共通する「ほっこりポテト ×2」を自動入力・要確認/
-        : new RegExp(`見切れ.*画像候補「${name}」・要確認`))).toBeInTheDocument()
+        : new RegExp(`見切れ.*画像候補「${name}」を自動入力・要確認`))).toBeInTheDocument()
     })
     await user.click(screen.getByRole('button', { name: '手持ちに追加' }))
     await screen.findByText('個体を保存しました。')
-    expect((await repository.listIndividuals())[0]).toMatchObject({
-      species: null, ingredients: ingredients.map(({ name, count }, i) => ({ name: i === 0 ? name : null, count })),
-    })
+    expect((await repository.listIndividuals())[0]).toMatchObject({ species: null, ingredients })
     expect(rememberIngredientFeatureMock).not.toHaveBeenCalled()
   })
 
@@ -1348,13 +1352,33 @@ describe('Import page', () => {
     expect(name).toHaveValue('')
     await user.clear(count)
     await user.type(count, '5{Enter}')
-    expect(name).toHaveValue('')
-    await user.type(name, mushroom + '{Enter}')
     expect(name).toHaveValue(mushroom)
     await user.clear(name)
     await user.clear(count)
     await user.type(count, '5{Enter}')
     expect(name).toHaveValue('')
+  })
+
+  it('offers reordered clipped candidates without autofilling a filtered or promoted original leader', async () => {
+    const extraction = regularWooperExtraction()
+    const [first, second, third] = extraction.ingredients
+    const mushroom = 'あじわいキノコ'
+    first.clipped = true
+    second.image = {
+      ...ranked(mushroom, 'とくせんエッグ'), clipped: true, accepted: false,
+      baseline: ranked('古い端末辞書の値', mushroom),
+    }
+    third.image = { ...ranked('とくせんエッグ', mushroom), clipped: true, state: 'locked', accepted: false }
+    recognizeScreenshot.mockResolvedValue(detailResult(extraction))
+    renderImport()
+    const user = userEvent.setup()
+    await user.upload(screen.getByLabelText('PNG / JPEG を選ぶ'), new File(['test'], 'detail.png', { type: 'image/png' }))
+    expect(await screen.findByLabelText('食材1')).toHaveValue(mushroom)
+    for (const [index, level] of [30, 60].entries()) {
+      expect(screen.getByLabelText(`食材${index + 2}`)).toHaveValue('')
+      expect(screen.getByRole('button', { name: `Lv.${level}の食材に第一候補「${mushroom}」を使う` })).toBeVisible()
+    }
+    expect(screen.getByText(/種族と個数で並べ替え/)).toBeInTheDocument()
   })
 
   it('fills a clipped first slot with no image features and respects clearing the count or the name', async () => {

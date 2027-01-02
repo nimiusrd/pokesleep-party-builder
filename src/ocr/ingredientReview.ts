@@ -12,6 +12,16 @@ function reviewRanking(candidates: IngredientCandidate[], supported: (name: stri
   return { candidates, leaderCount }
 }
 
+function orderCandidates(image: IngredientRanking, supported: (name: string) => boolean) {
+  const ordered = [...image.candidates]
+  // 部分辞書の追加で上位3件から外れた従来の候補も、種族と個数に合えば表示する。
+  for (const candidate of image.baseline?.candidates ?? []) {
+    if (supported(candidate.name) && !ordered.some(({ name }) => name === candidate.name)) ordered.push(candidate)
+  }
+  ordered.sort((a, b) => Number(supported(b.name)) - Number(supported(a.name)))
+  return reviewRanking(ordered.slice(0, 3), supported)
+}
+
 // Lv.30・60の入力補助専用。種族推定に使う画像単独の採用条件は変えない。
 const LATER_SLOT_PREFILL_THRESHOLD = 0.94
 const LATER_SLOT_MIN_MARGIN = 0.015
@@ -71,7 +81,8 @@ export function reviewIngredient(
 ) {
   const { candidates } = image
   const count = evidence.ingredients[index]?.count
-  if (count == null || !candidates.length || (image.clipped && !passesClippedTrial(image))) {
+  const trial = image.clipped && passesClippedTrial(image)
+  if (count == null || !candidates.length || (index === 0 && image.clipped && !trial)) {
     return { ...reviewRanking(candidates, () => false), automatic: [], alternatives: [], trialCandidate: null }
   }
   const species = explicit ? (selected ? [selected] : []) : independentSpecies(evidence, index)
@@ -82,16 +93,23 @@ export function reviewIngredient(
   const matches = species.map(matchingNames)
   const selectedNames = selected && matchingNames(selected)
   const { name: first, score } = candidates[0]
-  if (image.clipped) {
-    // 他枠や種族で画像順位を変えない。試験条件を通っても入力・保存には渡さない。
-    const unique = (names: string[]) => names.length === 1 && names[0] === first
-    const eligible = matches.length > 0 && matches.every(unique) &&
-      (!selectedNames || unique(selectedNames))
-    return { ...reviewRanking(candidates, () => false), automatic: [], alternatives: [], trialCandidate: eligible ? first : null }
-  }
-  // 全候補が支持する食材を先にし、矛盾する画像候補も手で選べるように残す。
   const supported = (name: string) => matches.length > 0 && matches.every((names) => names.includes(name))
-  const ordered = [...candidates].sort((a, b) => Number(supported(b.name)) - Number(supported(a.name)))
+  if (image.clipped) {
+    function uniqueMatch(name: string) {
+      const only = (names: string[]) => names.length === 1 && names[0] === name
+      return matches.length > 0 && matches.every(only) && (!selectedNames || only(selectedNames))
+    }
+    const trialCandidate = trial && uniqueMatch(first) ? first : null
+    if (index === 0) {
+      return { ...reviewRanking(candidates, () => false), automatic: [], alternatives: [], trialCandidate }
+    }
+    // Lv.30・60は部分辞書の併用前の単独首位が個数から一意に決まる場合だけ補う。
+    const original = image.baseline ?? image
+    const leader = original.candidates[0]
+    const automatic = leader && !image.outsideFrame && !original.firstExcluded &&
+      hasSingleIngredientLeader(original.margin) && uniqueMatch(leader.name) ? [leader.name] : []
+    return { ...orderCandidates(image, supported), automatic, alternatives: [], trialCandidate }
+  }
   const currentMatches = selectedNames ? [selectedNames] : leaders.map(matchingNames)
   // 除外や並べ替えで繰り上がった候補、同率首位は使わない。
   const single = !image.firstExcluded && hasSingleIngredientLeader(image.margin)
@@ -109,5 +127,5 @@ export function reviewIngredient(
   // 画像の順位表にない食材も含める。種族が同率なら首位全件で成立し得る名前を重複なく数える。
   const alternatives = automatic
     ? [...new Set(currentMatches.flat())].filter((name) => name !== first) : []
-  return { ...reviewRanking(ordered, supported), automatic: automatic ? [first] : [], alternatives, trialCandidate: null }
+  return { ...orderCandidates(image, supported), automatic: automatic ? [first] : [], alternatives, trialCandidate: null }
 }

@@ -83,15 +83,15 @@ type IngredientVisibility = {
 }
 export type IngredientFeature = IngredientSample & IngredientVisibility
 export type IngredientCandidate = { name: string; score: number; matchedBands?: number }
-type IngredientScores = {
+export type IngredientScores = {
   candidates: IngredientCandidate[]
   margin: number | null
-}
-export type IngredientRanking = IngredientScores & IngredientVisibility & {
-  // 追加辞書を使う前の順位。部分一致を種族の採点や新たな自動入力に戻さない。
-  baseline?: IngredientScores
   // 入力対象外の食材を除いたとき、繰り上がった候補を画像の首位として扱わない。
   firstExcluded?: boolean
+}
+export type IngredientRanking = IngredientScores & IngredientVisibility & {
+  // 追加辞書を使う前の順位。種族の採点と見切れたLv.30・60枠の自動入力に使う。
+  baseline?: IngredientScores
   clipped: boolean
   state: IngredientState
   // 画像単独の採用条件。入力時には種族・個数との整合も検査する。

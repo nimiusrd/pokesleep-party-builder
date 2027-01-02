@@ -35,7 +35,7 @@ import { matchMainSkillAgainstMaster } from '../ocr/matchMainSkill.ts'
 import { reviewIfLowScore } from '../ocr/fields.ts'
 import { estimateBerryCount, inferSpecialty } from '../ocr/specialty.ts'
 import { inventoryAfterSkills, RIBBON_BONUSES, type InventoryObservation } from '../ocr/inventory.ts'
-import type { DetailExtraction, FieldStatus, IngredientDraft, IngredientRanking } from '../ocr/types.ts'
+import type { DetailExtraction, FieldStatus, IngredientDraft, IngredientRanking, IngredientScores } from '../ocr/types.ts'
 import { useStorage } from '../storage/StorageContext.tsx'
 import { checkForAppUpdate } from '../pwa/register.ts'
 import { readClipboardScreenshot, takeSharedScreenshot } from '../pwa/screenshots.ts'
@@ -82,13 +82,17 @@ function ingredientSlotLabel(index: number) {
   return index === 0 ? '初期' : `Lv.${INGREDIENT_UNLOCK_LEVELS[index]}`
 }
 
+function knownScores(scores: IngredientScores): IngredientScores {
+  const candidates = scores.candidates.filter(({ name }) => INGREDIENTS.some((item) => item === name))
+  const firstExcluded = !!scores.firstExcluded || candidates[0] !== scores.candidates[0]
+  return { candidates, firstExcluded, margin: scores.margin }
+}
+
 function knownImage(image?: IngredientRanking | null): IngredientRanking | null {
   if (!image) return null
-  const known = ({ name }: { name: string }) => INGREDIENTS.some((item) => item === name)
-  const candidates = image.candidates.filter(known)
-  const baseline = image.baseline && { ...image.baseline, candidates: image.baseline.candidates.filter(known) }
-  const firstExcluded = !!image.firstExcluded || candidates[0] !== image.candidates[0]
-  return { ...image, candidates, baseline, firstExcluded, accepted: image.accepted && !firstExcluded }
+  const scores = knownScores(image)
+  const baseline = image.baseline && knownScores(image.baseline)
+  return { ...image, ...scores, baseline, accepted: image.accepted && !scores.firstExcluded }
 }
 
 function detailFormFromExtraction(extraction: DetailExtraction): DetailForm {
@@ -812,8 +816,9 @@ export function ImportPage({ allowLocalFeatures }: { allowLocalFeatures: boolean
   const reviews = detailForm?.ingredientImages.map((image, index) => {
     if (!image || !evidence) return null
     const review = reviewIngredient(image, index, evidence, selected || undefined, explicitSpecies, leaderEntries)
-    // 種族を指定した場合は他の枠の採用に左右されない。見切れた画像も自動入力の対象外。
-    if (explicitSpecies || image.clipped || review.automatic.length || detailForm.ingredientSources[index] !== 'unconfirmed') {
+    // 種族を指定した場合は他の枠の採用に左右されない。見切れた初期枠は下で種族から補う。
+    if (explicitSpecies || (index === 0 && image.clipped) || review.automatic.length ||
+        detailForm.ingredientSources[index] !== 'unconfirmed') {
       return review
     }
     for (const { input, entries } of earlier) {

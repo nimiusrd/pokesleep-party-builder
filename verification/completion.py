@@ -108,12 +108,13 @@ def clipped_first_checks():
 
 
 def accepted_image(score, runner, has_count, excluded, clipped, unlocked, support, compatible, narrowed, *, later):
+    # Use the scores before adding the partial dictionary. With no original match, score is zero.
     single = z.Or(runner == 0, score - runner > EPSILON)
     admitted = z.And(has_count, score > 0, z.Not(excluded), single)
     strong = z.If(later, z.And(score >= z.RealVal("0.94"), score - runner >= z.RealVal("0.015")),
                   score >= z.RealVal("0.985"))
-    normal = z.And(unlocked, strong, support, compatible)
-    return z.And(z.Not(clipped), admitted, z.Or(normal, z.And(later, narrowed)))
+    normal = z.And(z.Not(clipped), unlocked, strong, support, compatible)
+    return z.And(admitted, z.Or(normal, z.And(later, narrowed)))
 
 
 def image_checks():
@@ -132,7 +133,7 @@ def image_checks():
     narrowed = z.If(explicit, z.And(selected, selected_unique), z.And(independent, unique))
     current = z.If(selected, selected_ok, z.And(tied, compatible))
     current_unique = z.If(selected, selected_unique, z.And(tied, tied_unique))
-    by_count = z.And(narrowed, current_unique)
+    by_count = z.And(narrowed, z.If(clipped, z.Implies(selected, selected_unique), current_unique))
     fill = accepted_image(score, runner, has_count, excluded, clipped, unlocked, support, current, by_count, later=later)
     yield check("image/original-first", [*domain, fill],
                 z.And(has_count, z.Not(excluded), single, support, z.Implies(explicit, selected)))
@@ -144,7 +145,8 @@ def image_checks():
                 strong_later, support, current, z.Not(current_unique)], fill)
     yield check("image/allow-later-unanimous", [*domain, admitted, later, z.Not(clipped),
                 z.Not(explicit), independent, unique, current_unique], fill)
-    yield check("image/hold-clipped", [*domain, clipped], z.Not(fill))
+    yield check("image/clipped-later-only", [*domain, clipped, fill],
+                z.And(later, z.Implies(selected, selected_unique), z.Implies(z.Not(explicit), z.And(independent, unique))))
     yield check("image/no-self-approval", [*domain, z.Not(explicit), z.Not(independent)], z.Not(fill))
-    yield check("image/hold-clipped-unanimous", [*domain, admitted, clipped, later, unlocked,
-                strong_later, independent, unique, current_unique], z.Not(fill))
+    yield check("image/allow-clipped-unanimous", [*domain, admitted, clipped, later, z.Not(explicit),
+                independent, unique, z.Implies(selected, selected_unique)], fill)

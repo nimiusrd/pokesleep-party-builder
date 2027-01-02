@@ -61,7 +61,7 @@ describe('見切れた食材の部分辞書', () => {
     }))
     const species = selectedSpecies('ヌオー', '')
     expect(reviewIngredient(next, 0, input, species, true).automatic).toEqual([])
-    // 旧辞書でも単独首位かつ個数が一意でも、見切れた枠は候補に留める。
+    // 見切れた初期枠は従来の単独首位でも画像からは補わない。
     const same = matchIngredientFeature(query, { ...original, ingredients: { [mushroom]: [vector(20)] } }, partial)
     expect(reviewIngredient(same, 0, input, species, true).automatic).toEqual([])
     const tied = matchIngredientFeature(query, { ...original, ingredients: {
@@ -70,6 +70,42 @@ describe('見切れた食材の部分辞書', () => {
     expect(reviewIngredient(tied, 0, input, species, true).automatic).toEqual([])
     const outside = matchIngredientFeature({ ...query, outsideFrame: true }, original, partial)
     expect(reviewIngredient(outside, 0, input, species, true).automatic).toEqual([])
+  })
+
+  it('uses only the pre-merge ranking for clipped Lv.30 and Lv.60 autofill', () => {
+    const species = selectedSpecies('ヌオー', '')
+    const input = { displayName: '', type: '', mainSkill: '', specialty: '',
+      ingredients: [2, 5, 7].map((count) => ({ name: null, count })) }
+    const feature = { ...query, topClip: { height: 100, hiddenRows: 50 } }
+    const compare = (ingredients: typeof original.ingredients) =>
+      matchIngredientFeature(feature, { ...original, ingredients }, partial)
+    const normal = compare({ [mushroom]: [vector(20)], [egg]: [vector(90)] })
+    const promoted = compare({ [egg]: [vector(20)], [mushroom]: [vector(90)] })
+    const tied = compare({ [egg]: [vector(90)], [mushroom]: [vector(90)] })
+    const partialOnly = compare({})
+    const outside = matchIngredientFeature({ ...feature, outsideFrame: true }, original, partial)
+    for (const index of [1, 2]) {
+      expect(reviewIngredient(normal, index, input, species, true).automatic).toEqual([mushroom])
+      expect(reviewIngredient(tied, index, input, species, true).trialCandidate).toBe(mushroom)
+      for (const image of [promoted, tied, partialOnly, outside]) {
+        expect(image.candidates[0].name).toBe(mushroom)
+        expect(reviewIngredient(image, index, input, species, true).automatic).toEqual([])
+      }
+    }
+  })
+
+  it('restores a supported original leader displaced from the top three by partial matches', () => {
+    const image = matchIngredientFeature(query, { ...original, ingredients: { [mushroom]: [vector(90)] } }, {
+      [egg]: partial[mushroom], マメミート: partial[mushroom], めざましコーヒー: partial[mushroom],
+    })
+    expect(image.margin).toBe(0)
+    const input = { displayName: '', type: '', mainSkill: '', specialty: '',
+      ingredients: [2, 5, 7].map((count) => ({ name: null, count })) }
+    const review = reviewIngredient(image, 1, input, selectedSpecies('ヌオー', ''), true)
+    expect(review.automatic).toEqual([mushroom])
+    expect(review.candidates.map(({ name }) => name)).toEqual([mushroom, egg, 'マメミート'])
+    expect(review.leaderCount).toBe(1)
+    expect(image.candidates[0].name).toBe(egg)
   })
 
   it('collapses repeated samples by name before computing the margin and preserves the strongest evidence', () => {
